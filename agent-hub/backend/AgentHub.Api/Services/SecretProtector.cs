@@ -42,7 +42,7 @@ public class SecretProtector
 
         var keyPath = config["Secrets:MasterKeyPath"];
         if (string.IsNullOrWhiteSpace(keyPath))
-            keyPath = Path.Combine(env.ContentRootPath, "secrets-master.key");
+            keyPath = Path.Combine(AppData.Root(env), "secrets-master.key");
 
         try
         {

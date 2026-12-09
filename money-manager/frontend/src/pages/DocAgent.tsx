@@ -9,10 +9,9 @@ import ModuleVoiceChat from '../components/ModuleVoiceChat'
 import { takeHandoff } from '../utils/fileHandoff'
 import './DocAgent.css'
 
-const API = import.meta.env.VITE_API_URL ??
-  (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
-    ? window.location.origin
-    : 'http://localhost:5220')
+// Same origin: the app's own server forwards /api to its backend (Vite proxy in
+// development, the backend itself in a build), on this computer or a paired phone.
+const API = import.meta.env.VITE_API_URL ?? ''
 
 const ANALYSIS_TYPES = [
   { value: 'receipts',  label: 'Receipts & Expenses', icon: 'bi-receipt',       desc: 'Itemise and categorise receipts' },

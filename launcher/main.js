@@ -2,8 +2,7 @@
 //
 // One API (`call`) serves both the desktop window (over IPC) and phones (over
 // remote.js). Anything that arrives from a phone is marked remote and gets the
-// stricter rules: Claude stays read-only unless edits from the phone are
-// allowed on the desktop, and only the desktop can turn phone access on/off.
+// stricter rules: only the desktop can change settings or turn phone access on/off.
 //
 // Desktop extras live here too: the tray (tray.js), apps opened as tabs inside
 // the launcher window (or, on request, in a window of their own), notifications when an app is ready or fails, and the window's size
@@ -11,17 +10,20 @@
 //
 // Warm-up (warmup.js): as soon as the launcher opens, every app is got ready
 // in the background, so Open is instant rather than a wait.
-const { app, BrowserWindow, WebContentsView, ipcMain, shell, Menu, Notification, nativeImage, session } = require('electron')
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, Menu, Notification, nativeImage, session, dialog } = require('electron')
 const { execFile } = require('child_process')
 const path = require('path')
 const fs = require('fs')
-const { loadApps, REPO } = require('./apps')
+const { loadApps } = require('./apps')
 const { ProcessManager } = require('./processes')
-const { ClaudeBridge, PERMISSION_MODES, findClaude } = require('./claude')
-const { LocalClaude } = require('./local-claude')
-const { RemoteServer } = require('./remote')
+const { LocalClaude, findClaude } = require('./local-claude')
+const { McpHub, ExposedServer } = require('./mcp')
+const { randomBytes } = require('crypto')
+const { testAi } = require('./ai-test')
+const { RemoteServer, PHONE_PORT_OFFSET } = require('./remote')
 const { LauncherTray } = require('./tray')
 const { WarmUp } = require('./warmup')
+const { pickSource } = require('./capture-picker')
 
 // The app is called Atrium, but its data (settings, every app's database)
 // stays in the folder it has always used, so renaming loses nothing.
@@ -50,9 +52,20 @@ const dataFile = name => path.join(app.getPath('userData'), name)
 const DEFAULT_SETTINGS = {
   ai: { preferred: 'Claude', anthropicKey: '', anthropicModel: '', azureEndpoint: '', azureKey: '', azureDeployment: '', openaiKey: '', openaiModel: '',
         ollamaEnabled: false, ollamaUrl: '', ollamaModel: '' },
-  phone: { allowEdits: false },
-  desktop: { notify: true, closeToTray: true, warmUp: true, openAtLogin: false },
+  phone: {},
+  // Atrium starts with Windows (hidden in the tray) so background work — the
+  // knowledge graph reading your folders, apps kept ready — carries on.
+  desktop: { notify: true, closeToTray: true, warmUp: true, openAtLogin: true },
+  // Where every app keeps its SQLite database and saved files (null = the default
+  // folder in Atrium's data), and where files saved from the apps go.
+  dataDir: null,
+  downloads: { dir: null, ask: false },
+  // MCP servers the apps may use (Settings → Integrations; see mcp.js).
+  mcp: { servers: [], expose: { enabled: false, key: '', shareConnected: false } },
+  // Folders on this computer read into the knowledge graph (Settings → Knowledge).
+  knowledge: { folders: [] },
   pins: [],
+  setupDone: false, // the guided "Let's get you started" was finished or skipped
   recent: [], // slugs, most recently opened first — warm-up does these early
 }
 function loadSettings() {
@@ -62,8 +75,12 @@ function loadSettings() {
     return {
       ...DEFAULT_SETTINGS, ...saved,
       ai: { ...DEFAULT_SETTINGS.ai, ...(saved.ai || {}) },
-      phone: { ...DEFAULT_SETTINGS.phone, ...(saved.phone || {}) },
+      phone: {},
       desktop: { ...DEFAULT_SETTINGS.desktop, ...(saved.desktop || {}) },
+      dataDir: typeof saved.dataDir === 'string' && saved.dataDir ? saved.dataDir : null,
+      downloads: { ...DEFAULT_SETTINGS.downloads, ...(saved.downloads || {}) },
+      mcp: { servers: Array.isArray(saved.mcp?.servers) ? saved.mcp.servers : [], expose: { enabled: false, key: '', shareConnected: false, ...(saved.mcp?.expose || {}) } },
+      knowledge: { folders: Array.isArray(saved.knowledge?.folders) ? saved.knowledge.folders.filter(f => typeof f === 'string') : [] },
       pins: Array.isArray(saved.pins) ? saved.pins.filter(s => typeof s === 'string') : [],
       recent: Array.isArray(saved.recent) ? saved.recent.filter(s => typeof s === 'string').slice(0, 50) : [],
     }
@@ -82,6 +99,58 @@ function useLocalClaude() {
   const a = settings.ai
   if (!localClaude?.ready) return false
   return a.preferred === 'ClaudeLocal' || (a.preferred === 'Claude' && !a.anthropicKey)
+}
+
+/** Everything one app's service is started with: AI settings, plus its own way into the MCP gateway. */
+const appEnv = a => ({ ...aiEnv(), ...(mcp ? mcp.envFor(a.slug) : {}), ...(a.slug === 'pdf-services' ? pdfMcpEnv() : {}) })
+
+// PDF Services has MCP tools of its own (pdf_convert, pdf_edit, pdf_text…).
+// Atrium switches them on with a key that changes every session, working on
+// the saved-files folder, and offers them to outside AI tools (ExposedServer).
+const PDF_MCP_KEY = randomBytes(24).toString('hex')
+const pdfMcpEnv = () => ({ Mcp__ApiKey: PDF_MCP_KEY, Mcp__WorkspaceRoot: downloadsDir() })
+function pdfMcpServer() {
+  const a = apps.find(x => x.slug === 'pdf-services')
+  if (!a || procs.state(a.slug, 'be') !== 'running') return null
+  return { id: 'atrium-pdf-services', name: 'PDF Services', type: 'url', url: `http://localhost:${a.bePort}/mcp`, headers: `Authorization: Bearer ${PDF_MCP_KEY}`, enabled: true }
+}
+
+// The tools Atrium itself offers to outside AI tools.
+const appArg = { type: 'object', properties: { app: { type: 'string', description: 'The app’s name or id, e.g. "PDF Services" or "pdf-services".' } }, required: ['app'] }
+const findApp = name => {
+  const n = String(name || '').trim().toLowerCase()
+  const a = apps.find(x => x.slug === n || x.title.toLowerCase() === n) || apps.find(x => x.title.toLowerCase().includes(n))
+  if (!a) throw new Error(`There’s no app called “${name}”. Use list_apps to see them.`)
+  return a
+}
+const stateWord = a => ({ running: 'ready', starting: 'getting ready', stopped: 'not started', failed: 'couldn’t start' })[combined({ backend: procs.state(a.slug, 'be'), frontend: procs.state(a.slug, 'fe') })]
+const ATRIUM_TOOLS = [
+  { name: 'list_apps', description: 'List the apps in Atrium, what each does, and whether it is ready.', inputSchema: { type: 'object', properties: {} },
+    run: () => apps.map(a => `${a.title} (${a.slug}) — ${stateWord(a)}. ${a.blurb}`).join(String.fromCharCode(10)) },
+  { name: 'open_app', description: 'Open an app in the Atrium window on this computer (starting it if needed).', inputSchema: appArg,
+    run: ({ app: name }) => { const a = findApp(name); launch(a); return `Opening ${a.title} in Atrium.` } },
+  { name: 'start_app', description: 'Start an app in the background so it is ready, without opening it.', inputSchema: appArg,
+    run: ({ app: name }) => { const a = findApp(name); launch(a, { open: false }); return `${a.title} is getting ready.` } },
+  { name: 'restart_app', description: 'Restart an app fresh.', inputSchema: appArg,
+    run: async ({ app: name }) => { const a = findApp(name); await procs.restart(a, appEnv(a)); return `${a.title} is restarting.` } },
+]
+
+/** What Settings shows about Atrium's own MCP server. */
+function exposeView() {
+  const x = settings.mcp.expose
+  return { enabled: !!x.enabled, running: !!exposed?.running, url: exposed?.url, key: x.enabled ? x.key : '', shareConnected: !!x.shareConnected, error: exposeError }
+}
+let exposeError = null
+async function applyExpose() {
+  exposeError = null
+  try {
+    if (settings.mcp.expose.enabled) {
+      await exposed.start()
+      // Its PDF tools need PDF Services running.
+      const pdf = apps.find(a => a.slug === 'pdf-services')
+      if (pdf && procs.state(pdf.slug, 'be') === 'stopped') launch(pdf, { open: false })
+    } else await exposed.stop()
+  } catch (err) { exposeError = err.message }
 }
 
 function aiEnv() {
@@ -114,6 +183,7 @@ function publicSettings() {
     },
     phone: settings.phone,
     desktop: settings.desktop,
+    downloads: { dir: downloadsDir(), ask: !!settings.downloads.ask },
   }
 }
 
@@ -138,16 +208,22 @@ async function ollamaStatus(url) {
 }
 
 // ── Services ────────────────────────────────────────────────────────────────
-let procs, claude, remote, tray, warmup, localClaude
+let procs, remote, tray, warmup, localClaude, mcp, exposed
+
+// Apps that are part of Atrium itself rather than cards on the Apps page.
+const BUILT_IN = new Set(['cosmos'])
 
 function appView(a) {
   return {
+    builtIn: BUILT_IN.has(a.slug),
     slug: a.slug, title: a.title, blurb: a.blurb, icon: a.icon, fePort: a.fePort, bePort: a.bePort,
     palette: a.palette, exists: a.exists, ready: !!(a.backend && a.frontend), installed: a.installed,
     url: appUrl(a), pinned: settings.pins.includes(a.slug),
     backend: procs.state(a.slug, 'be'), frontend: procs.state(a.slug, 'fe'),
     opening: pendingOpen.has(a.slug), problem: problemFor(a),
     warming: warmup.isWarming(a.slug), queued: warmup.isQueued(a.slug),
+    // On the phone the app opens at this port on Atrium's Wi-Fi address (remote.js).
+    phonePort: a.fePort + PHONE_PORT_OFFSET, homePath: a.homePath || '/',
   }
 }
 
@@ -198,7 +274,7 @@ function launch(a, { open = true } = {}) {
   if (starting && !procs.preparing.has(a.slug)) { emit({ type: 'apps' }); return }
   // Start in the background so the click returns at once; the card follows along.
   startErrors.delete(a.slug)
-  procs.start(a, aiEnv()).catch(err => {
+  procs.start(a, appEnv(a)).catch(err => {
     pendingOpen.delete(a.slug)
     tellWhenReady.delete(a.slug)
     startErrors.set(a.slug, err.message)
@@ -212,7 +288,7 @@ function launch(a, { open = true } = {}) {
 // another program. Resolves once the app's processes are up and booting.
 function warmStart(a) {
   startErrors.delete(a.slug)
-  return procs.start(a, aiEnv(), { takePorts: false }).catch(err => {
+  return procs.start(a, appEnv(a), { takePorts: false }).catch(err => {
     if (err.code !== 'PORT_BUSY') startErrors.set(a.slug, err.message)
     emit({ type: 'apps' })
     throw err
@@ -225,7 +301,7 @@ function warmStart(a) {
 const alwaysOn = () => !!settings.desktop.warmUp
 function quietStart(a) {
   startErrors.delete(a.slug)
-  procs.start(a, aiEnv()).catch(err => { startErrors.set(a.slug, err.message); emit({ type: 'apps' }) })
+  procs.start(a, appEnv(a)).catch(err => { startErrors.set(a.slug, err.message); emit({ type: 'apps' }) })
 }
 const crashRestarts = new Map() // slug -> times it was restarted after crashing
 const CRASH_LIMIT = 3, CRASH_WINDOW_MS = 10 * 60 * 1000
@@ -250,7 +326,10 @@ async function beginWarmUp() {
   if (!settings.desktop.warmUp) return
   const req = await requirements()
   if (!req.ok) return
-  warmup.run([...settings.pins, ...settings.recent.filter(s => !settings.pins.includes(s))])
+  // Cosmos goes first: it does background work (reading your folders and
+  // apps into the knowledge graph) even when nobody has opened it.
+  const first = [...BUILT_IN]
+  warmup.run([...first, ...settings.pins, ...settings.recent].filter((s, i, all) => all.indexOf(s) === i))
 }
 
 // New AI keys reach running apps by restarting only their service; their
@@ -258,7 +337,7 @@ async function beginWarmUp() {
 // Runs in the background, a few at a time; returns how many it's restarting.
 function restartServices() {
   const queue = apps.filter(a => procs.state(a.slug, 'be') === 'running')
-  const worker = async () => { for (let a; (a = queue.shift());) await procs.restartBackend(a, aiEnv()).catch(() => {}) }
+  const worker = async () => { for (let a; (a = queue.shift());) await procs.restartBackend(a, appEnv(a)).catch(() => {}) }
   const count = queue.length
   for (let i = 0; i < Math.min(4, count); i++) worker()
   return count
@@ -298,11 +377,6 @@ const find = slug => {
   return a
 }
 
-// Claude may only work inside one app folder or the repo root.
-function claudeFolder(slug) {
-  if (!slug || slug === '__repo__') return REPO
-  return find(slug).dir
-}
 
 // ── Apps in their own windows ──────────────────────────────────────────────
 // Each app opens in a plain, sandboxed window with no bridge to Node. It may
@@ -310,7 +384,7 @@ function claudeFolder(slug) {
 // browser. Camera and microphone are granted to the apps' own origins only
 // (the snap tools take photos; Book Reader and Meeting Manager use audio).
 const APP_PARTITION = 'persist:apps'
-const ALLOWED_PERMISSIONS = new Set(['media', 'clipboard-sanitized-write', 'notifications', 'fullscreen'])
+const ALLOWED_PERMISSIONS = new Set(['media', 'display-capture', 'clipboard-sanitized-write', 'notifications', 'fullscreen'])
 const isAppOrigin = url => {
   try {
     const u = new URL(url)
@@ -323,6 +397,31 @@ function setupAppSession() {
   ses.setPermissionRequestHandler((wc, permission, done, details) =>
     done(ALLOWED_PERMISSIONS.has(permission) && isAppOrigin(details.requestingUrl || wc.getURL())))
   ses.setPermissionCheckHandler((wc, permission, origin) => ALLOWED_PERMISSIONS.has(permission) && isAppOrigin(origin))
+  // Screen recording and screenshots (Signal's recorder): Electron has no
+  // picker of its own, so Atrium shows one. The computer's sound comes along
+  // (Windows "loopback") when the page asks for audio.
+  ses.setDisplayMediaRequestHandler(async (request, callback) => {
+    const origin = request.securityOrigin || request.frame?.url || ''
+    if (!isAppOrigin(origin)) return callback({})
+    const a = apps.find(x => origin.startsWith(appOrigin(x)))
+    const source = await pickSource({ parent: win, icon: launcherIcon || undefined, appTitle: a?.title })
+    if (!source) return callback({})
+    callback(request.audioRequested && process.platform === 'win32' ? { video: source, audio: 'loopback' } : { video: source })
+  })
+  // Files saved from an app (a converted PDF, a card PNG, an export) go to the
+  // saved-files folder — straight in, or via a Save dialog that starts there.
+  ses.on('will-download', (_e, item) => {
+    const dir = downloadsDir()
+    fs.mkdirSync(dir, { recursive: true })
+    if (settings.downloads.ask) item.setSaveDialogOptions({ defaultPath: path.join(dir, item.getFilename()) })
+    else item.setSavePath(uniquePath(dir, item.getFilename()))
+    item.once('done', (_ev, state) => {
+      if (state !== 'completed' || !Notification.isSupported()) return
+      const n = new Notification({ title: 'Saved', body: `${path.basename(item.getSavePath())} — click to show it in its folder.`, ...withIcon(), silent: true })
+      n.on('click', () => shell.showItemInFolder(item.getSavePath()))
+      n.show()
+    })
+  })
 }
 
 function openAppWindow(a) {
@@ -336,7 +435,7 @@ function openAppWindow(a) {
     width: 1340, height: 900, minWidth: 480, minHeight: 400,
     title: a.title, backgroundColor: '#ffffff', autoHideMenuBar: true,
     ...withIcon(),
-    webPreferences: { partition: APP_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { partition: APP_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   })
   const origin = appOrigin(a)
   const sameApp = url => { try { return new URL(url).origin === origin } catch { return false } }
@@ -390,7 +489,7 @@ function tabsState() {
     active: activeTab,
     tabs: [...tabs.keys()].map(slug => {
       const a = apps.find(x => x.slug === slug)
-      return a ? { slug, title: a.title, icon: a.icon, palette: a.palette, loading: !tabs.get(slug).view } : null
+      return a ? { slug, title: a.title, icon: a.icon, palette: a.palette, loading: !tabs.get(slug).ready } : null
     }).filter(Boolean),
   }
 }
@@ -414,20 +513,42 @@ function ensureView(a) {
   if (!t || t.view) return
   if (procs.state(a.slug, 'be') !== 'running' || procs.state(a.slug, 'fe') !== 'running') return
   const view = new WebContentsView({
-    webPreferences: { partition: APP_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { partition: APP_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   })
   view.setBackgroundColor('#ffffff')
   makeAppContents(a, view.webContents, title => { if (activeTab === a.slug && win && !win.isDestroyed()) win.setTitle(title) })
-  view.webContents.loadURL(appUrl(a))
   t.view = view
-  pendingOpen.delete(a.slug)
+  t.ready = false
+  // The app is shown only once its page has loaded and settled: on a first
+  // visit the dev server rebuilds and reloads the page, and its first requests
+  // can fail while that happens. Until then the tab keeps its "getting it
+  // ready" screen; a load that fails is quietly tried again.
+  const wc = view.webContents
+  let settle = null, tries = 0
+  const reveal = () => {
+    if (t.ready || view.webContents.isDestroyed()) return
+    t.ready = true
+    pendingOpen.delete(a.slug)
+    layoutTabs(); sendTabs()
+  }
+  wc.on('did-start-navigation', (_e, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) clearTimeout(settle) })
+  wc.on('did-finish-load', () => { clearTimeout(settle); settle = setTimeout(reveal, 1200) })
+  wc.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
+    if (!isMainFrame || code === -3 /* aborted by a newer load */) return
+    clearTimeout(settle)
+    if (++tries <= 15) setTimeout(() => { if (!wc.isDestroyed()) wc.loadURL(appUrl(a)) }, 1000)
+    else reveal() // show whatever there is rather than wait forever
+  })
+  // Never leave someone staring at the loading screen.
+  setTimeout(reveal, 45000)
+  wc.loadURL(appUrl(a))
 }
 
 function layoutTabs() {
   if (!win || win.isDestroyed()) return
   for (const [slug, t] of tabs) {
     if (!t.view) continue
-    const show = slug === activeTab && stageBounds && win.isVisible()
+    const show = slug === activeTab && t.ready && stageBounds && win.isVisible()
     if (show) {
       if (!t.attached) { win.contentView.addChildView(t.view); t.attached = true; t.view.webContents.focus() }
       t.view.setBounds(stageBounds)
@@ -506,6 +627,174 @@ function notifyProblem(a) {
   n.show()
 }
 
+// ── Integrations: MCP servers ──────────────────────────────────────────────
+// Secrets (environment values, header values) never go back to the window:
+// it sees "KEY=••••••", and a line saved back unchanged keeps the old value.
+const MASK = '••••••'
+const lines = text => String(text || '').split(/\r?\n/)
+const maskLines = (text, sep) => lines(text).filter(l => l.trim()).map(l => {
+  const i = l.indexOf(sep)
+  return i > 0 && l.slice(i + 1).trim() ? `${l.slice(0, i).trim()}${sep === ':' ? ': ' : '='}${MASK}` : l.trim()
+}).join('\n')
+function mergeLines(text, oldText, sep) {
+  const old = {}
+  for (const l of lines(oldText)) { const i = l.indexOf(sep); if (i > 0) old[l.slice(0, i).trim()] = l.slice(i + 1).trim() }
+  return lines(text).filter(l => l.trim()).map(l => {
+    const i = l.indexOf(sep)
+    if (i <= 0) return l.trim()
+    const key = l.slice(0, i).trim(), val = l.slice(i + 1).trim()
+    return `${key}${sep === ':' ? ': ' : '='}${val === MASK ? (old[key] ?? '') : val}`
+  }).join('\n')
+}
+/** A server as the window may see it. */
+function mcpView() {
+  return {
+    gateway: mcp?.url || null,
+    expose: exposeView(),
+    servers: settings.mcp.servers.map(x => ({
+      id: x.id, name: x.name, type: x.type, command: x.command || '', args: x.args || '', url: x.url || '',
+      env: maskLines(x.env, '='), headers: maskLines(x.headers, ':'), enabled: x.enabled !== false, apps: x.apps || 'all',
+      status: mcp?.statusOf(x.id) || null,
+    })),
+  }
+}
+/** A server from the window, checked and with its secrets merged back in. */
+function mcpMerge(input) {
+  const old = settings.mcp.servers.find(x => x.id === input.id)
+  const name = String(input.name || '').trim().slice(0, 60)
+  if (!name) throw new Error('Give it a name, such as “Files” or “GitHub”.')
+  const type = input.type === 'url' ? 'url' : 'command'
+  const known = new Set(apps.map(a => a.slug))
+  return {
+    id: old?.id || `mcp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    name, type,
+    command: type === 'command' ? String(input.command || '').trim() : '',
+    args: type === 'command' ? String(input.args || '').trim() : '',
+    env: type === 'command' ? mergeLines(input.env, old?.env, '=') : '',
+    url: type === 'url' ? String(input.url || '').trim() : '',
+    headers: type === 'url' ? mergeLines(input.headers, old?.headers, ':') : '',
+    enabled: input.enabled !== false,
+    apps: Array.isArray(input.apps) ? input.apps.filter(s => known.has(s)) : 'all',
+  }
+}
+
+// ── Your data ──────────────────────────────────────────────────────────────
+// Everything the apps save stays on this computer: each app has its own folder
+// in the data folder, with its SQLite database (app.db) and the files it saves.
+// Settings shows where, how big, and lets people open, move or clear it.
+const defaultDataRoot = () => path.join(app.getPath('userData'), 'app-data')
+const dataRoot = () => settings.dataDir || defaultDataRoot()
+const downloadsDir = () => settings.downloads.dir || path.join(app.getPath('downloads'), 'Atrium')
+
+function uniquePath(dir, name) {
+  const ext = path.extname(name), base = path.basename(name, ext)
+  let p = path.join(dir, name)
+  for (let i = 2; fs.existsSync(p); i++) p = path.join(dir, `${base} (${i})${ext}`)
+  return p
+}
+
+async function folderSize(dir) {
+  let total = 0
+  let entries = []
+  try { entries = await fs.promises.readdir(dir, { withFileTypes: true }) } catch { return 0 }
+  for (const e of entries) {
+    const p = path.join(dir, e.name)
+    if (e.isDirectory()) total += await folderSize(p)
+    else { try { total += (await fs.promises.stat(p)).size } catch { /* gone */ } }
+  }
+  return total
+}
+
+async function dataInfo() {
+  const root = dataRoot()
+  const list = await Promise.all(apps.map(async a => ({
+    slug: a.slug, title: a.title, icon: a.icon, palette: a.palette,
+    size: await folderSize(path.join(root, a.slug)),
+  })))
+  return {
+    dir: root, isDefault: !settings.dataDir,
+    apps: list, total: list.reduce((n, a) => n + a.size, 0),
+    downloads: { dir: downloadsDir(), ask: !!settings.downloads.ask },
+  }
+}
+
+async function confirmBox(message, detail, action) {
+  const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, {
+    type: 'warning', buttons: [action, 'Cancel'], defaultId: 1, cancelId: 1, noLink: true, title: 'Atrium', message, detail,
+  })
+  return r.response === 0
+}
+
+// Remove a folder's contents, a few tries: a just-stopped app can hold its
+// database open for a moment.
+async function emptyFolder(dir) {
+  for (let i = 0; i < 8; i++) {
+    try {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+      await fs.promises.mkdir(dir, { recursive: true })
+      return
+    } catch { await new Promise(r => setTimeout(r, 500)) }
+  }
+  throw new Error('Some of it is still in use. Close the app and try again.')
+}
+
+/** Close every app (tabs, windows, processes) before touching the data folder. */
+async function closeEverything() {
+  warmup.cancel()
+  pendingOpen.clear(); tellWhenReady.clear(); startErrors.clear()
+  for (const slug of [...appWindows.keys()]) closeAppWindow(slug)
+  for (const slug of [...tabs.keys()]) closeTab(slug)
+  await procs.stopAll()
+}
+
+// ── Knowledge folders ──────────────────────────────────────────────────────
+// The list lives in Atrium's settings; Cosmos reads it from
+// knowledge-folders.json in its data folder (rewriting the file starts a read)
+// and reports progress in knowledge-folders-status.json.
+const knowledgeDir = () => path.join(dataRoot(), 'cosmos')
+function writeKnowledgeConfig() {
+  try {
+    fs.mkdirSync(knowledgeDir(), { recursive: true })
+    fs.writeFileSync(path.join(knowledgeDir(), 'knowledge-folders.json'),
+      JSON.stringify({ folders: settings.knowledge.folders, savedAt: new Date().toISOString() }, null, 2))
+  } catch { /* shown as "not read yet" */ }
+}
+function knowledgeView() {
+  let status = null
+  try { status = JSON.parse(fs.readFileSync(path.join(knowledgeDir(), 'knowledge-folders-status.json'), 'utf8')) } catch { /* not read yet */ }
+  return {
+    folders: settings.knowledge.folders.map(p => {
+      let full = p
+      try { full = fs.realpathSync.native(p) } catch { /* missing */ }
+      const s = status?.folders?.find(f => [p, full].some(x => (f.path || '').toLowerCase() === x.toLowerCase()))
+      return { path: p, exists: fs.existsSync(p), files: s?.files ?? null, error: s?.error || null }
+    }),
+    status,
+  }
+}
+/** A folder can be read if it exists and isn't a whole drive or a system folder. */
+function checkKnowledgeFolder(raw) {
+  const trimmed = raw.trim().replace(/^"(.*)"$/, '$1')
+  if (!trimmed) return { ok: false, error: 'Type or paste a folder path.' }
+  if (!path.isAbsolute(trimmed)) return { ok: false, error: 'Use the full path, for example ' + path.join(app.getPath('documents'), 'Notes') + '.' }
+  // The folder's full name: Windows also has short names (C:\USERS\KARTIK~1), and
+  // Cosmos reports progress under the full one.
+  let p = path.resolve(trimmed)
+  try { p = fs.realpathSync.native(p) } catch { /* checked below */ }
+  let st = null
+  try { st = fs.statSync(p) } catch { /* below */ }
+  if (!st) return { ok: false, path: p, error: 'That folder can’t be found.' }
+  if (!st.isDirectory()) return { ok: false, path: p, error: 'That’s a file — choose the folder it’s in.' }
+  if (path.parse(p).root.toLowerCase() === (p.endsWith(path.sep) ? p : p + path.sep).toLowerCase())
+    return { ok: false, path: p, error: 'That’s a whole drive — choose the folders with your documents instead.' }
+  const blocked = [process.env.SystemRoot, process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.ProgramData, app.getPath('userData'), dataRoot()]
+    .filter(Boolean).map(b => path.resolve(b).toLowerCase())
+  const lower = p.toLowerCase()
+  if (blocked.some(b => lower === b || lower.startsWith(b + path.sep)))
+    return { ok: false, path: p, error: 'That’s a system or app folder — choose a folder with your own documents.' }
+  return { ok: true, path: p }
+}
+
 async function call(method, args, { remote: fromPhone = false } = {}) {
   switch (method) {
     case 'apps': return apps.map(appView)
@@ -516,14 +805,14 @@ async function call(method, args, { remote: fromPhone = false } = {}) {
     case 'start': {
       const a = find(args[0])
       warmup.forget(a.slug); tellWhenReady.add(a.slug)
-      await procs.start(a, aiEnv())
+      await procs.start(a, appEnv(a))
       return appView(a)
     }
     case 'restart': {
       const a = find(args[0])
       warmup.forget(a.slug); tellWhenReady.add(a.slug)
       startErrors.delete(a.slug)
-      await procs.restart(a, aiEnv())
+      await procs.restart(a, appEnv(a))
       return appView(a)
     }
     // Close: the app's tab and window close and it stops. With "get every app
@@ -545,6 +834,143 @@ async function call(method, args, { remote: fromPhone = false } = {}) {
       return true
     }
     case 'warmup': return { ...warmup.status(), alwaysOn: alwaysOn() }
+
+    // Your data (desktop only).
+    case 'dataInfo': if (fromPhone) throw new Error('Check this on the computer.'); return dataInfo()
+    case 'openFolder': {
+      if (fromPhone) throw new Error('Open it on the computer.')
+      const which = String(args[0] || 'data')
+      const dir = which === 'downloads' ? downloadsDir() : which === 'data' ? dataRoot() : path.join(dataRoot(), find(which).slug)
+      fs.mkdirSync(dir, { recursive: true })
+      const err = await shell.openPath(dir)
+      if (err) throw new Error(err)
+      return true
+    }
+    case 'clearAppData': {
+      if (fromPhone) throw new Error('Only the computer can do that.')
+      const a = find(args[0])
+      if (!await confirmBox(`Clear everything ${a.title} has saved?`,
+        `Its database and the files it saved are deleted from this computer. This can’t be undone.\n\n${path.join(dataRoot(), a.slug)}`, 'Clear')) return { cleared: false }
+      warmup.forget(a.slug); pendingOpen.delete(a.slug); tellWhenReady.delete(a.slug); startErrors.delete(a.slug)
+      closeAppWindow(a.slug); closeTab(a.slug)
+      await procs.stop(a.slug)
+      await emptyFolder(path.join(dataRoot(), a.slug))
+      if (alwaysOn()) quietStart(a)
+      return { cleared: true }
+    }
+    case 'clearAllData': {
+      if (fromPhone) throw new Error('Only the computer can do that.')
+      if (!await confirmBox('Clear everything every app has saved?',
+        `All ${apps.length} apps' databases and saved files are deleted from this computer. Your settings and AI keys stay. This can’t be undone.\n\n${dataRoot()}`, 'Clear everything')) return { cleared: false }
+      await closeEverything()
+      for (const a of apps) await emptyFolder(path.join(dataRoot(), a.slug))
+      if (alwaysOn()) { warmup.done.clear(); beginWarmUp() }
+      return { cleared: true }
+    }
+    case 'moveDataFolder': {
+      if (fromPhone) throw new Error('Only the computer can do that.')
+      const pick = await dialog.showOpenDialog(win, { title: 'Choose where Atrium keeps your data', buttonLabel: 'Keep my data here', properties: ['openDirectory', 'createDirectory'] })
+      if (pick.canceled || !pick.filePaths[0]) return { moved: false }
+      const from = dataRoot()
+      let to = pick.filePaths[0]
+      // A folder with other things in it gets an "Atrium data" folder of its own.
+      if (fs.existsSync(to) && fs.readdirSync(to).length) to = path.join(to, 'Atrium data')
+      const rel = path.relative(from, to)
+      if (path.resolve(to) === path.resolve(from) || (!rel.startsWith('..') && !path.isAbsolute(rel))) throw new Error('Choose a folder outside the current data folder.')
+      await closeEverything()
+      await fs.promises.mkdir(to, { recursive: true })
+      if (fs.existsSync(from)) await fs.promises.cp(from, to, { recursive: true, force: true })
+      settings.dataDir = path.resolve(to) === path.resolve(defaultDataRoot()) ? null : to
+      saveSettings(settings)
+      procs.dataRoot = dataRoot()
+      if (fs.existsSync(from)) await fs.promises.rm(from, { recursive: true, force: true }).catch(() => {})
+      if (alwaysOn()) { warmup.done.clear(); beginWarmUp() }
+      return { moved: true, dir: dataRoot() }
+    }
+    // ── Integrations (MCP servers) ──
+    case 'mcpList': return mcpView()
+    case 'mcpSave': {
+      if (fromPhone) throw new Error('Change integrations on the computer.')
+      const saved = mcpMerge(args[0] || {})
+      const list = settings.mcp.servers.filter(x => x.id !== saved.id)
+      settings.mcp.servers = [...list, saved].sort((x, y) => x.name.localeCompare(y.name))
+      saveSettings(settings)
+      await mcp.sync()
+      return mcpView()
+    }
+    case 'mcpRemove': {
+      if (fromPhone) throw new Error('Change integrations on the computer.')
+      settings.mcp.servers = settings.mcp.servers.filter(x => x.id !== args[0])
+      saveSettings(settings)
+      await mcp.sync()
+      return mcpView()
+    }
+    // ── Knowledge: folders read into the graph ──
+    case 'knowledgeFolders': return knowledgeView()
+    case 'knowledgePickFolders': {
+      if (fromPhone) throw new Error('Choose folders on the computer.')
+      const res = await dialog.showOpenDialog(win, {
+        title: 'Choose folders for your knowledge graph',
+        buttonLabel: 'Add these folders',
+        properties: ['openDirectory', 'multiSelections', 'dontAddToRecent'],
+      })
+      return res.canceled ? [] : res.filePaths
+    }
+    case 'knowledgeCheckFolder': {
+      if (fromPhone) throw new Error('Choose folders on the computer.')
+      return checkKnowledgeFolder(String(args[0] || ''))
+    }
+    case 'knowledgeSaveFolders': {
+      if (fromPhone) throw new Error('Change folders on the computer.')
+      const list = Array.isArray(args[0]) ? args[0] : []
+      const folders = []
+      for (const raw of list) {
+        const c = checkKnowledgeFolder(String(raw || ''))
+        if (c.ok && !folders.some(f => f.toLowerCase() === c.path.toLowerCase())) folders.push(c.path)
+      }
+      settings.knowledge.folders = folders
+      saveSettings(settings)
+      writeKnowledgeConfig()
+      // Cosmos does the reading; make sure it's running.
+      const cosmos = apps.find(a => a.slug === 'cosmos')
+      if (cosmos && procs.state('cosmos', 'be') !== 'running') procs.start(cosmos, appEnv(cosmos)).catch(() => {})
+      return knowledgeView()
+    }
+    case 'knowledgeReadNow': {
+      if (fromPhone) throw new Error('Do this on the computer.')
+      writeKnowledgeConfig()
+      return knowledgeView()
+    }
+    case 'knowledgeOpenFolder': {
+      if (fromPhone) throw new Error('Open it on the computer.')
+      const p = settings.knowledge.folders.find(f => f === args[0])
+      if (p) shell.openPath(p)
+      return true
+    }
+    case 'mcpExpose': {
+      if (fromPhone) throw new Error('Change this on the computer.')
+      const o = args[0] || {}, x = settings.mcp.expose
+      if (typeof o.enabled === 'boolean') x.enabled = o.enabled
+      if (typeof o.shareConnected === 'boolean') x.shareConnected = o.shareConnected
+      if ((x.enabled && !x.key) || o.newKey) x.key = randomBytes(24).toString('hex')
+      saveSettings(settings)
+      await applyExpose()
+      return exposeView()
+    }
+    case 'mcpCheckApp': if (fromPhone) throw new Error('Check this on the computer.'); return mcp.checkAs(find(args[0]).slug)
+    case 'mcpTest': {
+      if (fromPhone) throw new Error('Test integrations on the computer.')
+      return mcp.test(mcpMerge(args[0] || {}))
+    }
+
+    case 'chooseDownloads': {
+      if (fromPhone) throw new Error('Only the computer can do that.')
+      const pick = await dialog.showOpenDialog(win, { title: 'Choose where files you save from the apps go', buttonLabel: 'Save files here', defaultPath: downloadsDir(), properties: ['openDirectory', 'createDirectory'] })
+      if (pick.canceled || !pick.filePaths[0]) return { changed: false }
+      settings.downloads.dir = pick.filePaths[0]
+      saveSettings(settings)
+      return { changed: true, dir: downloadsDir() }
+    }
     case 'warmupStart': if (fromPhone) throw new Error('Only the computer can do that.'); await requirements(true); warmup.done.clear(); await beginWarmUp(); return warmup.status()
     case 'warmupStop': if (fromPhone) throw new Error('Only the computer can do that.'); warmup.cancel(); return warmup.status()
     case 'logs': return { be: procs.log(args[0], 'be'), fe: procs.log(args[0], 'fe') }
@@ -597,17 +1023,6 @@ async function call(method, args, { remote: fromPhone = false } = {}) {
     }
     case 'reloadApps': apps = loadApps(); return apps.map(appView)
 
-    case 'claudeStatus': return { ...(await claude.status()), phoneAllowEdits: settings.phone.allowEdits }
-    case 'claudeNew': return claude.newConversation()
-    case 'claudeSend': {
-      const [id, opts] = args
-      let mode = PERMISSION_MODES.includes(opts?.permissionMode) ? opts.permissionMode : 'plan'
-      if (fromPhone && !settings.phone.allowEdits) mode = 'plan'
-      await claude.send(id, { message: opts?.message, cwd: claudeFolder(opts?.app), permissionMode: mode, model: opts?.model })
-      return { mode }
-    }
-    case 'claudeStop': claude.stop(args[0]); return true
-    case 'claudeReset': claude.reset(args[0]); return true
 
     case 'settings': return publicSettings()
     case 'saveSettings': {
@@ -624,7 +1039,7 @@ async function call(method, args, { remote: fromPhone = false } = {}) {
       for (const f of ['preferred', 'anthropicModel', 'azureEndpoint', 'azureDeployment', 'openaiModel', 'ollamaUrl', 'ollamaModel']) a[f] = keep(a[f], next.ai?.[f])
       if (typeof next.ai?.ollamaEnabled === 'boolean') a.ollamaEnabled = next.ai.ollamaEnabled
       if (!['ClaudeLocal', 'Claude', 'Azure', 'OpenAI', 'Ollama'].includes(a.preferred)) a.preferred = 'Claude'
-      if (next.phone && typeof next.phone.allowEdits === 'boolean') settings.phone.allowEdits = next.phone.allowEdits
+      if (typeof next.downloads?.ask === 'boolean') settings.downloads.ask = next.downloads.ask
       for (const f of ['notify', 'closeToTray', 'warmUp', 'openAtLogin']) {
         if (typeof next.desktop?.[f] === 'boolean') settings.desktop[f] = next.desktop[f]
       }
@@ -647,6 +1062,39 @@ async function call(method, args, { remote: fromPhone = false } = {}) {
       return { ...localClaude.state, ready: localClaude.ready, restarted }
     }
 
+    // ── Guided setup ("Let's get you started") ──
+    case 'setupState': {
+      const [req, ollama] = await Promise.all([requirements(), ollamaStatus().catch(() => ({ running: false }))])
+      const a = settings.ai
+      return {
+        setupDone: !!settings.setupDone,
+        requirements: req,
+        localClaude: { ...localClaude.state, ready: localClaude.ready },
+        ollama,
+        aiConfigured: !!(a.anthropicKey || a.azureKey || a.openaiKey || a.ollamaEnabled || localClaude.ready),
+        preferred: useLocalClaude() ? 'ClaudeLocal' : a.preferred,
+      }
+    }
+    // Test with what's typed so far (blank key boxes mean "the saved one").
+    case 'aiTest': {
+      if (fromPhone) throw new Error('Test this on the computer.')
+      const d = args[0] || {}, a = settings.ai
+      const pick = (k) => (typeof d[k] === 'string' && d[k].trim() ? d[k].trim() : a[k])
+      return testAi({
+        preferred: d.preferred || a.preferred,
+        anthropicKey: pick('anthropicKey'), anthropicModel: pick('anthropicModel'),
+        openaiKey: pick('openaiKey'), openaiModel: pick('openaiModel'),
+        azureEndpoint: pick('azureEndpoint'), azureKey: pick('azureKey'), azureDeployment: pick('azureDeployment'),
+        ollamaUrl: pick('ollamaUrl'), ollamaModel: pick('ollamaModel'),
+      }, { localClaude: { ready: localClaude.ready, url: localClaude.url, key: localClaude.key, state: localClaude.state } })
+    }
+    case 'setupDone': {
+      if (fromPhone) throw new Error('Only the computer can do that.')
+      settings.setupDone = args[0] !== false
+      saveSettings(settings)
+      return true
+    }
+
     case 'ollamaStatus': if (fromPhone) throw new Error('Check Ollama on the computer.'); return ollamaStatus(args[0])
 
     case 'phoneStatus': return remote.status()
@@ -667,11 +1115,17 @@ function applyIcon(img) {
   if (win && !win.isDestroyed() && typeof win.setIcon === 'function') win.setIcon(img)
   tray.setImage(img)
 }
+// The Atrium mark. On Windows the .ico (it has real 16–256 px sizes, so the
+// taskbar and tray look crisp); elsewhere the large PNG.
 function bundledIcon() {
-  try {
-    const img = nativeImage.createFromPath(path.join(__dirname, 'renderer', 'assets', 'atrium-icon.png'))
-    return img.isEmpty() ? null : img
-  } catch { return null }
+  const assets = path.join(__dirname, 'renderer', 'assets')
+  for (const file of process.platform === 'win32' ? ['atrium.ico', 'atrium-icon.png'] : ['atrium-icon.png']) {
+    try {
+      const img = nativeImage.createFromPath(path.join(assets, file))
+      if (!img.isEmpty()) return img
+    } catch { /* try the next */ }
+  }
+  return null
 }
 
 // ── Main window ────────────────────────────────────────────────────────────
@@ -715,7 +1169,7 @@ function createWindow() {
   if (saved?.maximized) win.maximize()
   if (process.platform === 'win32') {
     win.setAppDetails({
-      appId: 'local.standalone-launcher',
+      appId: APP_ID,
       // Installed, the icon is built into Atrium.exe (Windows can't read one
       // from inside the app archive); from source it's the .ico in assets.
       appIconPath: app.isPackaged ? process.execPath : path.join(__dirname, 'renderer', 'assets', 'atrium.ico'),
@@ -755,12 +1209,36 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'))
 }
 
+// One identity for Windows (taskbar grouping, pinned icon, notifications),
+// the same as the installer's, so source and installed builds agree.
+const APP_ID = 'io.github.kartik-ramachandran.atrium'
+
+// Windows takes the taskbar icon for an app identity from a Start-menu
+// shortcut carrying that identity. The installer makes one; run from source
+// there is none, so Windows falls back to electron.exe's icon (Electron's
+// atom). This makes the same shortcut for the source run.
+function ensureSourceShortcut() {
+  if (process.platform !== 'win32' || app.isPackaged) return
+  const link = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Atrium (from source).lnk')
+  const details = {
+    target: process.execPath,
+    args: `"${app.getAppPath()}"`,
+    cwd: app.getAppPath(),
+    icon: path.join(__dirname, 'renderer', 'assets', 'atrium.ico'),
+    iconIndex: 0,
+    appUserModelId: APP_ID,
+    description: 'Atrium — every app, one place (running from source)',
+  }
+  try { shell.writeShortcutLink(link, fs.existsSync(link) ? 'replace' : 'create', details) } catch { /* not worth failing over */ }
+}
+
 app.on('second-instance', () => showLauncher())
 
 app.whenReady().then(() => {
-  if (process.platform === 'win32') app.setAppUserModelId('local.standalone-launcher')
+  if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
+  ensureSourceShortcut()
   settings = loadSettings()
-  procs = new ProcessManager({ dataRoot: path.join(app.getPath('userData'), 'app-data'), onChange: () => warmup.pump() })
+  procs = new ProcessManager({ dataRoot: dataRoot(), onChange: () => warmup.pump() })
   warmup = new WarmUp({
     getApps: () => apps,
     stateOf: slug => combined({ backend: procs.state(slug, 'be'), frontend: procs.state(slug, 'fe') }),
@@ -768,10 +1246,12 @@ app.whenReady().then(() => {
     prepare: a => procs.prepare(a),
     onChange: () => emit({ type: 'apps' }),
   })
-  claude = new ClaudeBridge({ onEvent: (id, ev) => emit({ type: 'claude', id, ev }) })
   localClaude = new LocalClaude({ findBin: findClaude, workDir: dataFile('local-claude') })
+  mcp = new McpHub({ getServers: () => settings.mcp.servers })
+  exposed = new ExposedServer({ hub: mcp, getConfig: () => settings.mcp.expose, ownTools: ATRIUM_TOOLS, getPdfServer: pdfMcpServer })
   remote = new RemoteServer({
     api: { call, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn) } },
+    getApps: () => apps.filter(a => a.frontend).map(a => ({ slug: a.slug, fePort: a.fePort })),
   })
   tray = new LauncherTray({
     getApps: () => apps.map(appView),
@@ -803,9 +1283,11 @@ app.whenReady().then(() => {
   // Find Claude on this computer before any app starts, so they all get it.
   // (An app opened in that first moment switches over once Claude is found.)
   const envAtStart = JSON.stringify(aiEnv())
-  Promise.all([localClaude.start(), localClaude.detect()]).catch(() => {}).finally(() => {
+  Promise.all([localClaude.start(), localClaude.detect(), mcp.startGateway()]).catch(() => {}).finally(() => {
     if (JSON.stringify(aiEnv()) !== envAtStart) restartServices()
     beginWarmUp()
+    applyExpose()
+    writeKnowledgeConfig()
   })
 })
 
@@ -818,9 +1300,10 @@ app.on('before-quit', async e => {
   e.preventDefault()
   quitting = true
   warmup?.cancel()
-  claude?.stopAll()
   for (const w of appWindows.values()) if (!w.isDestroyed()) w.destroy()
   localClaude?.stop()
+  mcp?.close().catch(() => {})
+  exposed?.stop().catch(() => {})
   await Promise.allSettled([procs?.stopAll(), remote?.stop()])
   tray?.destroy()
   app.quit()

@@ -56,7 +56,8 @@ public static class SchemaBootstrap
         var isSqlite = context.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) ?? true;
         foreach (var cmd in isSqlite ? SqliteCmds : PostgresCmds)
         {
-            try { await context.Database.ExecuteSqlRawAsync(cmd); }
+            // Raw SQL is run through string.Format, so a literal {} default (JSON) must be doubled.
+            try { await context.Database.ExecuteSqlRawAsync(cmd.Replace("{", "{{").Replace("}", "}}")); }
             catch (Exception ex) { logger.LogWarning(ex, "Schema bootstrap statement failed: {Cmd}", cmd.Length > 80 ? cmd[..80] : cmd); }
         }
     }

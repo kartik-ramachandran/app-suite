@@ -6,10 +6,9 @@ import { useParams, useNavigate } from 'react-router-dom'
 import ExportButtons from '../components/ExportButtons'
 import './Prism.css'
 
-const API = import.meta.env.VITE_API_URL ??
-  (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
-    ? window.location.origin
-    : 'http://localhost:5220')
+// Same origin: the app's own server forwards /api to its backend (Vite proxy in
+// development, the backend itself in a build), on this computer or a paired phone.
+const API = import.meta.env.VITE_API_URL ?? ''
 
 type ToolKey =
   | 'profile'

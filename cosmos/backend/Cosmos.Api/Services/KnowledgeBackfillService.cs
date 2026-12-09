@@ -17,11 +17,13 @@ public class KnowledgeBackfillService
 
     private readonly PromptDbContext _context;
     private readonly KnowledgeWeaverService _weaver;
+    private readonly AtriumAppsSource _apps;
     private readonly ILogger<KnowledgeBackfillService> _logger;
 
-    public KnowledgeBackfillService(PromptDbContext context, KnowledgeWeaverService weaver, ILogger<KnowledgeBackfillService> logger)
+    public KnowledgeBackfillService(PromptDbContext context, KnowledgeWeaverService weaver, AtriumAppsSource apps, ILogger<KnowledgeBackfillService> logger)
     {
         _context = context;
+        _apps = apps;
         _weaver = weaver;
         _logger = logger;
     }
@@ -134,6 +136,25 @@ public class KnowledgeBackfillService
             foreach (var row in rows)
                 await Capture(source.Module, row.Title, row.Content, source.Source, $"{source.RefPrefix}:{row.Id}");
         }
+
+        // ── Every other Atrium app (each keeps its own database) ─────────────
+        // Unchanged items are skipped, so syncing again is quick.
+        try
+        {
+            var existing = await _context.KnowledgeNodes
+                .Where(n => n.UserId == userId && n.SourceRef != null && n.SourceRef.Contains("/"))
+                .Select(n => new { n.SourceRef, n.Title, n.Content })
+                .ToListAsync();
+            var known = existing.GroupBy(n => n.SourceRef!).ToDictionary(g => g.Key, g => (g.First().Title, g.First().Content));
+            foreach (var item in _apps.ReadAll())
+            {
+                var sourceRef = $"{item.App}/{item.Table}:{item.Id}";
+                if (known.TryGetValue(sourceRef, out var had) && had.Title == item.Title && (had.Content ?? "") == item.Content)
+                    continue;
+                await Capture(item.App, item.Title, item.Content, "fetched", sourceRef);
+            }
+        }
+        catch (Exception ex) { _logger.LogWarning(ex, "Backfill: Atrium apps failed"); }
 
         // Bounded background concept enrichment — only nodes that have content
         // worth enriching and no concept links yet (idempotent across re-runs).

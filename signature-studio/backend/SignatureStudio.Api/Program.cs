@@ -3,12 +3,13 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using SignatureStudio.Api;
 
-// Signature Studio: email signatures designed by AI from your details and a
-// logo or photo. The AI proposes designs ten at a time; the ones you shortlist
-// are saved on this computer.
+// Signature Studio: email signatures and business cards designed by AI from
+// your details and a logo or photo. The AI proposes designs ten at a time; the
+// ones you shortlist are saved on this computer.
 //
 //   POST   /api/signatures/generate   details -> { options: [{ id, name, style, html }] }
-//   GET    /api/shortlist             your saved signatures
+//   POST   /api/cards/generate        details -> { options: [{ id, name, style, front, back, size }] } (SVG)
+//   GET    /api/shortlist             your saved signatures and cards
 //   POST   /api/shortlist             save one
 //   DELETE /api/shortlist/{id}        remove one
 //   GET    /api/status                is an AI service set up?
@@ -30,9 +31,9 @@ app.MapPost("/api/signatures/generate", async (GenerateRequest req, AiClient ai,
     // Two smaller batches at once: quicker than one long answer, and each gets
     // its own set of layouts so the ten don't repeat each other.
     var half = (count + 1) / 2;
-    var batches = new[] { (half, Layouts.Take(Layouts.Length / 2)), (count - half, Layouts.Skip(Layouts.Length / 2)) }
+    var batches = new[] { (half, Layouts.Take(Layouts.Length / 2), 0), (count - half, Layouts.Skip(Layouts.Length / 2), 1) }
         .Where(b => b.Item1 > 0)
-        .Select(b => GenerateBatch(ai, req, b.Item1, b.Item2.ToArray(), ct));
+        .Select(b => GenerateBatch(ai, req, b.Item1, b.Item2.ToArray(), b.Item3, ct));
     var results = await Task.WhenAll(batches.Select(async t =>
     {
         try { return await t; }
@@ -44,29 +45,46 @@ app.MapPost("/api/signatures/generate", async (GenerateRequest req, AiClient ai,
     return Results.Ok(new { options });
 });
 
+app.MapPost("/api/cards/generate", async (CardRequest req, AiClient ai, ILogger<Program> log, CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(req.Details?.FullName))
+        return Results.BadRequest(new { error = "Add your name first." });
+    var count = Math.Clamp(req.Count ?? 10, 1, 10);
+    var half = (count + 1) / 2;
+    var (first, second) = BusinessCards.SplitLayouts();
+    var batches = new[] { (half, first), (count - half, second) }
+        .Where(b => b.Item1 > 0)
+        .Select((b, i) => BusinessCards.GenerateBatch(ai, req, b.Item1, b.Item2, i, ct));
+    var results = await Task.WhenAll(batches.Select(async t =>
+    {
+        try { return await t; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning(ex, "A batch of cards failed"); return (Options: new List<CardOption>(), Error: ex.Message); }
+    }));
+    var options = results.SelectMany(r => r.Options).ToList();
+    if (options.Count == 0)
+        return Results.Problem(results.Select(r => r.Error).FirstOrDefault(e => e is not null) ?? "No designs came back. Try again.", statusCode: 502);
+    return Results.Ok(new { options });
+});
+
 app.MapGet("/api/shortlist", (ShortlistStore store) => store.All());
 app.MapPost("/api/shortlist", (SavedSignature sig, ShortlistStore store) =>
 {
+    if (sig.Kind == "card")
+    {
+        var front = BusinessCards.SanitizeSvg(sig.Html);
+        if (front is null) return Results.BadRequest(new { error = "Nothing to save." });
+        return Results.Ok(store.Add(sig with { Html = front, Back = BusinessCards.SanitizeSvg(sig.Back), Size = sig.Size == "eu" ? "eu" : "us" }));
+    }
     if (string.IsNullOrWhiteSpace(sig.Html)) return Results.BadRequest(new { error = "Nothing to save." });
-    return Results.Ok(store.Add(sig with { Html = Sanitize(sig.Html) }));
+    return Results.Ok(store.Add(sig with { Kind = "signature", Html = Sanitize(sig.Html), Back = null }));
 });
 app.MapDelete("/api/shortlist/{id}", (string id, ShortlistStore store) => store.Remove(id) ? Results.NoContent() : Results.NotFound());
 
 app.Run();
 
-static async Task<(List<SignatureOption> Options, string? Error)> GenerateBatch(AiClient ai, GenerateRequest req, int count, string[] layouts, CancellationToken ct)
+static async Task<(List<SignatureOption> Options, string? Error)> GenerateBatch(AiClient ai, GenerateRequest req, int count, string[] layouts, int batch, CancellationToken ct)
 {
-    var d = req.Details!;
-    var facts = new JsonObject
-    {
-        ["fullName"] = d.FullName, ["jobTitle"] = d.JobTitle, ["company"] = d.Company, ["department"] = d.Department,
-        ["email"] = d.Email, ["phone"] = d.Phone, ["mobile"] = d.Mobile, ["website"] = d.Website,
-        ["address"] = d.Address, ["tagline"] = d.Tagline, ["pronouns"] = d.Pronouns,
-        ["linkedin"] = d.LinkedIn, ["twitter"] = d.Twitter, ["instagram"] = d.Instagram, ["github"] = d.GitHub,
-        ["calendarLink"] = d.CalendarLink, ["disclaimer"] = d.Disclaimer,
-    };
-    foreach (var key in facts.Select(p => p.Key).ToList())
-        if (string.IsNullOrWhiteSpace(facts[key]?.GetValue<string>())) facts.Remove(key);
+    var facts = BusinessCards.FactsOf(req.Details!);
 
     var image = req.ImageKind switch
     {
@@ -76,6 +94,7 @@ static async Task<(List<SignatureOption> Options, string? Error)> GenerateBatch(
     };
     var palette = req.Palette is { Length: > 0 } ? $"Brand colours taken from the image: {string.Join(", ", req.Palette.Take(4))}. Build each design around them (accents, name, divider), keeping text readable on white." : "No brand colours given: pick tasteful, professional colours.";
     var avoid = req.Avoid is { Length: > 0 } ? $"These designs already exist — make every new one clearly different from them: {string.Join("; ", req.Avoid.Take(40))}." : "";
+    var reference = AiClient.Picture.FromDataUrl(req.Reference);
 
     var system = """
         You design email signatures that paste cleanly into Gmail, Outlook and Apple Mail.
@@ -96,11 +115,11 @@ static async Task<(List<SignatureOption> Options, string? Error)> GenerateBatch(
         {image}
         {palette}
         Overall feel they asked for: {(string.IsNullOrWhiteSpace(req.Feel) ? "professional and modern" : req.Feel)}.
-        Use a different layout for each, drawing on these: {string.Join("; ", layouts)}.
+        {(reference is null ? $"Use a different layout for each, drawing on these: {string.Join("; ", layouts)}." : Reference.Instructions("email signature", batch))}
         {avoid}
         """;
 
-    var text = await ai.CompleteAsync(system, user, ct);
+    var text = await ai.CompleteAsync(system, user, ct, reference);
     var list = new List<SignatureOption>();
     var start = text.IndexOf('{');
     var end = text.LastIndexOf('}');
@@ -152,6 +171,6 @@ public record SignatureDetails(
     string? Website, string? Address, string? Tagline, string? Pronouns, string? LinkedIn, string? Twitter, string? Instagram,
     string? GitHub, string? CalendarLink, string? Disclaimer);
 
-public record GenerateRequest(SignatureDetails? Details, string? ImageKind, string[]? Palette, string? Feel, string[]? Avoid, int? Count);
+public record GenerateRequest(SignatureDetails? Details, string? ImageKind, string[]? Palette, string? Feel, string[]? Avoid, int? Count, string? Reference = null);
 
 public record SignatureOption(string Id, string Name, string Style, string Html);

@@ -51,6 +51,10 @@ builder.Services.AddScoped<OpenAIService>();
 builder.Services.AddScoped<AzureOpenAIService>();
 builder.Services.AddScoped<KnowledgeWeaverService>();
 builder.Services.AddScoped<KnowledgeBackfillService>();
+builder.Services.AddSingleton<AtriumAppsSource>();
+// Folders on this computer, read into the graph in the background (Settings → Knowledge in Atrium).
+builder.Services.AddSingleton<KnowledgeFolderScanner>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<KnowledgeFolderScanner>());
 builder.Services.AddScoped<AzureVisionService>();
 builder.Services.AddScoped<Cosmos.Api.Services.LifeSafetyService>();
 builder.Services.AddScoped<ClaudeService>();

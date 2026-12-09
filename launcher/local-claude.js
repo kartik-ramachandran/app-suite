@@ -29,6 +29,20 @@ const os = require('os')
 const path = require('path')
 
 const isWin = process.platform === 'win32'
+
+/** Where `claude` lives, or null. Uses the same PATH a terminal would. */
+function findClaude() {
+  return new Promise(resolve => {
+    execFile(isWin ? 'where' : 'which', ['claude'], { windowsHide: true }, (err, out) => {
+      if (err) return resolve(null)
+      const first = String(out).split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+      // Prefer the .exe / .cmd shim on Windows; a bare extensionless file can't be spawned directly.
+      const pick = isWin ? (first.find(p => /\.(exe|cmd)$/i.test(p)) || first[0]) : first[0]
+      resolve(pick && fs.existsSync(pick) ? pick : null)
+    })
+  })
+}
+
 const MAX_PARALLEL = 4
 const TIMEOUT_MS = 5 * 60 * 1000
 const MAX_BODY = 60 * 1024 * 1024 // photos and PDFs arrive base64-encoded
@@ -293,4 +307,4 @@ function killTree(child) {
   else { try { child.kill('SIGTERM') } catch { /* gone */ } }
 }
 
-module.exports = { LocalClaude }
+module.exports = { LocalClaude, findClaude }

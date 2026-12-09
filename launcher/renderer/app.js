@@ -64,10 +64,32 @@
   }
   const guard = fn => async (...a) => { try { return await fn(...a) } catch (e) { toast(e.message, true) } }
 
+  // Keep native keyboard and screen-reader behavior for immediate preferences.
+  document.querySelectorAll('#desktopCard .check').forEach(label => {
+    const input = label.querySelector('input')
+    input.setAttribute('role', 'switch')
+    label.classList.add('switch-row')
+    const copy = el('span', { class: 'switch-copy' })
+    for (const node of [...label.childNodes]) if (node !== input) copy.append(node)
+    const hint = label.nextElementSibling
+    if (hint?.matches('p.small')) copy.append(el('small', {}, hint.textContent))
+    if (hint?.matches('p.small')) hint.remove()
+    label.prepend(copy)
+  })
+
+  const preferredProvider = () => $('input[name="aiProvider"]:checked')?.value || 'ClaudeLocal'
+  function showProvider() {
+    const selected = preferredProvider()
+    document.querySelectorAll('[data-provider]').forEach(box => { box.hidden = !box.dataset.provider.split(' ').includes(selected) })
+    for (const id of ['anthropicKey', 'anthropicModel']) $(`#${id}`).closest('.field').hidden = selected === 'ClaudeLocal'
+  }
+  $('#aiPreferred').addEventListener('change', showProvider)
+  showProvider()
+
   // Dropdowns: the native arrow is tiny and inconsistent, so each <select> gets
   // a wrapper with a Phosphor caret instead.
   document.querySelectorAll('select').forEach(sel => {
-    const wrap = el('span', { class: `select${sel.closest('.claude-controls') ? ' compact' : ''}` })
+    const wrap = el('span', { class: 'select' })
     sel.replaceWith(wrap)
     wrap.append(sel, ic('caret-down'))
   })
@@ -77,8 +99,7 @@
   let currentTab = 'apps'
   const PAGES = {
     apps: ['Apps', 'Open any app — if it isn’t ready yet, it gets ready by itself.'],
-    claude: ['Claude', 'Ask how anything works, or have Claude change an app for you.'],
-    settings: ['Settings', 'The AI service the apps use, this computer, and phone access.'],
+    settings: ['Settings', 'The AI service the apps use, your data, integrations, this computer and phone access.'],
   }
   function showTab(name) {
     currentTab = name
@@ -87,7 +108,6 @@
     document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `tab-${name}`))
     setHeader()
     if (name === 'settings') loadSettings()
-    if (name === 'claude') loadClaudeStatus()
   }
   document.querySelectorAll('.nav-item[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)))
   if (!desktop) $('#subtitle').textContent = 'Connected from your phone'
@@ -142,7 +162,7 @@
   // Keyboard: Ctrl+1/2/3 switch tabs, Ctrl+K (or /) searches apps.
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey
-    if (mod && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); showTab(['apps', 'claude', 'settings'][Number(e.key) - 1]) }
+    if (mod && ['1', '2'].includes(e.key)) { e.preventDefault(); showTab(['apps', 'settings'][Number(e.key) - 1]) }
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)
     if ((mod && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) {
       e.preventDefault(); showTab('apps'); $('#search').focus(); $('#search').select()
@@ -154,7 +174,8 @@
   // everything (start if needed, then the app's window opens by itself), the
   // state is one plain word, and the technical bits (restart, details) live in
   // the ⋯ menu.
-  let apps = []
+  let apps = []      // the cards on the Apps page
+  let allApps = []   // including the parts of Atrium itself (Cosmos)
   let filter = 'all'
   let alwaysOn = false // "get every app ready" on: Close restarts apps
   const busy = new Set()
@@ -212,10 +233,15 @@
     if (missing) {
       primary = el('span', { class: 'missing' }, ic('warning-circle'), 'This app isn’t on this computer')
     } else if (!desktop) {
-      // From the phone you can get an app going; it opens on the computer.
-      primary = st.kind === 'idle' || st.kind === 'problem'
-        ? btn(working ? ic('circle-notch', 'bold', 'spin') : ic('play', 'fill'), st.kind === 'problem' ? 'Try again' : 'Start', 'go', guard(() => launch(a)), { disabled: working })
-        : null
+      // On the phone: a ready app opens right here, through Atrium (remote.js
+      // gives each app its own port on the computer's Wi-Fi address).
+      if (st.kind === 'ready') {
+        primary = el('a', { class: 'btn open', href: `${location.protocol}//${location.hostname}:${a.phonePort}${a.homePath || '/'}` }, ic('arrow-up-right'), 'Open')
+      } else if (st.kind === 'starting') {
+        primary = btn(ic('circle-notch', 'bold', 'spin'), 'Getting ready…', 'go', null, { disabled: true })
+      } else {
+        primary = btn(working ? ic('circle-notch', 'bold', 'spin') : ic('play', 'fill'), st.kind === 'problem' ? 'Try again' : 'Start', 'go', guard(() => launch(a)), { disabled: working })
+      }
     } else if (st.kind === 'starting' && a.opening) {
       primary = btn(ic('circle-notch', 'bold', 'spin'), 'Opening…', 'go', null, { disabled: true })
     } else if (st.kind === 'starting') {
@@ -228,7 +254,8 @@
 
     // What's going on, in one line.
     let line = null
-    if (st.kind === 'ready') line = el('div', { class: 'status ready' }, el('span', { class: 'live-dot' }), desktop ? 'Ready' : 'Ready — open it on the computer')
+    if (st.kind === 'idle' && !missing) line = el('div', { class: 'status idle' }, ic('power'), 'Starts when you open it')
+    if (st.kind === 'ready') line = el('div', { class: 'status ready' }, el('span', { class: 'live-dot' }), 'Ready to use')
     if (st.kind === 'starting') {
       line = el('div', { class: 'status starting' },
         el('div', { class: 'progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 4, 'aria-valuenow': st.step },
@@ -256,17 +283,22 @@
         (isLive(a) || a.problem) && !alwaysOn ? { icon: 'power', label: 'Close app', danger: true, run: guard(() => act(a, 'stop', `${a.title} closed.`)) } : null,
         isLive(a) || a.problem ? '-' : null,
         { icon: 'push-pin', label: a.pinned ? 'Unpin' : 'Pin to the top', run: guard(async () => { await call('pin', a.slug, !a.pinned); a.pinned = !a.pinned; renderApps() }) },
-        { icon: 'sparkle', label: 'Ask Claude about this app', run: () => askClaudeAbout(a) },
         { icon: 'lifebuoy', label: 'Troubleshooting details', run: () => showLogs(a) },
       ])
     })
 
-    return el('article', { class: `app ${st.kind}`, style: { '--c1': c1, '--c2': c2 } },
+    const pin = btn('push-pin', '', 'pin-app', guard(async () => {
+      await call('pin', a.slug, !a.pinned)
+      a.pinned = !a.pinned
+      renderApps()
+    }), { title: a.pinned ? `Unpin ${a.title}` : `Pin ${a.title}`, 'aria-pressed': String(!!a.pinned) })
+    if (primary?.tagName === 'BUTTON') primary.setAttribute('aria-label', `${primary.textContent.trim()} ${a.title}`)
+    return el('article', { class: `app ${st.kind}${a.pinned ? ' is-pinned' : ''}`, 'data-app': a.slug, style: { '--c1': c1, '--c2': c2 } },
       el('div', { class: 'app-head' },
         el('div', { class: 'app-icon' }, ic(a.icon || 'squares-four', 'fill')),
-        el('div', { class: 'app-title' }, el('h3', {}, a.title), a.pinned ? el('span', { class: 'pinned-tag', title: 'Pinned' }, ic('push-pin', 'fill')) : null),
-        more,
+        el('div', { class: 'card-tools' }, pin, more),
       ),
+      el('div', { class: 'app-title' }, el('h3', {}, a.title)),
       el('p', { class: 'blurb' }, a.blurb || ''),
       line,
       primary || st.kind === 'ready' ? el('div', { class: 'actions' }, primary,
@@ -278,13 +310,19 @@
     )
   }
 
+  let lastGridState = ''
   function renderApps() {
     const q = $('#search').value.trim().toLowerCase()
     const counts = { all: apps.length, running: apps.filter(isReady).length, pinned: apps.filter(a => a.pinned).length }
     $('#countAll').textContent = counts.all
+    $('#workspaceTotal').textContent = counts.all
     $('#countRunning').textContent = counts.running
     $('#countPinned').textContent = counts.pinned
-    document.querySelectorAll('#filters .chip').forEach(c => c.classList.toggle('active', c.dataset.filter === filter))
+    document.querySelectorAll('#filters .chip').forEach(c => {
+      c.classList.toggle('active', c.dataset.filter === filter)
+      c.setAttribute('role', 'tab')
+      c.setAttribute('aria-selected', String(c.dataset.filter === filter))
+    })
     document.querySelector('#filters [data-filter="running"]').classList.toggle('live', counts.running > 0)
     setHeader()
     // Sidebar footer: how many apps are ready right now.
@@ -298,7 +336,19 @@
       .filter(a => !q || `${a.title} ${a.blurb} ${a.slug}`.toLowerCase().includes(q))
       // Pinned first, then running, then the usual order.
       .sort((x, y) => (y.pinned - x.pinned) || (isLive(y) - isLive(x)) || (x.fePort - y.fePort))
-    $('#grid').replaceChildren(...shown.map(appCard))
+    // Polling should not remove the focused button or restart hover feedback.
+    const gridState = JSON.stringify([shown, [...busy], alwaysOn])
+    if (gridState !== lastGridState) {
+      const focused = document.activeElement
+      const focusedSlug = focused?.closest('[data-app]')?.dataset.app
+      const buttonIndex = focusedSlug ? [...focused.closest('[data-app]').querySelectorAll('button')].indexOf(focused) : -1
+      $('#grid').replaceChildren(...shown.map(appCard))
+      lastGridState = gridState
+      if (buttonIndex >= 0) {
+        const card = [...$('#grid').children].find(node => node.dataset.app === focusedSlug)
+        card?.querySelectorAll('button')[buttonIndex]?.focus({ preventScroll: true })
+      }
+    }
 
     const empty = $('#gridEmpty')
     empty.classList.toggle('hidden', shown.length > 0 || apps.length === 0)
@@ -308,7 +358,6 @@
         : ['push-pin', 'Nothing pinned yet. Use ⋯ → Pin to the top on the apps you use most.']
       empty.replaceChildren(ic(icon, 'regular'), el('p', {}, text))
     }
-    fillClaudeFolders()
   }
 
   let refreshing = false
@@ -317,8 +366,10 @@
     refreshing = true
     try {
       const [list, warm] = await Promise.all([call('apps'), desktop ? call('warmup').catch(() => null) : null])
-      apps = list
+      allApps = list
+      apps = list.filter(a => !a.builtIn)
       renderApps()
+      renderKnowledge()
       renderWarmUp(warm)
       // Apps kept ready: "Close" restarts instead of switching off.
       if (warm && alwaysOn !== !!warm.alwaysOn) { alwaysOn = !!warm.alwaysOn; renderApps() }
@@ -369,8 +420,9 @@
               a.problem.fix ? el('button', { type: 'button', class: 'link-btn', onclick: guard(() => call('openUrl', a.problem.fix.url)) }, ic('download-simple'), a.problem.fix.label) : null,
               btn('arrow-clockwise', 'Try again', 'go', guard(() => launch(a))))))
         : el('div', { class: 'status starting' },
-            el('div', { class: 'progress' }, el('span', { style: { width: `${(st.step || 1) * 25}%` } })),
-            el('span', {}, st.kind === 'starting' ? st.text.replace(' — it opens by itself…', '…') : 'Getting it ready…'))))
+            el('div', { class: 'progress' }, el('span', { style: { width: st.kind === 'ready' ? '92%' : `${(st.step || 1) * 25}%` } })),
+            // Running already: only its page is loading (Atrium shows it once it has settled).
+            el('span', {}, st.kind === 'ready' ? `Opening ${a.title}…` : st.kind === 'starting' ? st.text.replace(' — it opens by itself…', '…') : 'Getting it ready…'))))
   }
   // Tell the main process where the app goes; it keeps the app lined up with #stage.
   function reportStage() {
@@ -437,7 +489,7 @@
           el('div', { class: 'banner-text' },
             el('b', {}, 'The apps need an AI service to read photos and write for you.'),
             el('span', { class: 'small muted' }, 'Sign in to Claude Code on this computer and the apps use it with no key — or add a Claude, Azure or OpenAI key, or turn on Ollama.')),
-          btn('arrow-right', 'Set up AI', 'hot', () => showTab('settings'))))
+          btn('arrow-right', 'Set up AI', 'hot', () => window.AtriumSetup.open())))
       }
     }
     box.replaceChildren(...banners)
@@ -474,169 +526,14 @@
     toast('Details copied — paste them into a message to whoever helps you.')
   }))
 
-  // ── Claude ───────────────────────────────────────────────────────────────
-  let convo = null, current = null, claudeReady = false, phoneAllowEdits = false
-
-  async function loadClaudeStatus() {
-    const st = await call('claudeStatus').catch(e => ({ available: false, error: e.message }))
-    claudeReady = st.available
-    phoneAllowEdits = !!st.phoneAllowEdits
-    const box = $('#claudeStatus')
-    box.className = `claude-status ${st.available ? 'ok' : 'bad'}`
-    box.replaceChildren(
-      ic(st.available ? 'check-circle' : 'warning-circle', 'fill'),
-      el('span', {}, st.available
-        ? 'Claude is ready'
-        : 'Claude isn’t installed on this computer yet. Install Claude Code, then come back to this tab.'))
-    const editOpt = $('#claudeMode').querySelector('option[value="acceptEdits"]')
-    editOpt.disabled = !desktop && !phoneAllowEdits
-    if (editOpt.disabled) { $('#claudeMode').value = 'plan'; editOpt.textContent = 'Make changes (allow on the computer first)' }
-    else editOpt.textContent = 'Make changes to the app'
-    $('#send').disabled = !claudeReady
-    if (!convo && claudeReady) convo = await call('claudeNew')
-  }
-
-  function fillClaudeFolders() {
-    const sel = $('#claudeApp')
-    const keep = sel.value
-    const opts = [el('option', { value: '__repo__' }, 'All the apps')]
-      .concat(apps.filter(a => a.exists).sort((x, y) => x.title.localeCompare(y.title)).map(a => el('option', { value: a.slug }, a.title)))
-    if (sel.options.length !== opts.length) {
-      sel.replaceChildren(...opts)
-      sel.value = keep && [...sel.options].some(o => o.value === keep) ? keep : '__repo__'
-    }
-  }
-
-  function chatEmpty() {
-    const about = $('#claudeApp').value === '__repo__' || !$('#claudeApp').value ? 'any of the apps' : $('#claudeApp').selectedOptions[0].textContent
-    $('#chat').replaceChildren(el('div', { class: 'chat-empty' },
-      ic('sparkle', 'fill'),
-      el('h3', {}, `Ask Claude about ${about}`),
-      el('p', {}, 'How to use it, why something isn’t working, or a change you’d like. Claude only explains unless you let it make changes.'),
-    ))
-  }
-
-  function askClaudeAbout(a) {
-    showTab('claude')
-    $('#claudeApp').value = a.slug
-    newChat()
-    $('#prompt').focus()
-  }
-
-  // Minimal, safe rendering: fenced code blocks and inline `code`; everything else is text.
-  function renderText(target, text) {
-    target.replaceChildren()
-    const parts = text.split(/```(?:[\w-]*)\n?([\s\S]*?)(?:```|$)/)
-    parts.forEach((part, i) => {
-      if (i % 2 === 1) { target.append(el('pre', {}, part)); return }
-      part.split(/(`[^`\n]+`)/).forEach(seg => {
-        if (/^`[^`]+`$/.test(seg)) target.append(el('code', {}, seg.slice(1, -1)))
-        else if (seg) target.append(document.createTextNode(seg))
-      })
-    })
-  }
-
-  function addMsg(kind, text = '') {
-    $('#chat .chat-empty')?.remove()
-    const body = el('div', { class: 'body' })
-    const avatar = kind === 'user' ? null : el('span', { class: 'avatar' }, ic(kind === 'err' ? 'warning-circle' : 'sparkle', 'fill'))
-    const node = el('div', { class: `msg ${kind}` }, avatar, el('div', { class: 'bubble' }, body))
-    if (text) renderText(body, text)
-    $('#chat').append(node)
-    $('#chat').scrollTop = $('#chat').scrollHeight
-    return { node, body, text, tools: null }
-  }
-  const markError = m => {
-    m.node.className = 'msg err'
-    m.node.querySelector('.avatar')?.replaceChildren(ic('warning-circle', 'fill'))
-  }
-
-  function setRunning(on) {
-    $('#send').classList.toggle('hidden', on)
-    $('#stopClaude').classList.toggle('hidden', !on)
-    $('#prompt').disabled = on
-  }
-
-  async function newChat() {
-    if (convo) await call('claudeReset', convo).catch(() => {})
-    convo = await call('claudeNew').catch(() => null)
-    current = null
-    chatEmpty()
-    setRunning(false)
-  }
-  $('#claudeNew').addEventListener('click', guard(newChat))
-  $('#claudeApp').addEventListener('change', guard(newChat))
-
-  $('#composer').addEventListener('submit', guard(async e => {
-    e.preventDefault()
-    const message = $('#prompt').value.trim()
-    if (!message || !claudeReady) return
-    if (!convo) convo = await call('claudeNew')
-    addMsg('user', message)
-    $('#prompt').value = ''
-    current = addMsg('claude')
-    current.body.classList.add('typing')
-    setRunning(true)
-    try {
-      const r = await call('claudeSend', convo, { message, app: $('#claudeApp').value, permissionMode: $('#claudeMode').value })
-      if (r?.mode === 'plan' && $('#claudeMode').value !== 'plan') toast('From the phone Claude can only explain — allow changes on the computer first.')
-    } catch (err) {
-      markError(current)
-      current.body.classList.remove('typing')
-      renderText(current.body, err.message)
-      current = null
-      setRunning(false)
-    }
-  }))
-  $('#prompt').addEventListener('keydown', e => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#composer').requestSubmit() }
-  })
-  $('#stopClaude').addEventListener('click', guard(() => call('claudeStop', convo)))
-
-  // Tool calls get an icon for what kind of thing Claude did.
-  const toolIcon = name => {
-    const n = String(name).toLowerCase()
-    if (/read|view|cat/.test(n)) return 'file-text'
-    if (/grep|search|glob|find/.test(n)) return 'magnifying-glass'
-    if (/edit|write|replace/.test(n)) return 'pencil-simple'
-    if (/bash|shell|powershell|exec/.test(n)) return 'terminal'
-    if (/web|fetch/.test(n)) return 'globe'
-    if (/todo|task|plan/.test(n)) return 'list-checks'
-    return 'wrench'
-  }
-
-  function onClaude(id, ev) {
-    if (id !== convo) return
-    if (!current && (ev.type === 'text' || ev.type === 'tool')) { current = addMsg('claude'); setRunning(true) }
-    if (ev.type === 'text') {
-      current.text += ev.text
-      renderText(current.body, current.text)
-    } else if (ev.type === 'tool') {
-      if (!current.tools) { current.tools = el('div', { class: 'tools' }); current.node.querySelector('.bubble').append(current.tools) }
-      current.tools.append(el('div', { class: 'tool' }, ic(toolIcon(ev.name)), el('b', {}, ev.name), ev.input ? el('span', {}, ev.input) : null))
-    } else if (ev.type === 'done' || ev.type === 'error') {
-      if (!current) current = addMsg('claude')
-      current.body.classList.remove('typing')
-      if (ev.type === 'error') {
-        markError(current)
-        renderText(current.body, (current.text ? current.text + '\n\n' : '') + ev.message)
-      } else {
-        if (!current.text && ev.text) renderText(current.body, ev.text)
-        if (ev.costUsd != null) current.node.querySelector('.bubble').append(el('div', { class: 'meta' }, ic('check'), `Done · $${Number(ev.costUsd).toFixed(4)}`))
-      }
-      current = null
-      setRunning(false)
-    }
-    $('#chat').scrollTop = $('#chat').scrollHeight
-  }
-
   // ── Settings ─────────────────────────────────────────────────────────────
   const keyFields = [['anthropicKey', 'hasAnthropicKey'], ['azureKey', 'hasAzureKey'], ['openaiKey', 'hasOpenaiKey']]
 
   async function loadSettings() {
     const s = await call('settings').catch(e => { toast(e.message, true); return null })
     if (!s) return
-    $('#aiPreferred').value = s.ai.preferred
+    document.querySelectorAll('input[name="aiProvider"]').forEach(input => { input.checked = input.value === s.ai.preferred })
+    showProvider()
     for (const f of ['anthropicModel', 'azureEndpoint', 'azureDeployment', 'openaiModel', 'ollamaUrl', 'ollamaModel']) $(`#${f}`).value = s.ai[f] || ''
     $('#ollamaEnabled').checked = !!s.ai.ollamaEnabled
     for (const [f, has] of keyFields) {
@@ -645,16 +542,17 @@
       input.placeholder = s.ai[has] ? 'Saved — type to replace' : 'Not set'
     }
     renderLocalClaude(s.ai)
-    $('#phoneEdits').checked = !!s.phone.allowEdits
     $('#closeToTray').checked = !!s.desktop?.closeToTray
     $('#notify').checked = !!s.desktop?.notify
     $('#warmUp').checked = !!s.desktop?.warmUp
     $('#openAtLogin').checked = !!s.desktop?.openAtLogin
     $('#desktopCard').classList.toggle('hidden', !desktop)
     const lock = !desktop
-    document.querySelectorAll('#aiCard input, #aiCard select, #aiCard button, #phoneEdits').forEach(n => { n.disabled = lock })
+    document.querySelectorAll('#aiCard input, #aiCard select, #aiCard button').forEach(n => { n.disabled = lock })
     if (lock) $('#aiSaved').textContent = 'Settings can only be changed on the computer.'
     renderPhone()
+    renderData()
+    renderMcp()
     if (desktop && s.ai.ollamaEnabled) checkOllama()
   }
 
@@ -686,6 +584,333 @@
     }
   }
 
+  // ── Your data ──────────────────────────────────────────────────────────
+  // Where every app's SQLite database and saved files live, how big each is,
+  // and where files saved from the apps go — with open, move and clear.
+  const fmtSize = n => n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${Math.round(n / 1024)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`
+  let showEachApp = false
+  // Settings sections as tabs: AI, Your data, This computer, Phone. The last
+  // one opened is remembered; sections a phone can't use aren't offered there.
+  const SECTIONS = ['aiCard', 'knowledgeCard', 'dataCard', 'mcpCard', 'desktopCard', 'phoneCard']
+  const offered = id => desktop || !['dataCard', 'mcpCard', 'desktopCard'].includes(id)
+  function showSection(id) {
+    if (!SECTIONS.includes(id) || !offered(id)) id = 'aiCard'
+    try { localStorage.setItem('launcher.settingsSection', id) } catch { /* private mode */ }
+    document.querySelectorAll('#settingsTabs .chip').forEach(b => {
+      b.classList.toggle('hidden', !offered(b.dataset.section))
+      b.classList.toggle('active', b.dataset.section === id)
+      b.setAttribute('aria-selected', String(b.dataset.section === id))
+    })
+    for (const s of SECTIONS) $(`#${s}`).classList.toggle('section-off', s !== id)
+    if (id === 'knowledgeCard') { renderKnowledge(true); loadKnowledgeFolders() }
+  }
+
+  // ── Knowledge: folders on this computer read into the graph ────────────
+  // A summary row above the graph, and an "Add folders" modal to choose as
+  // many folders as you like (browse, or paste a path), then save. Cosmos
+  // reads them in the background; progress shows here and the graph fills in.
+  let kfView = null
+  let kfTimer = null
+  let kfPollUntil = 0
+  const ago = iso => {
+    if (!iso) return ''
+    const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
+    return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(iso).toLocaleDateString()
+  }
+  const baseName = p => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p
+
+  async function loadKnowledgeFolders() {
+    const holder = $('#knowledgeFolders')
+    if (!holder) return
+    if (!desktop) { holder.classList.add('hidden'); return }
+    try { kfView = await call('knowledgeFolders') } catch { return }
+    renderKnowledgeFolders()
+    clearTimeout(kfTimer)
+    const reading = kfView.status?.running || Date.now() < kfPollUntil
+    if (reading && !$('#knowledgeCard').classList.contains('section-off')) kfTimer = setTimeout(loadKnowledgeFolders, 2000)
+  }
+
+  function renderKnowledgeFolders() {
+    const v = kfView
+    const st = v?.status
+    const folders = v?.folders || []
+    const total = folders.reduce((n, f) => n + (f.files || 0), 0)
+    let line
+    if (!folders.length) line = 'Add folders from your computer — notes, documents, an Obsidian vault — and everything in them joins the graph.'
+    else if (st?.running) line = `Reading your folders… ${st.filesFound.toLocaleString()} files found${st.filesRead ? `, ${st.filesRead.toLocaleString()} read` : ''}`
+    else if (Date.now() < kfPollUntil) line = 'Starting to read your folders…'
+    else line = `${folders.length} ${folders.length === 1 ? 'folder' : 'folders'} · ${total.toLocaleString()} files${st?.finishedAt ? ` · read ${ago(st.finishedAt)}` : ''}`
+    $('#knowledgeFolders').replaceChildren(...[
+      el('div', { class: 'kf-bar' },
+        el('div', { class: 'kf-summary' },
+          ic(st?.running ? 'circle-notch' : 'folders', 'regular', st?.running ? 'spin' : ''),
+          el('span', {}, line)),
+        el('div', { class: 'kf-actions' },
+          folders.length ? btn('arrows-clockwise', 'Read again', 'secondary', async () => { kfPollUntil = Date.now() + 15000; await call('knowledgeReadNow'); loadKnowledgeFolders() }, { disabled: !!st?.running }) : null,
+          btn('folder-plus', folders.length ? 'Add or remove folders' : 'Add folders', 'primary', openFolderDialog))),
+      folders.length ? el('div', { class: 'kf-chips' }, folders.map(f =>
+        el('button', {
+          class: `kf-chip${f.error || !f.exists ? ' warn' : ''}`, type: 'button', title: f.error ? `${f.path}\n${f.error}` : `${f.path}\nClick to open the folder`,
+          onclick: () => call('knowledgeOpenFolder', f.path).catch(() => {}),
+        }, ic(f.error || !f.exists ? 'warning' : 'folder', 'fill'), el('span', {}, baseName(f.path)),
+          f.files != null && !f.error ? el('small', {}, f.files.toLocaleString()) : null))) : null,
+      st?.message && !st.running && /Stopped|stopped part-way|Open the knowledge/.test(st.message) ? el('p', { class: 'kf-note' }, st.message) : null,
+    ].filter(Boolean))
+  }
+
+  // The modal: a working list you can add to and trim, saved in one go.
+  function openFolderDialog() {
+    const dlg = $('#folderDialog')
+    let draft = (kfView?.folders || []).map(f => ({ path: f.path, ok: f.exists, error: f.exists ? null : 'This folder can’t be found right now.' }))
+    let pasteError = ''
+    const add = async paths => {
+      for (const p of paths) {
+        if (draft.some(d => d.path.toLowerCase() === p.toLowerCase())) continue
+        const c = await call('knowledgeCheckFolder', p).catch(e => ({ ok: false, error: e.message }))
+        if (c.ok) draft.push({ path: c.path, ok: true })
+        else return c.error
+      }
+      return ''
+    }
+    const render = () => {
+      const input = el('input', { type: 'text', class: 'kf-paste', placeholder: 'Or paste a folder path, e.g. C:\\Users\\you\\Documents\\Notes', 'aria-label': 'Folder path',
+        onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); addTyped() } } })
+      const addTyped = async () => {
+        const v = input.value.trim()
+        if (!v) return
+        pasteError = await add([v])
+        render()
+        if (!pasteError) $('#folderDialog .kf-paste')?.focus()
+      }
+      const saveable = draft.filter(d => d.ok)
+      dlg.replaceChildren(
+        el('form', { method: 'dialog', class: 'kf-dialog', onsubmit: e => e.preventDefault() },
+          el('header', {},
+            el('h2', {}, ic('folders'), 'Folders for your knowledge graph'),
+            el('p', { class: 'muted' }, 'Everything inside these folders — and the folders inside them — becomes notes in your graph. Files are only read, never changed.'),
+            btn('x', null, 'ghost kf-close', () => dlg.close(), { title: 'Close' })),
+          el('div', { class: 'kf-list' },
+            draft.length ? draft.map((d, i) => el('div', { class: `kf-row${d.ok ? '' : ' bad'}` },
+              ic(d.ok ? 'folder' : 'warning', 'fill'),
+              el('div', { class: 'kf-path' }, el('b', {}, baseName(d.path)), el('small', {}, d.path), d.error ? el('em', {}, d.error) : null),
+              btn('trash', null, 'ghost', () => { draft.splice(i, 1); render() }, { title: `Remove ${baseName(d.path)}` })))
+              : el('div', { class: 'kf-empty' }, ic('folder-dashed'), el('span', {}, 'No folders yet. Browse for one or more below.'))),
+          el('div', { class: 'kf-add' },
+            btn('folder-open', 'Browse for folders…', 'secondary', async () => {
+              const picked = await call('knowledgePickFolders').catch(() => [])
+              if (picked.length) { pasteError = await add(picked); render() }
+            }),
+            input,
+            btn('plus', 'Add', 'secondary', addTyped)),
+          pasteError ? el('p', { class: 'kf-error', role: 'alert' }, ic('warning-circle', 'fill'), pasteError) : null,
+          el('p', { class: 'kf-hint' }, ic('info'),
+            'Reads Markdown, text, Word, PDF and web pages. An Obsidian vault keeps its [[links]] and #tags. Hidden folders, app folders like node_modules, and files over 25 MB are skipped.'),
+          el('footer', {},
+            el('span', { class: 'muted' }, `${saveable.length} ${saveable.length === 1 ? 'folder' : 'folders'}`),
+            btn(null, 'Cancel', 'secondary', () => dlg.close()),
+            btn('check', 'Save and read', 'primary', async e => {
+              e.currentTarget.disabled = true
+              try {
+                kfView = await call('knowledgeSaveFolders', saveable.map(d => d.path))
+                kfPollUntil = Date.now() + 20000
+                dlg.close()
+                toast(saveable.length ? `Reading ${saveable.length} ${saveable.length === 1 ? 'folder' : 'folders'} into your graph…` : 'Folders removed from your graph.')
+                loadKnowledgeFolders()
+              } catch (err) { toast(err.message, true); e.currentTarget.disabled = false }
+            }))))
+    }
+    render()
+    if (!dlg.open) dlg.showModal()
+  }
+
+  // ── Knowledge: the Cosmos graph, shown inside Settings ─────────────────
+  // Cosmos runs like any app (kept ready by warm-up) but has no card: it is
+  // shown here. The frame is made once and kept, so switching tabs is instant.
+  let knowledgeAsked = false
+  function renderKnowledge(opening = false) {
+    const card = $('#knowledgeCard')
+    if (!card || (!opening && card.classList.contains('section-off'))) return
+    const a = allApps.find(x => x.slug === 'cosmos')
+    const holder = $('#knowledgeFrame')
+    if (!a) { holder.replaceChildren(el('p', { class: 'muted knowledge-wait' }, 'The knowledge graph isn’t installed with this copy of Atrium.')); return }
+    if (isReady(a)) {
+      if (holder.querySelector('iframe')) return
+      const src = desktop
+        ? `http://localhost:${a.fePort}/cosmos?embed=1`
+        : `${location.protocol}//${location.hostname}:${a.phonePort}/cosmos?embed=1`
+      holder.replaceChildren(el('iframe', { src, title: 'Your knowledge graph', allow: 'microphone; clipboard-write' }))
+      return
+    }
+    holder.replaceChildren(el('div', { class: 'knowledge-wait' }, ic('hourglass'), a.problem?.title || 'Getting your knowledge graph ready…'))
+    if (!knowledgeAsked && a.backend !== 'starting' && a.frontend !== 'starting') {
+      knowledgeAsked = true
+      call('start', 'cosmos').catch(() => {})
+    }
+  }
+  document.querySelectorAll('#settingsTabs .chip').forEach(b => b.addEventListener('click', () => showSection(b.dataset.section)))
+  showSection((() => { try { return localStorage.getItem('launcher.settingsSection') } catch { return null } })() || 'aiCard')
+
+  // ── Integrations: MCP servers ───────────────────────────────────────────
+  // Set up once here; Atrium connects and gives each allowed app the tools
+  // through its gateway (mcp.js). Secrets come back masked as ••••••.
+  let mcpEditing = null // a server being added or edited, or null
+  const MCP_EXAMPLES = {
+    command: { name: 'Files', command: 'npx', args: '-y @modelcontextprotocol/server-filesystem C:\\Users\\you\\Documents', env: '' },
+    url: { name: 'My server', url: 'https://example.com/mcp', headers: 'Authorization: Bearer your-token' },
+  }
+  async function renderMcp() {
+    const body = $('#mcpBody')
+    if (!desktop) { body.replaceChildren(); return }
+    const view = await call('mcpList').catch(e => { toast(e.message, true); return null })
+    if (!view) return
+    const appName = slug => apps.find(a => a.slug === slug)?.title || slug
+    const who = s => s.apps === 'all' ? 'All apps' : s.apps.length ? s.apps.map(appName).join(', ') : 'No apps yet'
+    const statusLine = s => !s.enabled ? el('span', { class: 'mcp-state off' }, ic('pause-circle'), 'Off')
+      : s.status?.state === 'connected' ? el('span', { class: 'mcp-state ok' }, ic('check-circle', 'fill'), `Connected · ${s.status.tools} tool${s.status.tools === 1 ? '' : 's'}`)
+      : s.status?.state === 'error' ? el('span', { class: 'mcp-state bad' }, ic('warning-circle', 'fill'), s.status.error)
+      : el('span', { class: 'mcp-state' }, ic('circle-dashed'), 'Not tested yet')
+    const list = view.servers.map(s => el('div', { class: 'mcp-server' },
+      el('span', { class: 'mcp-icon' }, ic(s.type === 'url' ? 'globe' : 'terminal-window')),
+      el('div', { class: 'mcp-text' },
+        el('b', {}, s.name),
+        el('span', { class: 'muted small' }, s.type === 'url' ? s.url : `${s.command} ${s.args}`.trim()),
+        el('span', { class: 'small' }, statusLine(s), el('span', { class: 'muted' }, ` · ${who(s)}`))),
+      el('div', { class: 'mcp-actions' },
+        btn('plugs-connected', 'Test', 'neutral', guard(async () => {
+          const r = await call('mcpTest', { ...s })
+          toast(r.ok ? `${s.name} works — ${r.tools.length} tool${r.tools.length === 1 ? '' : 's'}.` : r.error, !r.ok)
+          renderMcp()
+        })),
+        btn('pencil-simple', '', 'neutral', () => { mcpEditing = { ...s }; renderMcp() }, { title: `Edit ${s.name}` }),
+        btn(s.enabled ? 'pause' : 'play', '', 'neutral', guard(async () => { await call('mcpSave', { ...s, enabled: !s.enabled }); renderMcp() }), { title: s.enabled ? 'Turn off' : 'Turn on' }),
+        btn('trash', '', 'stop', guard(async () => { if (confirm(`Remove ${s.name}? Apps will no longer see its tools.`)) { await call('mcpRemove', s.id); renderMcp() } }), { title: `Remove ${s.name}` }))))
+    body.replaceChildren(...[
+      ...(list.length ? list : [el('p', { class: 'mcp-empty muted' }, 'No servers yet.')]),
+      mcpEditing ? mcpForm() : el('div', { class: 'row' }, btn('plus', 'Add a server', 'primary', () => { mcpEditing = { type: 'command', enabled: true, apps: 'all', name: '', command: '', args: '', env: '', url: '', headers: '' }; renderMcp() })),
+      view.gateway ? el('p', { class: 'muted small mcp-note' }, ic('info'), ` Apps reach these through Atrium at ${view.gateway} with their own key (AtriumMcp__Url, AtriumMcp__Token) — each sees only the servers it’s allowed.`) : null,
+      exposeSection(view.expose),
+    ].filter(Boolean))
+  }
+
+  // Atrium as an MCP server, for other AI tools (Claude Code, Claude Desktop, Cursor…).
+  function exposeSection(x) {
+    const copy = (text, what) => btn('copy', '', 'neutral', guard(async () => { await navigator.clipboard.writeText(text); toast(`${what} copied.`) }), { title: `Copy ${what.toLowerCase()}` })
+    const set = o => guard(async () => { await call('mcpExpose', o); renderMcp() })
+    const head = [
+      el('h3', { class: 'data-sub' }, ic('broadcast'), 'Let other AI tools use Atrium'),
+      el('p', { class: 'muted small' }, 'Turn this on and AI tools on this computer — Claude Code, Claude Desktop, Cursor or your own agents — can list and open Atrium’s apps and use PDF Services’ tools (convert, OCR, merge, compress, redact…) on the files in your saved-files folder.'),
+      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: x.enabled, onchange: e => set({ enabled: e.target.checked })() }), ' Let AI tools on this computer use Atrium'),
+    ]
+    if (!x.enabled) return el('div', { class: 'mcp-expose' }, ...head)
+    const claudeCode = `claude mcp add --transport http atrium ${x.url} --header "Authorization: Bearer ${x.key}"`
+    const json = JSON.stringify({ mcpServers: { atrium: { type: 'http', url: x.url, headers: { Authorization: `Bearer ${x.key}` } } } }, null, 2)
+    return el('div', { class: 'mcp-expose' }, ...head,
+      x.error ? el('div', { class: 'flow-note warn' }, ic('warning'), el('div', {}, x.error)) : null,
+      el('div', { class: 'path-row' }, el('code', { class: 'path' }, x.url), copy(x.url, 'Address')),
+      el('div', { class: 'path-row' }, el('code', { class: 'path' }, `Key: ${x.key.slice(0, 6)}••••••••${x.key.slice(-4)}`), copy(x.key, 'Key'),
+        btn('arrows-clockwise', 'New key', 'neutral', guard(async () => { if (confirm('Make a new key? Tools using the old one will need the new one.')) { await call('mcpExpose', { newKey: true }); renderMcp() } }))),
+      el('details', { class: 'flow-where' }, el('summary', {}, ic('terminal-window'), 'Claude Code — run this once in a terminal'),
+        el('div', { class: 'flow-cmd' }, el('code', {}, claudeCode), copy(claudeCode, 'Command'))),
+      el('details', { class: 'flow-where' }, el('summary', {}, ic('brackets-curly'), 'Other tools — add this to their MCP settings (e.g. .mcp.json)'),
+        el('pre', { class: 'mcp-json' }, json), copy(json, 'Settings')),
+      el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: x.shareConnected, onchange: e => set({ shareConnected: e.target.checked })() }), ' Also share the servers connected above'),
+      el('p', { class: 'muted small' }, ic('lock-simple'), ' Only programs on this computer can reach it, and only with the key.'))
+  }
+  function mcpForm() {
+    const s = mcpEditing
+    const field = (label, key, attrs = {}, help) => el('label', { class: 'field' }, label,
+      attrs.rows ? el('textarea', { rows: attrs.rows, placeholder: attrs.placeholder || '', oninput: e => { s[key] = e.target.value } }, s[key] || '')
+        : el('input', { value: s[key] || '', placeholder: attrs.placeholder || '', oninput: e => { s[key] = e.target.value } }),
+      help ? el('span', { class: 'muted small' }, help) : null)
+    const ex = MCP_EXAMPLES[s.type]
+    const chooseApps = s.apps !== 'all'
+    return el('div', { class: 'mcp-form' },
+      el('h3', {}, s.id ? `Edit ${s.name}` : 'Add a server'),
+      el('div', { class: 'seg' },
+        ...[['command', 'terminal-window', 'A program on this computer'], ['url', 'globe', 'A web address']].map(([t, icon, label]) =>
+          el('button', { type: 'button', class: s.type === t ? 'on' : '', onclick: () => { s.type = t; renderMcp() } }, ic(icon), label))),
+      field('Name', 'name', { placeholder: ex.name }, 'How it shows up here and to the apps.'),
+      ...(s.type === 'command' ? [
+        field('Program', 'command', { placeholder: ex.command }, 'Most MCP servers start with npx (Node.js) or uvx (Python). Their instructions say which.'),
+        field('Arguments', 'args', { placeholder: ex.args }),
+        field('Environment (optional, one per line)', 'env', { rows: 3, placeholder: 'API_KEY=…' }, 'Keys the server needs. Kept on this computer; shown as •••••• once saved.'),
+      ] : [
+        field('Address', 'url', { placeholder: ex.url }, 'The server’s MCP address — it usually ends in /mcp or /sse.'),
+        field('Headers (optional, one per line)', 'headers', { rows: 2, placeholder: ex.headers }, 'For a server that needs a key. Kept on this computer; shown as •••••• once saved.'),
+      ]),
+      el('div', { class: 'field' }, 'Which apps can use it',
+        el('div', { class: 'seg' },
+          el('button', { type: 'button', class: chooseApps ? '' : 'on', onclick: () => { s.apps = 'all'; renderMcp() } }, 'All apps'),
+          el('button', { type: 'button', class: chooseApps ? 'on' : '', onclick: () => { s.apps = []; renderMcp() } }, 'Only the ones I pick')),
+        chooseApps ? el('div', { class: 'mcp-apps' }, ...apps.map(a => el('label', { class: 'check' },
+          el('input', { type: 'checkbox', checked: s.apps.includes(a.slug), onchange: e => { s.apps = e.target.checked ? [...s.apps, a.slug] : s.apps.filter(x => x !== a.slug) } }), ` ${a.title}`))) : null),
+      el('div', { class: 'row' },
+        btn('floppy-disk', 'Save', 'primary', guard(async () => { await call('mcpSave', s); mcpEditing = null; toast('Saved.'); renderMcp() })),
+        btn('plugs-connected', 'Test', 'neutral', guard(async () => {
+          const r = await call('mcpTest', s)
+          toast(r.ok ? `It works — ${r.tools.length} tool${r.tools.length === 1 ? '' : 's'}: ${r.tools.slice(0, 4).map(t => t.name).join(', ')}${r.tools.length > 4 ? '…' : ''}` : r.error, !r.ok)
+        })),
+        btn('x', 'Cancel', 'neutral', () => { mcpEditing = null; renderMcp() })))
+  }
+
+  async function renderData() {
+    const body = $('#dataBody')
+    if (!desktop) { $('#dataCard').classList.add('hidden'); return }
+    const d = await call('dataInfo').catch(e => { toast(e.message, true); return null })
+    if (!d) return
+    const pathRow = (dir, actions) => el('div', { class: 'path-row' }, el('code', { class: 'path', title: dir }, dir), el('div', { class: 'path-actions' }, ...actions))
+    const withApps = d.apps.filter(a => a.size > 0)
+    body.replaceChildren(...[
+      pathRow(d.dir, [
+        btn('folder-open', 'Open', 'neutral', guard(() => call('openFolder', 'data'))),
+        btn('arrows-left-right', 'Move…', 'neutral', guard(async () => {
+          const r = await call('moveDataFolder')
+          if (r.moved) { toast('Your data has moved. The apps are getting ready again.'); renderData(); refresh() }
+        })),
+      ]),
+      el('div', { class: 'data-total' },
+        el('span', {}, el('b', {}, fmtSize(d.total)), ` saved by ${withApps.length} of ${d.apps.length} apps`),
+        el('button', { type: 'button', class: 'link-btn', onclick: () => { showEachApp = !showEachApp; renderData() } },
+          ic(showEachApp ? 'caret-up' : 'caret-down'), showEachApp ? 'Hide the list' : 'See each app')),
+      showEachApp ? el('ul', { class: 'data-apps' }, ...d.apps.slice().sort((x, y) => y.size - x.size).map(a => el('li', {},
+        el('span', { class: 'data-dot', style: { '--c1': a.palette?.[0] || '#158a92' } }, ic(a.icon || 'squares-four', 'fill')),
+        el('span', { class: 'data-name' }, a.title),
+        el('span', { class: 'data-size' }, a.size ? fmtSize(a.size) : 'Nothing saved'),
+        btn('folder-open', '', 'neutral', guard(() => call('openFolder', a.slug)), { title: `Open ${a.title}’s folder` }),
+        btn('trash', '', 'stop', guard(async () => {
+          const r = await call('clearAppData', a.slug)
+          if (r.cleared) { toast(`${a.title}’s data is cleared.`); renderData() }
+        }), { title: `Clear everything ${a.title} has saved`, disabled: !a.size })))) : null,
+      el('div', { class: 'row' },
+        btn('trash', 'Clear everything…', 'stop', guard(async () => {
+          const r = await call('clearAllData')
+          if (r.cleared) { toast('Everything the apps saved is cleared. They’re getting ready again.'); renderData(); refresh() }
+        }), { disabled: !d.total }),
+        el('span', { class: 'muted small' }, 'Your settings and AI keys are kept.')),
+      el('h3', { class: 'data-sub' }, ic('download-simple'), 'Files you save from the apps'),
+      el('p', { class: 'muted small' }, 'Converted PDFs, business cards, exports and anything else you download from an app go here:'),
+      pathRow(d.downloads.dir, [
+        btn('folder-open', 'Open', 'neutral', guard(() => call('openFolder', 'downloads'))),
+        btn('pencil-simple', 'Change…', 'neutral', guard(async () => {
+          const r = await call('chooseDownloads')
+          if (r.changed) { toast('Saved files will go there from now on.'); renderData() }
+        })),
+      ]),
+      el('label', { class: 'check switch-row' },
+        el('span', { class: 'switch-copy' }, 'Ask where to save each file', el('small', {}, 'Choose a destination each time you download.')),
+        el('input', { type: 'checkbox', role: 'switch', checked: d.downloads.ask, onchange: guard(async e => {
+          const input = e.target
+          input.disabled = true
+          try {
+            await call('saveSettings', { downloads: { ask: input.checked } })
+            toast(input.checked ? 'You’ll be asked where to save each file.' : 'Files will be saved straight into that folder.')
+          } catch (error) { input.checked = !input.checked; throw error }
+          finally { input.disabled = false }
+        }) }),
+      ),
+    ].filter(Boolean)) // (the per-app list is left out when it's collapsed)
+  }
+
   async function checkOllama() {
     const state = $('#ollamaState')
     state.replaceChildren(ic('circle-notch', 'bold', 'spin'), ' Checking…')
@@ -705,7 +930,7 @@
   $('#ollamaCheck').addEventListener('click', guard(checkOllama))
 
   $('#saveAi').addEventListener('click', guard(async () => {
-    const ai = { preferred: $('#aiPreferred').value }
+    const ai = { preferred: preferredProvider() }
     for (const f of ['anthropicModel', 'azureEndpoint', 'azureDeployment', 'openaiModel', 'ollamaUrl', 'ollamaModel']) ai[f] = $(`#${f}`).value.trim()
     ai.ollamaEnabled = $('#ollamaEnabled').checked
     if (ai.preferred === 'Ollama' && !ai.ollamaEnabled) { ai.ollamaEnabled = true; $('#ollamaEnabled').checked = true }
@@ -717,19 +942,20 @@
     loadSettings()
     checkSetup()
   }))
-  $('#phoneEdits').addEventListener('change', guard(async e => {
-    await call('saveSettings', { phone: { allowEdits: e.target.checked } })
-    toast(e.target.checked ? 'Claude can edit files when asked from the phone.' : 'From the phone, Claude is read-only.')
-  }))
   const desktopSaved = {
     warmUp: on => (on ? 'Getting every app ready now.' : 'Apps will start when you open them.'),
     openAtLogin: on => (on ? 'Atrium will open by itself when you sign in.' : 'Atrium won’t open by itself.'),
   }
   for (const f of ['closeToTray', 'notify', 'warmUp', 'openAtLogin']) {
     $(`#${f}`).addEventListener('change', guard(async e => {
-      await call('saveSettings', { desktop: { [f]: e.target.checked } })
-      toast(desktopSaved[f]?.(e.target.checked) || 'Saved.')
-      refresh()
+      const input = e.target
+      input.disabled = true
+      try {
+        await call('saveSettings', { desktop: { [f]: input.checked } })
+        toast(desktopSaved[f]?.(input.checked) || 'Saved.')
+        refresh()
+      } catch (error) { input.checked = !input.checked; throw error }
+      finally { input.disabled = false }
     }))
   }
 
@@ -768,7 +994,6 @@
   let pending = null
   onEvent(msg => {
     if (msg.type === 'apps') { clearTimeout(pending); pending = setTimeout(refresh, 150) }
-    if (msg.type === 'claude') onClaude(msg.id, msg.ev)
     if (msg.type === 'tabs') { tabState = { active: msg.active, tabs: msg.tabs }; renderAppTabs(); requestAnimationFrame(reportStage) }
     if (msg.type === 'showLogs') {
       const a = apps.find(x => x.slug === msg.slug)
@@ -778,8 +1003,26 @@
   refresh()
   if (desktop) call('tabs').then(t => { tabState = t; renderAppTabs(); requestAnimationFrame(reportStage) }).catch(() => {})
   checkSetup()
-  loadClaudeStatus()
-  chatEmpty()
+  // "Let's get you started" (setup-flow.js): opens by itself on a first run
+  // with no AI set up; always reachable from Setup & help.
+  window.AtriumSetup.mount({
+    el, ic, btn, call, toast, guard,
+    getApps: () => apps,
+    launch: a => launch(a),
+    showApps: () => showTab('apps'),
+    leaveApp: () => (tabState.active ? call('tab', null) : null),
+  })
+  if (desktop) {
+    $('#setupNav').addEventListener('click', () => window.AtriumSetup.open())
+    // Going anywhere else from the sidebar leaves the setup screen.
+    document.querySelector('.sidebar').addEventListener('click', e => {
+      if (!e.target.closest('#setupNav') && e.target.closest('button, a')) window.AtriumSetup.close()
+    }, true)
+    $('#runSetup').addEventListener('click', () => window.AtriumSetup.open())
+    window.AtriumSetup.open({ firstRun: true })
+  } else {
+    $('#setupNav').classList.add('hidden'); $('#runSetup').classList.add('hidden')
+  }
   // Desktop icons are loaded from the bundled Atrium asset by the main process.
   setInterval(refresh, 5000)
 })()

@@ -26,13 +26,16 @@ public class InteractionService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _configuration;
     private readonly ILogger<InteractionService> _logger;
+    private readonly SpeechTranscriber _transcriber;
 
     public InteractionService(
         IAIService aiService,
         IHttpClientFactory httpClientFactory,
         IConfiguration configuration,
-        ILogger<InteractionService> logger)
+        ILogger<InteractionService> logger,
+        SpeechTranscriber transcriber)
     {
+        _transcriber = transcriber;
         _aiService = aiService;
         _httpClientFactory = httpClientFactory;
         _configuration = configuration;
@@ -49,9 +52,14 @@ public class InteractionService
         var region = _configuration["AzureSpeech:Region"] ?? "eastus";
         var language = _configuration["AzureSpeech:SttLanguage"] ?? "en-US";
 
+        // No Azure Speech key: use whatever this computer has (OpenAI, or Windows speech offline).
         if (string.IsNullOrWhiteSpace(key))
-            throw new InvalidOperationException(
-                "Transcription isn't available right now — you can paste or upload an existing transcript instead.");
+        {
+            if (_transcriber.EngineName() is null)
+                throw new InvalidOperationException(_transcriber.WhyUnavailable() + " Or paste or upload an existing transcript instead.");
+            var result = await _transcriber.TranscribeAsync(inputPath);
+            return SpeechTranscriber.ToPlainTranscript(result.Segments);
+        }
 
         var ffmpeg = _configuration["Tools:Ffmpeg:Path"] ?? "ffmpeg";
         var workDir = Directory.CreateTempSubdirectory("interaction-stt-");

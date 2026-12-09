@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#222c3c" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src http:" />
   <title>Atrium</title>
   <link rel="icon" type="image/png" href="assets/atrium-icon.png" />
   <!-- Phosphor icons, copied here by scripts/vendor-icons.js (npm install / npm start). -->
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="tokens/spacing-radius.css" />
   <link rel="stylesheet" href="tokens/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="modern.css" />
 </head>
 <body>
   <div class="shell">
@@ -35,14 +36,6 @@
             <i class="ph ph-squares-four" aria-hidden="true"></i>
             <span class="nav-text"><span class="nav-name">Apps</span><span class="nav-caption">Every app, one place</span></span>
           </button>
-          <button class="nav-item" data-tab="claude" title="Claude (Ctrl+2)">
-            <i class="ph ph-sparkle" aria-hidden="true"></i>
-            <span class="nav-text"><span class="nav-name">Claude</span><span class="nav-caption">Ask about the apps</span></span>
-          </button>
-          <button class="nav-item" data-tab="settings" title="Settings (Ctrl+3)">
-            <i class="ph ph-gear-six" aria-hidden="true"></i>
-            <span class="nav-text"><span class="nav-name">Settings</span><span class="nav-caption">AI, this computer, phone</span></span>
-          </button>
           </div>
         </div>
         <div class="side-group hidden" id="openGroup" data-section="open">
@@ -50,6 +43,16 @@
           <div class="side-items" id="appTabs" role="tablist" aria-label="Open apps"></div>
         </div>
       </nav>
+      <div class="side-end">
+        <button class="nav-item" data-tab="settings" title="Settings (Ctrl+2)">
+          <i class="ph ph-gear-six" aria-hidden="true"></i>
+          <span class="nav-text"><span class="nav-name">Settings</span><span class="nav-caption">AI, your data, integrations, phone</span></span>
+        </button>
+        <button class="nav-item" id="setupNav" type="button" title="Let’s get you started">
+          <i class="ph ph-lifebuoy" aria-hidden="true"></i>
+          <span class="nav-text"><span class="nav-name">Setup &amp; help</span><span class="nav-caption">Get AI working, step by step</span></span>
+        </button>
+      </div>
       <div class="side-foot">
         <div class="foot-mark" id="footCount">–</div>
         <div class="foot-text">
@@ -77,12 +80,17 @@
   <main>
     <!-- Apps -->
     <section id="tab-apps" class="panel active">
+      <div class="workspace-intro">
+        <div><span class="eyebrow">YOUR WORKSPACE, CONNECTED</span><h2>A little space. Endless possibilities.</h2><p>Everything you need, ready when you are.</p></div>
+        <div class="workspace-summary"><span class="summary-icon"><i class="ph ph-squares-four" aria-hidden="true"></i></span><div><strong id="workspaceTotal">—</strong><span>apps in your workspace</span></div></div>
+      </div>
       <div id="setup" class="setup"></div>
       <div id="warm" class="warm hidden" role="status" aria-live="polite"></div>
       <div class="toolbar">
         <label class="search">
           <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
-          <input id="search" type="search" placeholder="Search apps…  (Ctrl+K)" autocomplete="off" />
+          <input id="search" type="search" placeholder="Find your next app…" aria-label="Search apps" autocomplete="off" />
+          <kbd aria-hidden="true">Ctrl K</kbd>
         </label>
         <div class="filters" id="filters" role="tablist" aria-label="Show">
           <button class="chip active" data-filter="all">All <b id="countAll"></b></button>
@@ -94,61 +102,44 @@
       <div id="gridEmpty" class="empty hidden"></div>
     </section>
 
-    <!-- Claude -->
-    <section id="tab-claude" class="panel">
-      <div class="claude-head">
-        <div class="claude-status" id="claudeStatus"><i class="ph ph-circle-notch spin" aria-hidden="true"></i><span>Checking for Claude…</span></div>
-        <div class="claude-controls">
-          <label><span><i class="ph ph-squares-four" aria-hidden="true"></i>About</span>
-            <select id="claudeApp"></select>
-          </label>
-          <label><span><i class="ph ph-shield-check" aria-hidden="true"></i>Claude may</span>
-            <select id="claudeMode">
-              <option value="plan">Only explain (changes nothing)</option>
-              <option value="acceptEdits">Make changes to the app</option>
-            </select>
-          </label>
-          <button id="claudeNew" class="btn neutral"><i class="ph ph-plus" aria-hidden="true"></i>New chat</button>
-        </div>
-      </div>
-      <div id="chat" class="chat" aria-live="polite"></div>
-      <form id="composer" class="composer">
-        <textarea id="prompt" rows="2" placeholder="Ask anything — “how do I add a recipe?”, “why won’t it open?”, “add a weekly summary to the home page”  (Ctrl+Enter to send)"></textarea>
-        <button id="send" class="btn primary" type="submit"><i class="ph-fill ph-paper-plane-right" aria-hidden="true"></i>Send</button>
-        <button id="stopClaude" class="btn neutral hidden" type="button"><i class="ph-fill ph-stop" aria-hidden="true"></i>Stop</button>
-      </form>
-    </section>
-
     <!-- Settings -->
     <section id="tab-settings" class="panel">
-      <div class="cards">
+      <!-- One section at a time. -->
+      <div class="filters settings-tabs" id="settingsTabs" role="tablist" aria-label="Settings sections">
+        <button class="chip active" role="tab" data-section="aiCard"><i class="ph ph-sparkle" aria-hidden="true"></i>AI</button>
+        <button class="chip" role="tab" data-section="knowledgeCard"><i class="ph ph-graph" aria-hidden="true"></i>Knowledge</button>
+        <button class="chip" role="tab" data-section="dataCard"><i class="ph ph-database" aria-hidden="true"></i>Your data</button>
+        <button class="chip" role="tab" data-section="mcpCard"><i class="ph ph-plugs-connected" aria-hidden="true"></i>Integrations</button>
+        <button class="chip" role="tab" data-section="desktopCard"><i class="ph ph-desktop" aria-hidden="true"></i>This computer</button>
+        <button class="chip" role="tab" data-section="phoneCard"><i class="ph ph-device-mobile" aria-hidden="true"></i>Phone</button>
+      </div>
+      <div class="cards tabbed">
         <div class="card" id="aiCard">
           <h2><span class="featured"><i class="ph ph-key" aria-hidden="true"></i></span>AI keys for the apps</h2>
+          <button id="runSetup" type="button" class="btn secondary setup-again"><i class="ph ph-lifebuoy" aria-hidden="true"></i>New to this? Run the guided setup</button>
           <p class="muted">Every app runs on Claude, Azure OpenAI, OpenAI, or a free local model through Ollama. Keys are stored on this computer only and handed to each app when it starts.</p>
-          <label class="field">Preferred provider
-            <select id="aiPreferred">
-              <option value="ClaudeLocal">Claude on this computer — no key needed</option>
-              <option value="Claude">Claude (with an API key)</option>
-              <option value="Azure">Azure OpenAI</option>
-              <option value="OpenAI">OpenAI</option>
-              <option value="Ollama">Ollama — free, runs on this computer</option>
-            </select>
-          </label>
-          <fieldset><legend><i class="ph ph-sparkle" aria-hidden="true"></i>Claude</legend>
+          <fieldset class="provider-picker" id="aiPreferred"><legend>Choose your AI provider</legend>
+            <label class="provider-option"><input type="radio" name="aiProvider" value="ClaudeLocal" checked /><i class="ph ph-terminal-window" aria-hidden="true"></i><span><strong>Claude Code</strong><small>Use your local sign-in</small></span></label>
+            <label class="provider-option"><input type="radio" name="aiProvider" value="Claude" /><i class="ph ph-sparkle" aria-hidden="true"></i><span><strong>Claude API</strong><small>Connect with an API key</small></span></label>
+            <label class="provider-option"><input type="radio" name="aiProvider" value="Azure" /><i class="ph ph-cloud" aria-hidden="true"></i><span><strong>Azure OpenAI</strong><small>Your Azure deployment</small></span></label>
+            <label class="provider-option"><input type="radio" name="aiProvider" value="OpenAI" /><i class="ph ph-brain" aria-hidden="true"></i><span><strong>OpenAI</strong><small>Connect with an API key</small></span></label>
+            <label class="provider-option"><input type="radio" name="aiProvider" value="Ollama" /><i class="ph ph-cpu" aria-hidden="true"></i><span><strong>Ollama</strong><small>Local models · no API fees</small></span></label>
+          </fieldset>
+          <fieldset data-provider="ClaudeLocal Claude"><legend><i class="ph ph-sparkle" aria-hidden="true"></i>Claude</legend>
             <div id="localClaude" class="local-claude"></div>
             <label class="field">API key <input id="anthropicKey" type="password" autocomplete="off" /></label>
             <label class="field">Model <input id="anthropicModel" placeholder="claude-sonnet-5-5" /></label>
           </fieldset>
-          <fieldset><legend><i class="ph ph-cloud" aria-hidden="true"></i>Azure OpenAI</legend>
+          <fieldset data-provider="Azure"><legend><i class="ph ph-cloud" aria-hidden="true"></i>Azure OpenAI</legend>
             <label class="field">Endpoint <input id="azureEndpoint" placeholder="https://your-resource.openai.azure.com/" /></label>
             <label class="field">API key <input id="azureKey" type="password" autocomplete="off" /></label>
             <label class="field">Deployment <input id="azureDeployment" placeholder="gpt-4o" /></label>
           </fieldset>
-          <fieldset><legend><i class="ph ph-brain" aria-hidden="true"></i>OpenAI</legend>
+          <fieldset data-provider="OpenAI"><legend><i class="ph ph-brain" aria-hidden="true"></i>OpenAI</legend>
             <label class="field">API key <input id="openaiKey" type="password" autocomplete="off" /></label>
             <label class="field">Model <input id="openaiModel" placeholder="gpt-4o" /></label>
           </fieldset>
-          <fieldset id="ollamaBox"><legend><i class="ph ph-cpu" aria-hidden="true"></i>Ollama <span class="free-tag">FREE · NO KEY</span></legend>
+          <fieldset id="ollamaBox" data-provider="Ollama"><legend><i class="ph ph-cpu" aria-hidden="true"></i>Ollama <span class="free-tag">FREE · NO KEY</span></legend>
             <p class="muted small">Runs a model on this computer, so nothing is sent anywhere and nothing is charged. Install <a href="https://ollama.com" target="_blank" rel="noreferrer">Ollama</a>, then pull a model, e.g. <code>ollama pull llama3.2</code>. For apps that read photos, use a vision model such as <code>llama3.2-vision</code>.</p>
             <label class="check"><input type="checkbox" id="ollamaEnabled" /> Use Ollama</label>
             <label class="field">Address <input id="ollamaUrl" placeholder="http://localhost:11434" /></label>
@@ -159,15 +150,28 @@
             <div class="row"><button id="ollamaCheck" class="btn neutral" type="button"><i class="ph ph-plugs-connected" aria-hidden="true"></i>Check Ollama</button><span id="ollamaState" class="muted small"></span></div>
           </fieldset>
           <div class="row">
-            <button id="saveAi" class="btn primary"><i class="ph ph-floppy-disk" aria-hidden="true"></i>Save</button>
+            <button id="saveAi" class="btn primary"><i class="ph ph-check" aria-hidden="true"></i>Save AI settings</button>
             <span id="aiSaved" class="muted"></span>
           </div>
           <p class="muted small">Apps that are already running switch to the new settings by themselves.</p>
         </div>
 
         <div class="side-cards">
+          <div class="card" id="mcpCard">
+            <h2><span class="featured"><i class="ph ph-plugs-connected" aria-hidden="true"></i></span>Integrations</h2>
+            <p class="muted">Connect MCP servers — tools such as your files, a calendar, GitHub or a database — once, here, and the apps you choose can use them. Each app only sees the servers you allow it.</p>
+            <div id="mcpBody" class="mcp-body"></div>
+          </div>
+
+          <div class="card" id="dataCard">
+            <h2><span class="featured"><i class="ph ph-database" aria-hidden="true"></i></span>Your data</h2>
+            <p class="muted">Everything stays on this computer. Each app keeps its own local SQLite database, and the files it saves, in its own folder here:</p>
+            <div id="dataBody" class="data-body"></div>
+          </div>
+
           <div class="card" id="desktopCard">
             <h2><span class="featured"><i class="ph ph-desktop" aria-hidden="true"></i></span>This computer</h2>
+            <p class="muted">Make Atrium work your way. Changes save automatically.</p>
             <label class="check"><input type="checkbox" id="warmUp" /> Get every app ready in the background when Atrium opens</label>
             <p class="muted small">Then Open is instant. As many run as this computer has memory for; the rest are set up so they still open quickly.</p>
             <label class="check"><input type="checkbox" id="openAtLogin" /> Open Atrium when I sign in to this computer</label>
@@ -178,12 +182,16 @@
             <p class="muted small">Only while Atrium isn’t the window in front.</p>
           </div>
 
+          <div class="card knowledge-card" id="knowledgeCard">
+            <h2><span class="featured"><i class="ph ph-graph" aria-hidden="true"></i></span>Your knowledge graph</h2>
+            <p class="muted">Everything you save in your apps — recordings, notes, recipes, receipts — linked into one graph, the way Obsidian shows a vault. It stays on this computer.</p>
+            <div class="kf" id="knowledgeFolders"></div>
+            <div class="knowledge-frame" id="knowledgeFrame"></div>
+          </div>
           <div class="card" id="phoneCard">
             <h2><span class="featured"><i class="ph ph-device-mobile" aria-hidden="true"></i></span>Phone access</h2>
-            <p class="muted">Use Atrium and Claude from your phone, on the same Wi-Fi. Only devices you pair can connect, and only from your own network.</p>
+            <p class="muted">Use Atrium from your phone, on the same Wi-Fi. Only devices you pair can connect, and only from your own network.</p>
             <div id="phoneBody"></div>
-            <label class="check"><input type="checkbox" id="phoneEdits" /> Let Claude edit files when asked from the phone</label>
-            <p class="muted small">Off: from the phone, Claude can read and explain but not change anything.</p>
           </div>
         </div>
       </div>
@@ -192,6 +200,7 @@
     </div>
   </div>
 
+  <dialog id="folderDialog" class="logs folder-dialog" aria-label="Folders for your knowledge graph"></dialog>
   <dialog id="logs" class="logs">
     <form method="dialog" class="logs-head">
       <h3 id="logsTitle">Logs</h3>
@@ -206,6 +215,7 @@
   </dialog>
 
   <div id="toast" class="toast" role="status"></div>
+  <script src="setup-flow.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

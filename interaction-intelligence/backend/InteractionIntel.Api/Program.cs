@@ -60,6 +60,10 @@ builder.Services.AddScoped<PdfAI.API.Services.PdfRedactionService>();
 builder.Services.AddScoped<PdfAI.API.Services.PdfArchiveService>();
 builder.Services.AddScoped<PdfAI.API.Services.ValidationAgentService>();
 builder.Services.AddScoped<InteractionIntel.Api.Services.InteractionService>();
+// Recorder library: ffmpeg helpers, speech-to-text with timestamps, recordings store.
+builder.Services.AddSingleton<InteractionIntel.Api.Services.MediaTools>();
+builder.Services.AddScoped<InteractionIntel.Api.Services.SpeechTranscriber>();
+builder.Services.AddScoped<InteractionIntel.Api.Services.RecordingService>();
 builder.Services.AddSingleton<InteractionIntel.Api.Services.NotificationBroker>();
 builder.Services.AddScoped<InteractionIntel.Api.Services.JobLogService>();
 builder.Services.AddSingleton<WebhookDispatcher>();
@@ -110,13 +114,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
-        // Browser EventSource (SSE) can't send an Authorization header.
+        // Browser EventSource (SSE), <video src> and download links can't send an
+        // Authorization header, so those paths may carry the token in the query.
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = ctx =>
             {
                 var accessToken = ctx.Request.Query["access_token"].ToString();
-                if (!string.IsNullOrEmpty(accessToken) && ctx.HttpContext.Request.Path.StartsWithSegments("/api/notifications/stream"))
+                var path = ctx.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken) && (path.StartsWithSegments("/api/notifications/stream") || path.StartsWithSegments("/api/recordings")))
                     ctx.Token = accessToken;
                 return Task.CompletedTask;
             }

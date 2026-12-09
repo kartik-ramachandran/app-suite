@@ -942,42 +942,83 @@
    into the canvas. */
 .cosmos-ask {
   position: absolute;
-  left: 1rem;
-  bottom: 1rem;
+  left: 14px;
+  top: 74px;
   z-index: 6;
-  width: min(380px, calc(100vw - 2rem));
-  max-height: 60vh;
+}
+.cosmos-ask.open {
+  width: min(380px, calc(100% - 28px));
+  max-height: calc(100% - 74px - 150px);
   overflow-y: auto;
   backdrop-filter: blur(10px);
   border-radius: 14px;
 }
+.cosmos-ask-panel { position: relative; }
+.cosmos-ask-panel[hidden] { display: none; }
+.cosmos-ask-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 14px; border: 1px solid var(--cosmos-border); border-radius: 999px;
+  background: var(--cosmos-surface); color: var(--cosmos-ink);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(23, 20, 50, 0.1);
+}
+.cosmos-ask-pill:hover { border-color: var(--cosmos-accent); color: var(--cosmos-accent); }
+/* "Ask your notes": a light card that matches the search bar and Sync button. */
+.cosmos-ask-close {
+  position: absolute; top: 12px; right: 12px; z-index: 1;
+  width: 28px; height: 28px; display: grid; place-items: center;
+  border: 0; border-radius: 8px; background: transparent; color: var(--cosmos-muted); cursor: pointer;
+}
+.cosmos-ask-close:hover { background: rgba(18, 111, 120, 0.08); color: var(--cosmos-ink); }
 
 .cosmos-ask .mvc {
   margin: 0;
-  background: rgba(10, 12, 18, 0.82);
-  border-color: rgba(255, 255, 255, 0.14);
-  /* The panel is dark in BOTH themes (the star-field behind it is always
-     dark), but text color inherits from the page theme — in light mode that
-     meant near-black text on a near-black panel. Pin light text here. */
-  color: #e8eaf0;
+  padding: 16px 16px 14px;
+  background: #fff;
+  border: 1px solid var(--cosmos-border);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(23, 20, 50, 0.12);
+  color: var(--cosmos-ink);
 }
-
-/* The heading/subtitle rely on inherited color + opacity, which is what went
-   invisible. Give them explicit values with real contrast on the dark glass. */
-.cosmos-ask .mvc-head h3 { color: #f4f5f8; }
-.cosmos-ask .mvc-head small { color: #b6bcc9; opacity: 1; }
-
-/* Light-mode-only surfaces inside the panel flip to their dark equivalents. */
-.cosmos-ask .mvc-input {
-  background: rgba(255, 255, 255, 0.92);
-  color: #14161a;
-  border-color: rgba(255, 255, 255, 0.2);
+.cosmos-ask .mvc-head { margin: 0 34px 12px 0; }
+.cosmos-ask .mvc-head h3 { font-size: 15px; color: var(--cosmos-ink); }
+.cosmos-ask .mvc-head h3 svg, .cosmos-ask .mvc-head h3 i { color: var(--cosmos-accent); }
+.cosmos-ask .mvc-head small { color: var(--cosmos-muted); opacity: 1; font-size: 12.5px; }
+.cosmos-ask .mvc-controls { gap: 8px; }
+.cosmos-ask .mvc-mic, .cosmos-ask .mvc-send { width: 38px; height: 38px; border-radius: 10px; background: var(--cosmos-accent); }
+.cosmos-ask .mvc-send:disabled { background: #e7e9ee; color: #9aa1ad; opacity: 1; }
+.cosmos-ask .mvc-mic-on { background: #dc2626; }
+.cosmos-page .cosmos-ask .mvc-input {
+  height: 38px; padding: 0 12px;
+  background: #f7f8fa !important; border: 1px solid #e3e5ea !important; border-radius: 10px !important;
+  color: var(--cosmos-ink) !important; font-size: 14px;
 }
-.cosmos-ask .mvc-user .mvc-bubble { background: #126f78; color: #fff; }
-.cosmos-ask .mvc-assistant .mvc-bubble { background: rgba(255, 255, 255, 0.1); }
-.cosmos-ask .mvc-disclaimer { border-top-color: rgba(255, 255, 255, 0.14); }
-.cosmos-ask .mvc-error { color: #fca5a5; }
+.cosmos-page .cosmos-ask .mvc-input:focus { background: #fff !important; border-color: var(--cosmos-accent) !important; box-shadow: 0 0 0 3px rgba(18, 111, 120, 0.12) !important; }
+.cosmos-ask .mvc-user .mvc-bubble { background: var(--cosmos-accent); color: #fff; }
+.cosmos-ask .mvc-assistant .mvc-bubble { background: #f3f4f7; color: var(--cosmos-ink); }
+.cosmos-ask .mvc-disclaimer { border-top-color: #e7e9ee; color: var(--cosmos-muted); }
+.cosmos-ask .mvc-error { color: #b42318; }
 
 @media (max-width: 720px) {
   .cosmos-ask { max-height: 45vh; }
 }
+
+/* Shown inside Atrium's Settings (?embed=1): no app header, so use the full frame. */
+html.cosmos-embedded body { margin: 0; overflow: hidden; }
+html.cosmos-embedded .cosmos-page { height: 100dvh; min-height: 0; border-radius: 0; }
+html.cosmos-embedded .cosmos-legend { top: 66px; bottom: auto; }
+
+/* ── Flat map (Obsidian-style) and zoom ── */
+.flat-graph { position: absolute; inset: 0; z-index: 1; background: #f7f7ff; }
+.flat-graph canvas { display: block; touch-action: none; }
+.cosmos-page.view-2d .cosmos-stage, .cosmos-page.view-2d .cosmos-labels, .cosmos-page.view-2d .cosmos-legend { visibility: hidden; }
+.flat-legend { position: absolute; top: 66px; right: 14px; z-index: 3; display: grid; gap: 5px; max-width: 220px; padding: 10px 12px; border: 1px solid var(--cosmos-border); border-radius: 12px; background: var(--cosmos-surface); font-size: 12px; color: var(--cosmos-ink); }
+.flat-legend span { display: flex; align-items: center; gap: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.flat-legend i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.cosmos-viewswitch { display: inline-flex; padding: 3px; border: 1px solid var(--cosmos-border); border-radius: 10px; background: var(--cosmos-surface); }
+.cosmos-viewswitch button { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--cosmos-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.cosmos-viewswitch button.on { background: #fff; color: var(--cosmos-ink); font-weight: 600; box-shadow: 0 1px 3px rgba(23, 20, 50, .12); }
+.cosmos-zoom { position: absolute; right: 14px; bottom: 18px; z-index: 6; display: grid; overflow: hidden; border: 1px solid var(--cosmos-border); border-radius: 12px; background: var(--cosmos-surface); box-shadow: 0 6px 18px rgba(23, 20, 50, .1); }
+.cosmos-zoom button { width: 38px; height: 36px; display: grid; place-items: center; border: 0; background: transparent; color: var(--cosmos-ink); font-size: 16px; cursor: pointer; }
+.cosmos-zoom button + button { border-top: 1px solid var(--cosmos-border); }
+.cosmos-zoom button:hover { background: rgba(18, 111, 120, .08); color: var(--cosmos-accent); }

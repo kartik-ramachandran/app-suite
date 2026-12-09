@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:" />
+  <title>Atrium — choose what to share</title>
+  <link rel="stylesheet" href="vendor/phosphor/regular/style.css" />
+  <link rel="stylesheet" href="tokens/colours.css" />
+  <link rel="stylesheet" href="tokens/typography.css" />
+  <link rel="stylesheet" href="tokens/spacing-radius.css" />
+  <link rel="stylesheet" href="tokens/fonts.css" />
+  <link rel="stylesheet" href="picker.css" />
+</head>
+<body>
+  <header>
+    <h1><i class="ph ph-monitor-play" aria-hidden="true"></i> Choose what to share</h1>
+    <p id="who">An app wants to see your screen.</p>
+  </header>
+  <nav role="tablist" aria-label="What to share">
+    <button role="tab" class="tab active" data-kind="screen" aria-selected="true"><i class="ph ph-monitor" aria-hidden="true"></i> Entire screen</button>
+    <button role="tab" class="tab" data-kind="window" aria-selected="false"><i class="ph ph-app-window" aria-hidden="true"></i> A window</button>
+  </nav>
+  <main id="grid" aria-live="polite"><p class="empty">Looking for screens and windows…</p></main>
+  <footer>
+    <span class="hint" id="hint">Your computer's sound is included when you share a whole screen.</span>
+    <button id="cancel" class="btn">Cancel</button>
+    <button id="share" class="btn primary" disabled>Share</button>
+  </footer>
+  <script src="picker.js"></script>
+</body>
+</html>

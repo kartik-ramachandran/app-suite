@@ -32,3 +32,6 @@ appsettings.Production.json
 # launcher build output and generated icons
 launcher/dist/
 launcher/renderer/vendor/
+
+# Local UI screenshots
+launcher/output/

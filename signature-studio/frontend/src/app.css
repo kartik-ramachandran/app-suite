@@ -128,3 +128,31 @@ button, input, select, textarea { font: inherit; color: inherit; }
   box-shadow: 0 0 0 6px var(--ds-colors-primitive-primary-50); margin: 4px;
 }
 .featured.lg { width: 48px; height: 48px; font-size: 24px; box-shadow: 0 0 0 8px var(--ds-colors-primitive-primary-50); }
+
+/* What to design: signature or business card */
+.mode { display: inline-grid; grid-template-columns: auto auto; margin-bottom: var(--ds-spacing-4); }
+.mode button { padding: 0 var(--ds-spacing-4); }
+
+/* Business cards: front and back side by side, at the card's own proportions */
+.grid.cards { grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); }
+.biz-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--ds-spacing-4); padding: var(--ds-spacing-5); background: var(--ds-colors-background-neutral-default); }
+.biz-sides figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.biz-sides img { width: 100%; height: auto; display: block; border-radius: 6px; background: #fff; box-shadow: 0 1px 2px rgba(23, 23, 23, .12), 0 6px 18px -8px rgba(23, 23, 23, .3); }
+.biz-sides figcaption { font-size: var(--ds-typography-size-body-xs); color: var(--ds-colors-text-secondary); text-align: center; }
+
+/* Saved: filter by kind */
+.filters { display: flex; gap: 4px; margin-bottom: var(--ds-spacing-5); border-bottom: 1px solid var(--ds-colors-border-default); }
+.filters button { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: var(--ds-spacing-2) var(--ds-spacing-3); border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer; font-size: var(--ds-typography-size-body-sm); font-weight: var(--ds-typography-font-weight-medium); color: var(--ds-colors-text-secondary); }
+.filters button.active { border-color: var(--ds-colors-action-primary-default); color: var(--ds-colors-action-primary-default); }
+.filters b { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 7px; border-radius: var(--ds-radius-full); background: var(--ds-colors-background-neutral-default); font-size: var(--ds-typography-size-body-xs); line-height: 1; }
+@media (max-width: 980px) { .grid.cards { grid-template-columns: 1fr; } }
+
+/* "Copy a design you like" */
+.ref-box { display: flex; flex-direction: column; gap: 8px; }
+.ref-title { font-size: var(--ds-typography-size-body-sm); font-weight: var(--ds-typography-font-weight-medium); }
+.ref-title em, .feel small { font-style: normal; font-weight: var(--ds-typography-font-weight-regular); color: var(--ds-colors-text-secondary); }
+.ref-drop { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: var(--ds-spacing-4); border: 1px dashed var(--ds-colors-border-input-default); border-radius: var(--ds-radius-md); background: var(--ds-colors-background-page); }
+.ref-drop p, .ref-has p { margin: 0; font-size: var(--ds-typography-size-body-xs); line-height: var(--ds-typography-line-height-body-xs); color: var(--ds-colors-text-secondary); }
+.ref-has { display: grid; grid-template-columns: 140px 1fr; gap: var(--ds-spacing-3); align-items: start; padding: var(--ds-spacing-3); border: 1px solid var(--ds-colors-border-brand); border-radius: var(--ds-radius-md); background: var(--ds-colors-background-brand-bg); }
+.ref-has img { width: 140px; max-height: 110px; object-fit: contain; border-radius: var(--ds-radius-sm); background: #fff; box-shadow: 0 0 0 1px var(--ds-colors-border-default); }
+.ref-has > div { display: flex; flex-direction: column; gap: 8px; }

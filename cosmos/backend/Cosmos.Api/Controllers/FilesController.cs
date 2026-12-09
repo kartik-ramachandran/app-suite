@@ -38,7 +38,7 @@ public class FilesController : ControllerBase
 
     private string GetUploadsPath()
     {
-        var path = Path.Combine(_env.ContentRootPath, "uploads");
+        var path = Path.Combine(AppData.Root(_env), "uploads");
         if (!Directory.Exists(path))
             Directory.CreateDirectory(path);
         return path;

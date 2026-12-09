@@ -174,7 +174,7 @@ public class VideoRenderWorker : BackgroundService
     public static string OutputRoot(IConfiguration cfg, IWebHostEnvironment env)
     {
         var dir = cfg["Video:OutputDir"];
-        return string.IsNullOrWhiteSpace(dir) ? Path.Combine(env.ContentRootPath, "videos") : dir;
+        return string.IsNullOrWhiteSpace(dir) ? Path.Combine(AppData.Root(env), "videos") : dir;
     }
 
     private string Ffmpeg => _cfg["Video:FfmpegPath"] is { Length: > 0 } p ? p : "ffmpeg";

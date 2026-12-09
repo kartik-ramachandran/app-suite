@@ -18,7 +18,7 @@ const HAND_BUILT = [
   { slug: 'wardrobe-manager', title: 'Wardrobe Manager', blurb: 'Catalogue clothes from photos, get outfits for the weather, build packing lists.', icon: 't-shirt', fePort: 5274, bePort: 5321, palette: ['#db2777', '#be185d', '#8b5cf6'] },
   { slug: 'inkreel', title: 'InkReel', blurb: 'Napkin-style visual documents, plus Video Studio: documents into narrated videos.', icon: 'film-strip', fePort: 5275, bePort: 5322, palette: ['#1e293b', '#0f172a', '#f43f5e'] },
   { slug: 'pdf-services', title: 'PDF Services', blurb: 'Convert, merge, split, shrink, protect and redact PDFs — and read scanned pages with OCR. All on this computer.', icon: 'file-pdf', fePort: 5302, bePort: 5352, palette: ['#126f78', '#0f565e', '#158a92'] },
-  { slug: 'signature-studio', title: 'Signature Studio', blurb: 'Email signatures designed by AI from your details and logo or photo — ten at a time, shortlist the best, copy into Gmail or Outlook.', icon: 'signature', fePort: 5304, bePort: 5354, palette: ['#7c3aed', '#6d28d9', '#158a92'] },
+  { slug: 'signature-studio', title: 'Signature Studio', blurb: 'Email signatures and business cards designed by AI from your details and logo — or copy the format of one you like. Ten at a time; shortlist the best.', icon: 'signature', fePort: 5304, bePort: 5354, palette: ['#7c3aed', '#6d28d9', '#158a92'] },
 ]
 
 function readJson(file) {

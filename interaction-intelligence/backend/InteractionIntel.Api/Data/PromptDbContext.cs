@@ -17,6 +17,7 @@ public class PromptDbContext : DbContext
     public DbSet<User> Users { get; set; }
     public DbSet<ModuleJob> ModuleJobs { get; set; }
     public DbSet<InteractionSession> InteractionSessions { get; set; }
+    public DbSet<Recording> Recordings { get; set; }
     public DbSet<Team> Teams { get; set; }
     public DbSet<TeamMember> TeamMembers { get; set; }
     public DbSet<PromptApproval> PromptApprovals { get; set; }

@@ -8,10 +8,11 @@
 //   • Only private-network clients (10.x, 172.16–31.x, 192.168.x, 169.254.x,
 //     fc00::/7, fe80::/10, loopback) are served. A public IP gets 403, so a
 //     router port-forward can't expose it to the internet.
-//   • Only the launcher's own actions are exposed (list/start/stop apps, view
-//     logs, talk to Claude). The apps themselves stay localhost-only.
-//   • Claude from the phone is read-only ("plan" mode) unless you allow edits
-//     from the phone on the desktop.
+//   • The launcher's own actions (list/start/stop apps, view logs), and the
+//     apps themselves: each app gets its own port here (its screens' port +
+//     1000) that passes a paired phone's requests through to the app. The apps
+//     still only answer on this computer — Atrium is the one talking to them —
+//     and the same pairing and home-network rules apply to every port.
 const http = require('http')
 const os = require('os')
 const fs = require('fs')
@@ -51,11 +52,13 @@ function safeEqual(a, b) {
 
 class RemoteServer {
   /** api: { call(method, args, { remote: true }) -> Promise<any>, subscribe(fn) -> unsubscribe } */
-  constructor({ api, port = 5399 }) {
+  constructor({ api, port = 5399, getApps }) {
     this.api = api
+    this.getApps = getApps // [{ slug, fePort }] — the apps reachable from the phone
     this.port = port
     this.server = null
     this.token = null
+    this.proxies = new AppProxies({ isAuthorised: req => !!this.token && this.authorised(req).ok })
     this.clients = new Set()
   }
 
@@ -84,7 +87,11 @@ class RemoteServer {
     return new Promise((resolve, reject) => {
       this.server.once('error', err => { this.server = null; reject(err) })
       // 0.0.0.0 so phones on the LAN can reach it; the private-IP check below keeps it off the internet.
-      this.server.listen(this.port, '0.0.0.0', () => resolve(this.status()))
+      this.server.listen(this.port, '0.0.0.0', async () => {
+        // The apps themselves, each on its own port (see AppProxies).
+        if (this.getApps) await this.proxies.start(this.getApps())
+        resolve(this.status())
+      })
     })
   }
 
@@ -94,7 +101,7 @@ class RemoteServer {
     this.clients.clear()
     return new Promise(resolve => {
       if (!this.server) return resolve(this.status())
-      this.server.close(() => { this.server = null; this.token = null; resolve(this.status()) })
+      this.proxies.stop().finally(() => this.server.close(() => { this.server = null; this.token = null; resolve(this.status()) }))
       this.server.closeAllConnections?.()
     })
   }
@@ -172,4 +179,76 @@ function readBody(req, limit) {
   })
 }
 
-module.exports = { RemoteServer, isPrivate, lanAddresses }
+// ── Apps on the phone ──────────────────────────────────────────────────────
+// One listener per app on the Wi-Fi address, forwarding to the app's screens
+// on localhost (which in turn reach the app's service on localhost). Requests
+// are rewritten to look local (Host, Origin), so the dev server and the app's
+// "this computer only" guard both accept them; the live-reload channel
+// (WebSocket) is passed through too.
+const PHONE_PORT_OFFSET = 1000
+const net = require('net')
+
+class AppProxies {
+  constructor({ isAuthorised }) {
+    this.isAuthorised = isAuthorised
+    this.servers = new Map() // slug -> http.Server
+  }
+
+  async start(apps) {
+    await this.stop()
+    await Promise.all(apps.map(a => new Promise(resolve => {
+      const target = a.fePort
+      const server = http.createServer((req, res) => this.forward(req, res, target))
+      server.on('upgrade', (req, socket, head) => this.forwardUpgrade(req, socket, head, target))
+      server.on('error', () => resolve()) // a busy port just means that app isn't reachable from the phone
+      server.listen(target + PHONE_PORT_OFFSET, '0.0.0.0', () => { this.servers.set(a.slug, server); resolve() })
+    })))
+  }
+
+  async stop() {
+    await Promise.all([...this.servers.values()].map(s => new Promise(r => { s.close(() => r()); s.closeAllConnections?.() })))
+    this.servers.clear()
+  }
+
+  allowed(req) {
+    return isPrivate(req.socket.remoteAddress) && this.isAuthorised(req)
+  }
+
+  localHeaders(req, target) {
+    const headers = { ...req.headers, host: `localhost:${target}` }
+    if (headers.origin) headers.origin = `http://localhost:${target}`
+    if (headers.referer) headers.referer = headers.referer.replace(/^https?:\/\/[^/]+/, `http://localhost:${target}`)
+    return headers
+  }
+
+  forward(req, res, target) {
+    if (!this.allowed(req)) {
+      res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' })
+      return res.end('<!doctype html><meta name=viewport content="width=device-width"><body style="font-family:system-ui;padding:32px"><h2>Open Atrium first</h2><p>Pair this phone with the link shown in Atrium on your computer (Settings → Phone), then open the app from there.</p></body>')
+    }
+    const up = http.request({ host: 'localhost', port: target, method: req.method, path: req.url, headers: this.localHeaders(req, target), autoSelectFamily: true }, upRes => {
+      res.writeHead(upRes.statusCode || 502, upRes.headers)
+      upRes.pipe(res)
+    })
+    up.on('error', () => {
+      if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><meta name=viewport content="width=device-width"><body style="font-family:system-ui;padding:32px"><h2>This app isn’t ready yet</h2><p>Start it from Atrium, then try again.</p></body>')
+    })
+    req.pipe(up)
+  }
+
+  forwardUpgrade(req, socket, head, target) {
+    if (!this.allowed(req)) { socket.end('HTTP/1.1 401 Unauthorized\r\n\r\n'); return }
+    const up = net.connect({ host: 'localhost', port: target, autoSelectFamily: true }, () => {
+      const headers = this.localHeaders(req, target)
+      const lines = [`${req.method} ${req.url} HTTP/1.1`, ...Object.entries(headers).flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).map(x => `${k}: ${x}`))]
+      up.write(lines.join('\r\n') + '\r\n\r\n')
+      if (head?.length) up.write(head)
+      up.pipe(socket); socket.pipe(up)
+    })
+    up.on('error', () => socket.destroy())
+    socket.on('error', () => up.destroy())
+  }
+}
+
+module.exports = { RemoteServer, isPrivate, lanAddresses, PHONE_PORT_OFFSET }

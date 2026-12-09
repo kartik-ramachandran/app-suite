@@ -17,7 +17,7 @@ ask the AI service you picked (nothing at all with Ollama).
 
 ## Download
 
-**[Download Atrium for Windows](https://github.com/kartik-ramachandran/app-suite/releases/latest)** — run `Atrium-Setup-1.0.0.exe`.
+**[Download Atrium for Windows](https://github.com/kartik-ramachandran/app-suite/releases/latest)** — run `Atrium-Setup-1.0.1.exe`.
 
 - It installs for your user only (no administrator rights needed) and adds
   Atrium to the Start menu.

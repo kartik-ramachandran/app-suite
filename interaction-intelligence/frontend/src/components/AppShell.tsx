@@ -48,8 +48,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <span>Interaction Intelligence</span>
           </Link>
           <nav className="tm-nav">
+            <NavLink to="/recordings" className={({ isActive }) => `tm-nav-link${isActive ? ' tm-nav-active' : ''}`}>
+              <PhosphorIcon className="bi bi-camera-video" /> Record &amp; share
+            </NavLink>
             <NavLink to="/interaction-intelligence" className={({ isActive }) => `tm-nav-link${isActive ? ' tm-nav-active' : ''}`}>
-              <PhosphorIcon className="bi bi-chat-dots" /> Interactions
+              <PhosphorIcon className="bi bi-chat-dots" /> Analyse interactions
             </NavLink>
           </nav>
           <div className="tm-user">

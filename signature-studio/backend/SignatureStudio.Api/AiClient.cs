@@ -22,11 +22,25 @@ public sealed class AiClient(IConfiguration config, ILogger<AiClient> log)
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(5) };
 
-    private record Provider(string Name, Func<string, string, CancellationToken, Task<string>> Call);
+    /// <summary>A picture sent along with the question (e.g. a design to copy).</summary>
+    public record Picture(string MediaType, string Base64)
+    {
+        public string DataUrl => $"data:{MediaType};base64,{Base64}";
+
+        /// <summary>From a data: URL; null if it isn't a PNG, JPEG, GIF or WebP picture.</summary>
+        public static Picture? FromDataUrl(string? dataUrl)
+        {
+            if (string.IsNullOrWhiteSpace(dataUrl)) return null;
+            var m = System.Text.RegularExpressions.Regex.Match(dataUrl, @"^data:(image/(png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+)$");
+            return m.Success ? new Picture(m.Groups[1].Value, m.Groups[3].Value) : null;
+        }
+    }
+
+    private record Provider(string Name, Func<string, string, Picture?, CancellationToken, Task<string>> Call);
 
     public bool IsConfigured => Providers().Any();
 
-    public async Task<string> CompleteAsync(string system, string user, CancellationToken ct)
+    public async Task<string> CompleteAsync(string system, string user, CancellationToken ct, Picture? picture = null)
     {
         var providers = Providers().ToList();
         if (providers.Count == 0)
@@ -34,7 +48,7 @@ public sealed class AiClient(IConfiguration config, ILogger<AiClient> log)
         Exception? last = null;
         foreach (var p in providers)
         {
-            try { return await p.Call(system, user, ct); }
+            try { return await p.Call(system, user, picture, ct); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 last = ex;
@@ -55,7 +69,7 @@ public sealed class AiClient(IConfiguration config, ILogger<AiClient> log)
         return all.OrderBy(p => string.Equals(p.Name, preferred, StringComparison.OrdinalIgnoreCase) ? 0 : 1);
     }
 
-    private async Task<string> Claude(string system, string user, CancellationToken ct)
+    private async Task<string> Claude(string system, string user, Picture? picture, CancellationToken ct)
     {
         var baseUrl = (config["Anthropic:BaseUrl"] is { Length: > 0 } b ? b : "https://api.anthropic.com").TrimEnd('/');
         var model = config["Anthropic:Model"] is { Length: > 0 } m ? m : "claude-sonnet-5-5";
@@ -64,7 +78,15 @@ public sealed class AiClient(IConfiguration config, ILogger<AiClient> log)
             ["model"] = model,
             ["max_tokens"] = 16000,
             ["system"] = system,
-            ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = user }),
+            ["messages"] = new JsonArray(new JsonObject
+            {
+                ["role"] = "user",
+                ["content"] = picture is null
+                    ? user
+                    : new JsonArray(
+                        new JsonObject { ["type"] = "image", ["source"] = new JsonObject { ["type"] = "base64", ["media_type"] = picture.MediaType, ["data"] = picture.Base64 } },
+                        new JsonObject { ["type"] = "text", ["text"] = user }),
+            }),
         };
         using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/v1/messages") { Content = Json(body) };
         req.Headers.Add("x-api-key", config["Anthropic:ApiKey"]);
@@ -73,24 +95,24 @@ public sealed class AiClient(IConfiguration config, ILogger<AiClient> log)
         return string.Concat((json["content"]?.AsArray() ?? []).Select(b => b?["text"]?.GetValue<string>() ?? ""));
     }
 
-    private async Task<string> OpenAi(string system, string user, CancellationToken ct)
+    private async Task<string> OpenAi(string system, string user, Picture? picture, CancellationToken ct)
     {
         var model = config["OpenAI:DefaultModel"] is { Length: > 0 } m ? m : "gpt-4o";
-        using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/chat/completions") { Content = Json(ChatBody(model, system, user)) };
+        using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/chat/completions") { Content = Json(ChatBody(model, system, user, picture)) };
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", config["OpenAI:ApiKey"]);
         return ChatText(await Send(req, ct));
     }
 
-    private async Task<string> Azure(string system, string user, CancellationToken ct)
+    private async Task<string> Azure(string system, string user, Picture? picture, CancellationToken ct)
     {
         var endpoint = config["AzureOpenAI:Endpoint"]!.TrimEnd('/');
         var deployment = config["AzureOpenAI:DeploymentName"] is { Length: > 0 } d ? d : "gpt-4o";
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/openai/deployments/{deployment}/chat/completions?api-version=2024-10-21") { Content = Json(ChatBody(null, system, user)) };
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/openai/deployments/{deployment}/chat/completions?api-version=2024-10-21") { Content = Json(ChatBody(null, system, user, picture)) };
         req.Headers.Add("api-key", config["AzureOpenAI:ApiKey"]);
         return ChatText(await Send(req, ct));
     }
 
-    private async Task<string> Ollama(string system, string user, CancellationToken ct)
+    private async Task<string> Ollama(string system, string user, Picture? picture, CancellationToken ct)
     {
         var baseUrl = (config["Ollama:BaseUrl"] is { Length: > 0 } b ? b : "http://localhost:11434").TrimEnd('/');
         var body = new JsonObject
@@ -100,7 +122,10 @@ public sealed class AiClient(IConfiguration config, ILogger<AiClient> log)
             ["format"] = "json",
             ["messages"] = new JsonArray(
                 new JsonObject { ["role"] = "system", ["content"] = system },
-                new JsonObject { ["role"] = "user", ["content"] = user }),
+                picture is null
+                    ? new JsonObject { ["role"] = "user", ["content"] = user }
+                    // Needs a vision model (e.g. llama3.2-vision) to see it.
+                    : new JsonObject { ["role"] = "user", ["content"] = user, ["images"] = new JsonArray(picture.Base64) }),
         };
         using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/api/chat") { Content = Json(body) };
         var json = await Send(req, ct);
@@ -108,13 +133,18 @@ public sealed class AiClient(IConfiguration config, ILogger<AiClient> log)
     }
 
     // Newer OpenAI models reject max_tokens and non-default temperature, so neither is sent.
-    private static JsonObject ChatBody(string? model, string system, string user)
+    private static JsonObject ChatBody(string? model, string system, string user, Picture? picture)
     {
+        JsonNode content = picture is null
+            ? JsonValue.Create(user)!
+            : new JsonArray(
+                new JsonObject { ["type"] = "text", ["text"] = user },
+                new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = picture.DataUrl } });
         var body = new JsonObject
         {
             ["messages"] = new JsonArray(
                 new JsonObject { ["role"] = "system", ["content"] = system },
-                new JsonObject { ["role"] = "user", ["content"] = user }),
+                new JsonObject { ["role"] = "user", ["content"] = content }),
             ["response_format"] = new JsonObject { ["type"] = "json_object" },
         };
         if (model is not null) body["model"] = model;

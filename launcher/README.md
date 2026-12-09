@@ -7,8 +7,7 @@ A desktop app (Electron) that holds every app in the suite: it opens them in
 one window, keeps them ready, and gives them AI from whichever service you
 choose — **Claude** (the Claude Code you're signed in to, or an API key),
 **OpenAI**, **Azure OpenAI**, or a free model on your own computer through
-**Ollama**. It also has a Claude chat for questions about the apps, and works
-from your phone on the same Wi-Fi.
+**Ollama**. It also works from your phone on the same Wi-Fi.
 
 ```bash
 cd launcher
@@ -76,7 +75,7 @@ developers: no ports, no "backend/frontend", one button.
   the first time", and so on (`PROBLEMS` in `main.js`) — and a **Try again**.
 - A running app shows **Running** and a power button to close it.
 - The **⋯ menu** has the rest: Open in my web browser, Restart, Close app,
-  Pin to the top, Ask Claude about this app, and **Troubleshooting details**
+  Pin to the top, and **Troubleshooting details**
   (the raw output, with *Copy details* to send to whoever helps).
 - **Setup banners** at the top say, once, what's missing before anything can
   work: .NET 8 or Node.js not installed (with download links and *Check
@@ -87,6 +86,28 @@ developers: no ports, no "backend/frontend", one button.
   (`%APPDATA%/App Launcher/app-data/<app>/app.db`), separate from any
   database you made by hand.
 
+**Let's get you started** (`renderer/setup-flow.js`) — opens by itself the
+first time, unless AI is already set up. Four short steps, each with
+**Set up later**:
+
+1. **Choose how to connect**, in plain words: use the Claude Code you're
+   already signed in to, connect an AI service with a key (Claude, OpenAI,
+   Azure OpenAI), or run a free model on this computer with Ollama. Each
+   choice says what it needs and what it may cost; what's already installed
+   is detected and marked.
+2. **Follow the steps** for that choice only — links, an example of what a
+   key looks like, and *Where do I find this?*.
+3. **Test the connection** (`ai-test.js`): one tiny real request. Settings
+   are saved only when it works; a failure is explained in everyday words
+   (key not accepted, no credit left, model not found, offline, Ollama not
+   running) with the next thing to do.
+4. **Open a first app** with a suggested task — Signature Studio, PDF
+   Services or Kitchen — so the first result comes within a minute.
+
+**Setup & help** in the sidebar (and *Run guided setup* in Settings → AI)
+opens it again at any time. Advanced options stay in Settings, which sits at
+the bottom of the sidebar.
+
 **Tray** — closing the window while apps are running (or phone access is on)
 leaves the launcher in the tray instead of stopping everything. The tray menu
 lists open apps (Open, Open in browser, Restart, Close app), pinned apps
@@ -95,27 +116,27 @@ brings the open one forward. When an app you started becomes ready or fails,
 you get a notification (only while the launcher isn't the window in front).
 Both are switches under Settings → This computer.
 
-**Claude tab** — chat with Claude Code (`claude -p`, streamed). Pick a folder
-(the whole repo, or one app) and a mode:
+**Settings** — one section at a time, as tabs (the last one opened is remembered):
 
-| Mode | What Claude can do |
-|---|---|
-| Read-only (plan) — default | Read the code, explain, plan. Changes nothing. |
-| Can edit files | Edit files in the chosen folder. |
-
-The launcher never uses `bypassPermissions`, so Claude can't run commands
-without asking. Follow-up messages continue the same Claude session.
-
-**Settings tab**
-
-- **This computer:** keep apps running in the tray when the window closes;
-  notifications for ready / failed apps.
-- **AI keys for the apps:** Claude, Azure OpenAI and OpenAI keys, plus which
-  provider is preferred. Stored on this computer only (the launcher's data
-  folder, never the repo) and passed to each app as environment variables when
-  it starts. The window never reads a saved key back; it only shows whether
-  one is set.
-- **Phone access:** see below.
+- **AI:** which service the apps use — Claude on this computer (no key), a
+  Claude, Azure OpenAI or OpenAI key, or Ollama. Keys are stored on this
+  computer only (Atrium's data folder, never the repo) and passed to each app
+  as environment variables when it starts. The window never reads a saved key
+  back; it only shows whether one is set.
+- **Your data:** where everything is kept. Each app has its own folder in the
+  data folder (`%APPDATA%/App Launcher/app-data/<app>/` by default) holding its
+  local SQLite database (`app.db`) and the files it saves — uploads, videos,
+  keys (Atrium passes the folder as `APP_DATA_DIR`). Shows the size per app,
+  opens any folder, **moves** the whole data folder elsewhere (apps are closed,
+  copied over, and started again), and **clears** one app's data or
+  everything, after a confirmation. Settings and AI keys are never cleared.
+  Below that, **files you save from the apps** (converted PDFs, card PNGs,
+  exports) go to `Downloads/Atrium` — or a folder you choose, or ask each time
+  — with a notification that shows the file.
+- **Integrations:** MCP servers — see *Integrations (MCP)* below.
+- **This computer:** get every app ready on start, open at sign-in, keep apps
+  running in the tray when the window closes, notifications.
+- **Phone:** see below.
 
 ## Using it from your phone
 
@@ -130,17 +151,52 @@ Guardrails (all in `remote.js`):
   so old links and paired phones stop working.
 - Only devices on your own network (private IP ranges) are served; anything
   else gets 403, so a router port-forward can't expose it.
-- From the phone, Claude is **read-only** unless you tick *Let Claude edit
-  files when asked from the phone* on the computer.
 - Settings and phone access can only be changed on the computer.
-- The apps themselves stay localhost-only. From the phone you start, stop
-  and watch them, and talk to Claude; you open them on the computer.
+- **Apps open on the phone too.** While phone access is on, each running
+  app gets its own address on your network (its port + 1000, `AppProxies`
+  in `remote.js`) that forwards to the app on this computer, live reload and
+  WebSockets included. Each one needs the same pairing cookie (401
+  otherwise) and passes the same private-network check, and turning phone access
+  off closes them all. The apps themselves still listen on localhost only.
+
+## Integrations (MCP)
+
+Settings → **Integrations** works both ways (`mcp.js`).
+
+**Use other tools in the apps.** *Add a server* takes either a command
+(`npx -y some-mcp-server`, with environment variables such as keys) or an
+address (`https://…/mcp`, with headers; the older SSE kind is tried when the
+newer one isn't answered). *Test* connects and lists its tools. Each server
+can be given to every app or to chosen apps only. Atrium holds the
+connections; each app gets one local gateway address and its own token
+(`AtriumMcp__Url`, `AtriumMcp__Token`) and sees only the servers it was
+given, with tools named `<server>__<tool>`. Saved keys and headers are never
+sent back to the window — they show as ••••••.
+
+**Let other AI tools use Atrium.** One switch serves Atrium itself as an MCP
+server at `http://127.0.0.1:5398/mcp` (this computer only), protected by a
+key shown in the card. Its tools:
+
+- `list_apps`, `open_app`, `start_app`, `restart_app`
+- PDF Services: `pdf_info`, `pdf_convert`, `pdf_create`, `pdf_edit`,
+  `pdf_text` (with OCR), `pdf_compare` — they work on files in the
+  saved-files folder (`Downloads/Atrium` by default), by name.
+- Optionally, the tools of the servers connected above.
+
+To add it to Claude Code, the card gives the command:
+
+```bash
+claude mcp add --transport http atrium http://127.0.0.1:5398/mcp --header "Authorization: Bearer <key>"
+```
+
+A request without the key gets 401. Turning the switch off stops the server;
+*New key* makes the old one stop working.
 
 ## Requirements
 
-- Node.js and the .NET 8 SDK (to run the apps)
-- Claude Code installed, with `claude` working in a terminal (for the
-  Claude tab). The launcher finds it on your PATH.
+- Node.js 20+, the .NET 10 SDK and the .NET 8 runtime (to run the apps)
+- Optional: Claude Code installed and signed in, so the apps can use Claude
+  with no key ("Claude on this computer"). Atrium finds it on your PATH.
 
 ## Design
 
@@ -185,7 +241,6 @@ source. The icon is `renderer/assets/atrium.ico`.
 | `local-claude.js` | Serves the Anthropic Messages API on 127.0.0.1, answered by the local `claude` CLI (no tools, safe mode) |
 | `electron-builder.config.js` | The Windows installer: what it carries and how it installs |
 | `warmup.js` | Gets every app ready in the background when the launcher opens, within the computer's memory |
-| `claude.js` | Bridge to the Claude CLI (stream-json) |
 | `remote.js` | Phone access server |
 | `tray.js` | Tray icon and menu |
 | `preload.js` | The window's only bridge to Node (context isolation on, Node off) |

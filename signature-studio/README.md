@@ -1,8 +1,21 @@
 # Signature Studio
 
-Email signatures designed by AI. Fill in your details, add your company logo or
-your photo, and get ten designs in your colours. Shortlist the ones you like —
-they're saved on this computer — and generate ten more as often as you want.
+Email signatures and business cards designed by AI. Fill in your details, add
+your company logo or your photo, and get ten designs in your colours. Shortlist
+the ones you like — they're saved on this computer — and generate ten more as
+often as you want.
+
+- **Business cards.** Switch Create to *Business card* for ten print-ready
+  cards, front and back, in US (3.5 × 2 in) or European (85 × 55 mm) size.
+  Each is an SVG at 300 dpi: download PNGs (front and back), the SVGs for a
+  print shop, or **Print** at true size (the print dialog can also save a PDF).
+- **Copy a design you like.** Upload a screenshot of a signature or a photo of
+  a business card: the first five designs recreate its format closely and the
+  next five vary it. Only the layout and style are copied — never the
+  reference's own names, details or logo. Your logo's colours replace the
+  reference's; without a logo its colour scheme is kept. (The AI needs to see
+  pictures for this: Claude, OpenAI and Azure do; with Ollama use a vision
+  model such as `llama3.2-vision`.)
 
 - **Ten at a time, all different.** The designs are asked for in two batches,
   each with its own set of layouts (logo left with a divider, centred and
@@ -21,7 +34,7 @@ they're saved on this computer — and generate ten more as often as you want.
 
 | Part | What it is |
 |---|---|
-| `backend/SignatureStudio.Api/` | .NET 8 API: `POST /api/signatures/generate`, `GET/POST/DELETE /api/shortlist`, `GET /api/status`. The shortlist is `shortlist.json` in the app's data folder. |
+| `backend/SignatureStudio.Api/` | .NET 8 API (shortlist in its own SQLite database, `app.db` in the app's data folder): `POST /api/signatures/generate`, `POST /api/cards/generate` (SVG cards, cleaned of anything but drawing), `GET/POST/DELETE /api/shortlist`, `GET /api/status`. Both generators take an optional `reference` picture to copy. |
 | `frontend/` | React + Vite screens (Create, Saved), styled with the suite's design tokens. |
 
 Atrium starts the API on 5354 and the screens on 5304 (Vite proxies `/api`).

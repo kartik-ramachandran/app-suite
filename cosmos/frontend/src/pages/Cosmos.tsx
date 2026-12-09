@@ -8,6 +8,7 @@ import { useLayoutControls } from '../components/AuthenticatedLayout'
 import { setCosmosHandoff } from '../utils/cosmosHandoff'
 import ModuleVoiceChat from '../components/ModuleVoiceChat'
 import './Cosmos.css'
+import FlatGraph, { type FlatGraphHandle } from './FlatGraph'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -178,6 +179,7 @@ export default function Cosmos() {
     raf: number
     textures: Map<string, THREE.Texture>
     disposed: boolean
+    paused?: boolean
   }>({
     raycaster: new THREE.Raycaster(),
     sprites: new Map(),
@@ -228,7 +230,83 @@ export default function Cosmos() {
     }
   }, [showToast])
 
-  useEffect(() => { loadGraph() }, [loadGraph])
+  // Opening Cosmos also gathers anything new saved in the other Atrium apps,
+  // quietly: unchanged items are skipped, so this is quick after the first time.
+  const [autoSyncing, setAutoSyncing] = useState(true)
+  useEffect(() => {
+    let gone = false
+    loadGraph().then(async () => {
+      try {
+        const response = await api.post('/knowledge/backfill')
+        const { imported } = response.data as { imported: number }
+        if (!gone && imported > 0) {
+          await loadGraph()
+          showToast(`Added ${imported} ${imported === 1 ? 'item' : 'items'} from your apps`)
+        }
+      } catch { /* the Sync button is there to retry */ }
+      finally { if (!gone) setAutoSyncing(false) }
+    })
+    return () => { gone = true }
+  }, [loadGraph, showToast])
+  const [askOpen, setAskOpen] = useState(false)
+
+  // Two ways to look at it: a flat map like Obsidian's graph view (default),
+  // or the 3D star map. Both zoom with the wheel and with the + / − buttons.
+  const [view, setView] = useState<'2d' | '3d'>(() => (localStorage.getItem('cosmos.view') === '3d' ? '3d' : '2d'))
+  const flatRef = useRef<FlatGraphHandle | null>(null)
+  useEffect(() => {
+    localStorage.setItem('cosmos.view', view)
+    worldRef.current.paused = view === '2d'
+  }, [view])
+  const zoom = (how: 'in' | 'out' | 'fit') => {
+    if (view === '2d') {
+      const f = flatRef.current
+      if (how === 'in') f?.zoomIn(); else if (how === 'out') f?.zoomOut(); else f?.fit()
+      return
+    }
+    const c = worldRef.current.controls
+    if (!c) return
+    c.autoRotate = false
+    const cam = c.object as THREE.PerspectiveCamera
+    if (how === 'fit') {
+      worldRef.current.focusTarget = null
+      c.target.set(0, 0, 0)
+      cam.position.set(0, 55, 130)
+    } else {
+      const offset = cam.position.clone().sub(c.target)
+      const d = THREE.MathUtils.clamp(offset.length() * (how === 'in' ? 0.75 : 1.33), c.minDistance, c.maxDistance)
+      cam.position.copy(c.target).add(offset.setLength(d))
+    }
+    c.update()
+  }
+  const pickFlat = (id: string) => {
+    const node = graph.nodes.find(n => n.id === id)
+    if (!node) return
+    if (linkMode && selected && selected.id !== id) handleConnectRef.current(node)
+    else openNode(node)
+  }
+
+  // Folders on the computer are read in the background (Atrium → Settings →
+  // Knowledge). Check every few seconds; when a read finishes, redraw.
+  const [folderReading, setFolderReading] = useState<{ found: number; read: number } | null>(null)
+  useEffect(() => {
+    let lastFinished: string | null | undefined
+    let gone = false
+    let timer = 0
+    const check = async () => {
+      try {
+        const r = await api.get('/knowledge/folders')
+        const s = r.data as { running: boolean; finishedAt?: string | null; filesFound: number; filesRead: number }
+        if (gone) return
+        setFolderReading(s.running ? { found: s.filesFound, read: s.filesRead } : null)
+        if (lastFinished !== undefined && s.finishedAt && s.finishedAt !== lastFinished) await loadGraph()
+        lastFinished = s.finishedAt ?? null
+      } catch { /* try again next time */ }
+      if (!gone) timer = window.setTimeout(check, 4000)
+    }
+    check()
+    return () => { gone = true; window.clearTimeout(timer) }
+  }, [loadGraph])
 
   const openNode = useCallback(async (node: CosmosNode) => {
     setSelected(node)
@@ -530,6 +608,8 @@ export default function Cosmos() {
     const tmp = new THREE.Vector3()
 
     const step = () => {
+      // The flat map is showing: keep the 3D view still, so it costs nothing.
+      if (world.paused) { if (!world.disposed) world.raf = requestAnimationFrame(step); return }
       const bodies = world.bodies
       const nodes = world.graph.nodes
       if (world.alpha > 0.02 && nodes.length > 0) {
@@ -851,6 +931,7 @@ export default function Cosmos() {
     : []
 
   const flyTo = (node: CosmosNode) => {
+    if (view === '2d') { flatRef.current?.focus(node.id); setSearch(''); openNode(node); return }
     const world = worldRef.current
     if (world.controls) world.controls.autoRotate = false
     world.focusTarget = world.bodies.get(node.id)?.pos.clone() ?? null
@@ -944,14 +1025,32 @@ export default function Cosmos() {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="cosmos-page">
+    <div className={`cosmos-page view-${view}`}>
       <div className="cosmos-stage" ref={mountRef} />
+      {view === '2d' && (
+        <FlatGraph ref={flatRef} nodes={graph.nodes} links={graph.links} selectedId={selected?.id ?? null} onPick={pickFlat} />
+      )}
+
+      {/* Zoom, for both views (the mouse wheel works too). */}
+      <div className="cosmos-zoom" role="group" aria-label="Zoom">
+        <button onClick={() => zoom('in')} title="Zoom in" aria-label="Zoom in"><PhosphorIcon className="bi bi-plus-lg" /></button>
+        <button onClick={() => zoom('out')} title="Zoom out" aria-label="Zoom out"><PhosphorIcon className="bi bi-dash-lg" /></button>
+        <button onClick={() => zoom('fit')} title="Show everything" aria-label="Show everything"><PhosphorIcon className="bi bi-arrows-expand" /></button>
+      </div>
       <div className="cosmos-labels" ref={labelLayerRef} />
 
-      {/* Ask the notes directly. Floating, because the page is a full-bleed
-          canvas — an inline panel would sit under the graph. */}
-      <div className="cosmos-ask">
-        <ModuleVoiceChat module="cosmos" />
+      {/* Ask the notes directly. A small button under the search bar that opens
+          into a panel, so it never covers the note box along the bottom. */}
+      <div className={`cosmos-ask${askOpen ? ' open' : ''}`}>
+        {!askOpen && (
+          <button className="cosmos-ask-pill" onClick={() => setAskOpen(true)}>
+            <PhosphorIcon className="bi bi-chat-dots" /> Ask your notes
+          </button>
+        )}
+        <div className="cosmos-ask-panel" hidden={!askOpen}>
+          <button className="cosmos-ask-close" onClick={() => setAskOpen(false)} aria-label="Close"><PhosphorIcon className="bi bi-x-lg" /></button>
+          <ModuleVoiceChat module="cosmos" />
+        </div>
       </div>
 
       {/* Top bar: search + stats */}
@@ -976,17 +1075,23 @@ export default function Cosmos() {
           )}
         </div>
         <div className="cosmos-topbar-right">
+          <div className="cosmos-viewswitch" role="tablist" aria-label="View">
+            <button role="tab" aria-selected={view === '2d'} className={view === '2d' ? 'on' : ''} onClick={() => setView('2d')} title="A flat map, like Obsidian's graph view"><PhosphorIcon className="bi bi-diagram-3" /> Map</button>
+            <button role="tab" aria-selected={view === '3d'} className={view === '3d' ? 'on' : ''} onClick={() => setView('3d')} title="The 3D star map"><PhosphorIcon className="bi bi-globe2" /> 3D</button>
+          </div>
           <button
             className="cosmos-sync"
             onClick={handleSync}
             disabled={syncing}
-            title="Import your existing content from every module into the cosmos"
+            title="Bring in what you've saved in your other apps"
           >
-            {syncing ? <span className="cosmos-spinner" /> : <PhosphorIcon className="bi bi-arrow-repeat" />}
-            {syncing ? 'Weaving…' : 'Sync modules'}
+            {syncing || autoSyncing ? <span className="cosmos-spinner" /> : <PhosphorIcon className="bi bi-arrow-repeat" />}
+            {syncing || autoSyncing ? 'Gathering…' : 'Sync from my apps'}
           </button>
           <div className="cosmos-stats">
-            {noteCount} {noteCount === 1 ? 'note' : 'notes'} · {graph.links.length} connections
+            {folderReading
+              ? `Reading your folders… ${folderReading.read.toLocaleString()} of ${folderReading.found.toLocaleString()} files`
+              : <>{noteCount} {noteCount === 1 ? 'note' : 'notes'} · {graph.links.length} connections</>}
           </div>
         </div>
       </div>
@@ -1003,12 +1108,11 @@ export default function Cosmos() {
       {!loading && graph.nodes.length === 0 && (
         <div className="cosmos-empty">
           <PhosphorIcon className="bi bi-stars" />
-          <h3>Your cosmos is empty</h3>
+          <h3>{autoSyncing ? 'Gathering what you’ve saved…' : 'Nothing here yet'}</h3>
           <p>
-            Drop anything below — a thought, a paste, a file, a finding. Use{' '}
-            <code>[[wiki links]]</code> and <code>#tags</code>, or let the AI find the
-            concepts. Everything you save, search, and create becomes a star, and the
-            connections between them light up.
+            {autoSyncing
+              ? 'Looking through your apps for notes, recordings, recipes, receipts and more.'
+              : 'As you save things in your apps — a recording, a recipe, a receipt, a study note — they appear here as stars, linked by app and by topic. You can also type a note below; use [[double brackets]] to link notes and #tags to group them.'}
           </p>
         </div>
       )}

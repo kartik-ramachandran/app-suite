@@ -60,7 +60,7 @@ public class EmmdSealService
         // remain verifiable across restarts in dev/self-host deployments.
         var keyPath = config["Emmd:SealKeyPath"];
         if (string.IsNullOrWhiteSpace(keyPath))
-            keyPath = Path.Combine(env.ContentRootPath, "emmd-seal-key.pem");
+            keyPath = Path.Combine(AppData.Root(env), "emmd-seal-key.pem");
 
         try
         {

@@ -355,7 +355,7 @@ public class KnowledgeController : ControllerBase
             .Where(f => f.UserId == userId && f.EntityType == "knowledge" && f.EntityId == id.ToString())
             .ToListAsync();
 
-        var uploadsRoot = Path.GetFullPath(Path.Combine(_env.ContentRootPath, "uploads"));
+        var uploadsRoot = Path.GetFullPath(Path.Combine(AppData.Root(_env), "uploads"));
         foreach (var attachment in attachments)
         {
             var filePath = Path.GetFullPath(Path.Combine(uploadsRoot, attachment.StoredFileName));

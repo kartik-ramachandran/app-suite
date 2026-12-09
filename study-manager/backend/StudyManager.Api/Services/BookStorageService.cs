@@ -38,7 +38,7 @@ public class BookStorageService
     public BookStorageService(IConfiguration cfg, IWebHostEnvironment env, ILogger<BookStorageService> logger)
     {
         _logger = logger;
-        _localRoot = Path.Combine(env.ContentRootPath, "uploads", "books");
+        _localRoot = Path.Combine(AppData.Root(env), "uploads", "books");
 
         var connectionString = cfg["BookStorage:ConnectionString"];
         var containerName = cfg["BookStorage:Container"] ?? "books";

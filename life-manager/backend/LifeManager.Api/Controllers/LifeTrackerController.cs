@@ -561,7 +561,7 @@ public class LifeTrackerController : ControllerBase
 
     private string GetEvidencePath()
     {
-        var path = Path.Combine(_env.ContentRootPath, "uploads", "life-evidence");
+        var path = Path.Combine(AppData.Root(_env), "uploads", "life-evidence");
         Directory.CreateDirectory(path);
         return path;
     }

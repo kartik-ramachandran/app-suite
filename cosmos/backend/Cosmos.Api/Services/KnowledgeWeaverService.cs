@@ -55,6 +55,17 @@ public class KnowledgeWeaverService
         ["prism"] = "Prism",
         ["content-studio"] = "Content Studio",
         ["cosmos"] = "Cosmos",
+        // Atrium app folders
+        ["interaction-intelligence"] = "Signal",
+        ["pdf-services"] = "PDF Services",
+        ["emmd-studio"] = "EMMD Studio",
+        ["kitchen-manager"] = "Kitchen",
+        ["wardrobe-manager"] = "Wardrobe",
+        ["travel-manager"] = "Travel",
+        ["money-manager"] = "Money",
+        ["study-manager"] = "Study",
+        ["life-manager"] = "Life",
+        ["meeting-manager"] = "Meetings",
     };
 
     private readonly PromptDbContext _context;
@@ -119,6 +130,11 @@ public class KnowledgeWeaverService
             node ??= await _context.KnowledgeNodes.FirstOrDefaultAsync(n =>
                 n.UserId == userId && n.Kind == "note" && n.SourceModule == module &&
                 n.Title.ToLower() == title.ToLower());
+            // A [[link]] to this note may already have made an empty placeholder:
+            // fill that in, so the links point at the real note.
+            node ??= await _context.KnowledgeNodes.FirstOrDefaultAsync(n =>
+                n.UserId == userId && n.Kind == "note" && n.SourceModule == "cosmos" && n.SourceRef == null &&
+                n.Content == null && n.Title.ToLower() == title.ToLower());
 
             if (node == null)
             {
@@ -141,9 +157,15 @@ public class KnowledgeWeaverService
             node.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
 
-            // Module hub keeps each tool's stars clustered.
-            var hub = await FindOrCreateNodeAsync(userId, LabelFor(module), "tag");
-            await EnsureLinkAsync(userId, node.Id, hub.Id, "tag");
+            // Module hub keeps each tool's stars clustered. Notes read from a
+            // folder don't get one: like Obsidian, they connect only through
+            // their [[links]], #tags and concepts (the folder shows as a colour),
+            // so hundreds of files don't all hang off one star.
+            if (!module.StartsWith("folder:", StringComparison.Ordinal))
+            {
+                var hub = await FindOrCreateNodeAsync(userId, LabelFor(module), "tag");
+                await EnsureLinkAsync(userId, node.Id, hub.Id, "tag");
+            }
 
             await WeaveParsedLinksAsync(node, userId);
 
@@ -160,7 +182,9 @@ public class KnowledgeWeaverService
     }
 
     public static string LabelFor(string module) =>
-        ModuleLabels.TryGetValue(module, out var label)
+        // Notes read from a folder on the computer cluster under that folder's name.
+        module.StartsWith("folder:", StringComparison.Ordinal) ? module["folder:".Length..]
+        : ModuleLabels.TryGetValue(module, out var label)
             ? label
             : string.Join(' ', module.Split('-', '_')
                 .Where(p => p.Length > 0)
@@ -175,7 +199,8 @@ public class KnowledgeWeaverService
 
         foreach (Match m in WikiLinkRegex.Matches(text))
         {
-            var linkedTitle = m.Groups[1].Value.Trim();
+            // Obsidian forms: [[Note|shown text]] and [[Note#Heading]] both point at "Note".
+            var linkedTitle = m.Groups[1].Value.Split('|')[0].Split('#')[0].Trim();
             if (string.IsNullOrEmpty(linkedTitle)) continue;
             var target = await FindOrCreateNodeAsync(userId, linkedTitle, "note");
             await EnsureLinkAsync(userId, node.Id, target.Id, "wiki");

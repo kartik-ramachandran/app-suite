@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import AppShell from './components/AppShell'
 import StandaloneSignIn from './pages/StandaloneSignIn'
 import InteractionIntelligencePage from './pages/InteractionIntelligence'
+import RecordingsPage from './pages/Recordings'
+import RecordingViewPage from './pages/RecordingView'
 import { isLocalMode } from './services/localMode'
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -17,6 +19,8 @@ export default function App() {
       <Route path="/signin" element={isLocalMode() ? <Navigate to="/interaction-intelligence" replace /> : <StandaloneSignIn />} />
       <Route path="/interaction-intelligence" element={<RequireAuth><InteractionIntelligencePage /></RequireAuth>} />
       <Route path="/interaction-intelligence/:toolName" element={<RequireAuth><InteractionIntelligencePage /></RequireAuth>} />
+      <Route path="/recordings" element={<RequireAuth><RecordingsPage /></RequireAuth>} />
+      <Route path="/recordings/:id" element={<RequireAuth><RecordingViewPage /></RequireAuth>} />
       <Route path="*" element={<Navigate to="/interaction-intelligence" replace />} />
     </Routes>
   )

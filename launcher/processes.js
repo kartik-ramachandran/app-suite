@@ -56,6 +56,7 @@ class ProcessManager {
     if (part === 'be') {
       const dataDir = path.join(this.dataRoot, app.slug)
       fs.mkdirSync(dataDir, { recursive: true })
+      moveLegacyFiles(app.backend.dir, dataDir)
       cmd = 'dotnet'
       args = ['run', '--no-launch-profile', '--project', app.backend.csproj]
       cwd = app.backend.dir
@@ -64,6 +65,8 @@ class ProcessManager {
         ASPNETCORE_ENVIRONMENT: 'Development',
         ASPNETCORE_URLS: `http://localhost:${app.bePort}`,
         LocalMode__Enabled: 'true',
+        // Where the app keeps the files it saves (uploads, videos, keys): next to its database.
+        APP_DATA_DIR: dataDir,
         ConnectionStrings__DefaultConnection: `Data Source=${path.join(dataDir, 'app.db')}`,
       }
     } else {
@@ -247,6 +250,19 @@ class ProcessManager {
       if (entry.state !== next) { entry.state = next; changed = true }
     })))
     if (changed) this.onChange()
+  }
+}
+
+// Files apps used to save in their program folder, moved (once) into the
+// app's data folder: there they survive updates and "Clear data" reaches them.
+const LEGACY_FILES = ['uploads', 'videos', 'secrets-master.key', 'emmd-seal-key.pem']
+function moveLegacyFiles(programDir, dataDir) {
+  for (const name of LEGACY_FILES) {
+    const from = path.join(programDir, name), to = path.join(dataDir, name)
+    if (!fs.existsSync(from) || fs.existsSync(to)) continue
+    try { fs.renameSync(from, to) } catch {
+      try { fs.cpSync(from, to, { recursive: true }); fs.rmSync(from, { recursive: true, force: true }) } catch { /* left where it was */ }
+    }
   }
 }
 
