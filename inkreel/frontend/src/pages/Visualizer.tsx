@@ -59,7 +59,7 @@ const toSlots = (v: unknown): Record<number, VisualSlot[]> => {
 const INK_EXPORT_CSS = `
   .ink-block { font-size: 15px; line-height: 1.75; }
   .ink-inline-visual { margin: 16px 0 20px; border: 1.5px solid #e9d5ff; border-radius: 14px; padding: 14px 16px; page-break-inside: avoid; background: #fdfcff; }
-  .ink-inline-head { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #c13584; margin-bottom: 10px; }
+  .ink-inline-head { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #126f78; margin-bottom: 10px; }
   .ink-remove, .ink-vis-tools, .ink-edit-btn { display: none !important; }
 `
 

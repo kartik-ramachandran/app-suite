@@ -1,0 +1,157 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using SignatureStudio.Api;
+
+// Signature Studio: email signatures designed by AI from your details and a
+// logo or photo. The AI proposes designs ten at a time; the ones you shortlist
+// are saved on this computer.
+//
+//   POST   /api/signatures/generate   details -> { options: [{ id, name, style, html }] }
+//   GET    /api/shortlist             your saved signatures
+//   POST   /api/shortlist             save one
+//   DELETE /api/shortlist/{id}        remove one
+//   GET    /api/status                is an AI service set up?
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddSingleton<AiClient>();
+builder.Services.AddSingleton<ShortlistStore>();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 8 * 1024 * 1024);
+var app = builder.Build();
+
+app.MapGet("/api/status", (AiClient ai) => new { aiReady = ai.IsConfigured });
+
+app.MapPost("/api/signatures/generate", async (GenerateRequest req, AiClient ai, ILogger<Program> log, CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(req.Details?.FullName))
+        return Results.BadRequest(new { error = "Add your name first." });
+    var count = Math.Clamp(req.Count ?? 10, 1, 10);
+    // Two smaller batches at once: quicker than one long answer, and each gets
+    // its own set of layouts so the ten don't repeat each other.
+    var half = (count + 1) / 2;
+    var batches = new[] { (half, Layouts.Take(Layouts.Length / 2)), (count - half, Layouts.Skip(Layouts.Length / 2)) }
+        .Where(b => b.Item1 > 0)
+        .Select(b => GenerateBatch(ai, req, b.Item1, b.Item2.ToArray(), ct));
+    var results = await Task.WhenAll(batches.Select(async t =>
+    {
+        try { return await t; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning(ex, "A batch of designs failed"); return (Options: new List<SignatureOption>(), Error: ex.Message); }
+    }));
+    var options = results.SelectMany(r => r.Options).ToList();
+    if (options.Count == 0)
+        return Results.Problem(results.Select(r => r.Error).FirstOrDefault(e => e is not null) ?? "No designs came back. Try again.", statusCode: 502);
+    return Results.Ok(new { options });
+});
+
+app.MapGet("/api/shortlist", (ShortlistStore store) => store.All());
+app.MapPost("/api/shortlist", (SavedSignature sig, ShortlistStore store) =>
+{
+    if (string.IsNullOrWhiteSpace(sig.Html)) return Results.BadRequest(new { error = "Nothing to save." });
+    return Results.Ok(store.Add(sig with { Html = Sanitize(sig.Html) }));
+});
+app.MapDelete("/api/shortlist/{id}", (string id, ShortlistStore store) => store.Remove(id) ? Results.NoContent() : Results.NotFound());
+
+app.Run();
+
+static async Task<(List<SignatureOption> Options, string? Error)> GenerateBatch(AiClient ai, GenerateRequest req, int count, string[] layouts, CancellationToken ct)
+{
+    var d = req.Details!;
+    var facts = new JsonObject
+    {
+        ["fullName"] = d.FullName, ["jobTitle"] = d.JobTitle, ["company"] = d.Company, ["department"] = d.Department,
+        ["email"] = d.Email, ["phone"] = d.Phone, ["mobile"] = d.Mobile, ["website"] = d.Website,
+        ["address"] = d.Address, ["tagline"] = d.Tagline, ["pronouns"] = d.Pronouns,
+        ["linkedin"] = d.LinkedIn, ["twitter"] = d.Twitter, ["instagram"] = d.Instagram, ["github"] = d.GitHub,
+        ["calendarLink"] = d.CalendarLink, ["disclaimer"] = d.Disclaimer,
+    };
+    foreach (var key in facts.Select(p => p.Key).ToList())
+        if (string.IsNullOrWhiteSpace(facts[key]?.GetValue<string>())) facts.Remove(key);
+
+    var image = req.ImageKind switch
+    {
+        "logo" => "There is a company LOGO. Use it once as <img src=\"{{IMAGE}}\" alt=\"Company logo\" width=\"...\" style=\"display:block;border:0;\"> with a sensible width between 80 and 160.",
+        "photo" => "There is a head-and-shoulders PHOTO of the person. Use it once as <img src=\"{{IMAGE}}\" alt=\"Photo of the person\" width=\"...\" height=\"...\" style=\"display:block;border:0;border-radius:50%;\"> between 64 and 96 px square (round or rounded).",
+        _ => "There is no image: design text-only signatures.",
+    };
+    var palette = req.Palette is { Length: > 0 } ? $"Brand colours taken from the image: {string.Join(", ", req.Palette.Take(4))}. Build each design around them (accents, name, divider), keeping text readable on white." : "No brand colours given: pick tasteful, professional colours.";
+    var avoid = req.Avoid is { Length: > 0 } ? $"These designs already exist — make every new one clearly different from them: {string.Join("; ", req.Avoid.Take(40))}." : "";
+
+    var system = """
+        You design email signatures that paste cleanly into Gmail, Outlook and Apple Mail.
+        Reply with ONLY a JSON object: {"options":[{"name":"...","style":"...","html":"..."}]} — no prose, no code fences.
+        Rules for every "html":
+        - One <table> (tables for layout, nested tables allowed), max width 600px, cellpadding/cellspacing 0.
+        - Inline style attributes only. No <style>, <script>, <link>, classes, ids, CSS variables, flexbox or grid.
+        - Web-safe fonts only (Arial, Helvetica, Verdana, Tahoma, Trebuchet MS, Georgia, Times New Roman), 11–16px text.
+        - Links: mailto: for email, tel: for phones, https:// for websites and social profiles. Social profiles as short text links (e.g. "LinkedIn"), never icon images.
+        - Use ONLY the facts given. Never invent a phone number, address, link or title. Leave out anything not given.
+        - The only image allowed is the one described; refer to it as src="{{IMAGE}}".
+        - "name" is a 2–4 word name for the design (e.g. "Teal accent bar"); "style" is one short sentence on how it looks.
+        """;
+    var user = $"""
+        Design {count} different email signatures for this person:
+        {facts.ToJsonString(new JsonSerializerOptions { WriteIndented = true })}
+
+        {image}
+        {palette}
+        Overall feel they asked for: {(string.IsNullOrWhiteSpace(req.Feel) ? "professional and modern" : req.Feel)}.
+        Use a different layout for each, drawing on these: {string.Join("; ", layouts)}.
+        {avoid}
+        """;
+
+    var text = await ai.CompleteAsync(system, user, ct);
+    var list = new List<SignatureOption>();
+    var start = text.IndexOf('{');
+    var end = text.LastIndexOf('}');
+    if (start < 0 || end <= start) return (list, "The AI's answer wasn't in the expected shape.");
+    JsonNode? root;
+    try { root = JsonNode.Parse(text[start..(end + 1)]); } catch (JsonException) { return (list, "The AI's answer wasn't in the expected shape."); }
+    foreach (var o in root?["options"]?.AsArray() ?? [])
+    {
+        var html = o?["html"]?.GetValue<string>();
+        if (string.IsNullOrWhiteSpace(html)) continue;
+        list.Add(new SignatureOption(Guid.NewGuid().ToString("n")[..12], o?["name"]?.GetValue<string>() ?? "Signature", o?["style"]?.GetValue<string>() ?? "", Sanitize(html)));
+    }
+    return (list, list.Count == 0 ? "No designs came back." : null);
+}
+
+// What the AI returns is shown in the page and pasted into email: keep it to
+// plain markup. (The page also previews it in a sandboxed frame.)
+static string Sanitize(string html)
+{
+    const string Blocked = "script|style|iframe|object|embed|link|meta|base|form|input|button|textarea|select|svg|math|noscript|template";
+    // Whole blocks first (tag, contents and closing tag), then any stray opening or closing tags.
+    html = Regex.Replace(html, $@"<\s*({Blocked})\b[^>]*>[\s\S]*?<\s*/\s*\1\s*>", "", RegexOptions.IgnoreCase);
+    html = Regex.Replace(html, $@"<\s*/?\s*({Blocked})\b[^>]*>", "", RegexOptions.IgnoreCase);
+    html = Regex.Replace(html, @"\s+on[a-z]+\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)", "", RegexOptions.IgnoreCase);
+    html = Regex.Replace(html, @"(href|src)\s*=\s*([""'])\s*(javascript|vbscript|data:text)[^""']*\2", "$1=$2#$2", RegexOptions.IgnoreCase);
+    return html.Trim();
+}
+
+public partial class Program
+{
+    /// <summary>Layout ideas handed out across the two batches, so the ten differ.</summary>
+    internal static readonly string[] Layouts =
+    [
+        "image on the left, details on the right, thin vertical divider",
+        "name large on top, small details row below, coloured accent bar",
+        "minimal text-only, name bold, everything in one or two lines",
+        "centred, stacked, image above the name",
+        "compact card with a light border and rounded corners",
+        "two columns: contact details left, company and links right",
+        "bold coloured band behind the name and title",
+        "elegant serif name with a fine horizontal rule",
+        "image on the right, details on the left, coloured links",
+        "tagline or quote under the details in italics, social links row",
+    ];
+}
+
+public record SignatureDetails(
+    string? FullName, string? JobTitle, string? Company, string? Department, string? Email, string? Phone, string? Mobile,
+    string? Website, string? Address, string? Tagline, string? Pronouns, string? LinkedIn, string? Twitter, string? Instagram,
+    string? GitHub, string? CalendarLink, string? Disclaimer);
+
+public record GenerateRequest(SignatureDetails? Details, string? ImageKind, string[]? Palette, string? Feel, string[]? Avoid, int? Count);
+
+public record SignatureOption(string Id, string Name, string Style, string Html);

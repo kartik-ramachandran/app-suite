@@ -44,7 +44,7 @@ export default function SharePromptModal({ isOpen, content, onClose }: Props) {
     <div className="share-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="share-modal">
         <div className="share-modal-header">
-          <h3><PhosphorIcon className="bi bi-share" style={{ marginRight: '0.5rem', color: '#d62976' }} />Share Prompt</h3>
+          <h3><PhosphorIcon className="bi bi-share" style={{ marginRight: '0.5rem', color: '#126f78' }} />Share Prompt</h3>
           <button type="button" className="feat-btn-close" onClick={onClose}><PhosphorIcon className="bi bi-x-lg" /></button>
         </div>
 

@@ -68,7 +68,7 @@ export default function History() {
 
   const modelBadgeColor = (model: string) => {
     if (model.includes('gpt-5')) return '#10b981'
-    if (model.includes('gpt-4')) return '#833ab4'
+    if (model.includes('gpt-4')) return '#0f565e'
     if (model.includes('claude')) return '#f59e0b'
     return '#6b7280'
   }

@@ -52,7 +52,7 @@ export default function LabelScanner() {
       <AgentStage {...stageProps} model={field} />
 
       <div className="st-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span className="st-muted">Set your allergies/diet in <Link to="/kitchen" style={{ color: '#d62976' }}>Kitchen</Link> for a personalised verdict.</span>
+        <span className="st-muted">Set your allergies/diet in <Link to="/kitchen" style={{ color: '#126f78' }}>Kitchen</Link> for a personalised verdict.</span>
         <SnapButton onPick={onFile} busy={busy} label="Scan a label" />
       </div>
 

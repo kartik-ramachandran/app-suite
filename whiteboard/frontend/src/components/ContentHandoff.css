@@ -3,9 +3,9 @@
 .ch-strip {
   margin-top: 1.4rem;
   padding: 1rem 1.1rem;
-  border: 1px dashed rgba(214, 41, 118, 0.34);
+  border: 1px dashed rgba(18, 111, 120, 0.34);
   border-radius: 13px;
-  background: rgba(214, 41, 118, 0.045);
+  background: rgba(18, 111, 120, 0.045);
 }
 
 .ch-label {
@@ -16,7 +16,7 @@
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #d62976;
+  color: #126f78;
 }
 
 .ch-options {
@@ -42,7 +42,7 @@
 }
 
 .ch-btn:hover {
-  border-color: #d62976;
+  border-color: #126f78;
   transform: translateY(-1px);
 }
 
@@ -56,9 +56,9 @@
   gap: 0.7rem;
   padding: 0.9rem 1.1rem;
   margin-bottom: 1.2rem;
-  border: 1px solid rgba(214, 41, 118, 0.3);
+  border: 1px solid rgba(18, 111, 120, 0.3);
   border-radius: 12px;
-  background: rgba(214, 41, 118, 0.06);
+  background: rgba(18, 111, 120, 0.06);
 }
 
 .ch-inbound-body { flex: 1; min-width: 0; }

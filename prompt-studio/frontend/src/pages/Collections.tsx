@@ -173,7 +173,7 @@ function Collections() {
                     style={{
                       padding: '0.75rem 1rem',
                       borderRadius: 10,
-                      border: `2px solid ${selected?.id === c.id ? '#d62976' : '#e2e8f0'}`,
+                      border: `2px solid ${selected?.id === c.id ? '#126f78' : '#e2e8f0'}`,
                       background: selected?.id === c.id ? '#fff5fb' : '#fff',
                       cursor: 'pointer',
                       display: 'flex',
@@ -276,7 +276,7 @@ function Collections() {
                     <button
                       key={e} type="button"
                       onClick={() => setNewEmoji(e)}
-                      style={{ fontSize: '1.3rem', padding: '0.25rem 0.4rem', borderRadius: 8, border: newEmoji === e ? '2px solid #d62976' : '2px solid #e2e8f0', background: newEmoji === e ? '#fff5fb' : '#fff', cursor: 'pointer' }}
+                      style={{ fontSize: '1.3rem', padding: '0.25rem 0.4rem', borderRadius: 8, border: newEmoji === e ? '2px solid #126f78' : '2px solid #e2e8f0', background: newEmoji === e ? '#fff5fb' : '#fff', cursor: 'pointer' }}
                     >{e}</button>
                   ))}
                 </div>

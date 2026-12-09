@@ -23,11 +23,11 @@
 .pk-go, .pk-again {
   display: inline-flex; align-items: center; gap: 0.45rem;
   padding: 0.6rem 1.1rem; border: 0; border-radius: 9px;
-  background: #d62976; color: #fff;
+  background: #126f78; color: #fff;
   font-size: 0.88rem; font-weight: 600; cursor: pointer;
 }
 .pk-go:disabled { opacity: 0.65; cursor: default; }
-.pk-again { background: transparent; color: #d62976; border: 1px solid rgba(214,41,118,0.4); margin-top: 1rem; }
+.pk-again { background: transparent; color: #126f78; border: 1px solid rgba(18, 111, 120,0.4); margin-top: 1rem; }
 
 .pk-spin {
   width: 0.9rem; height: 0.9rem; border-radius: 50%;
@@ -56,12 +56,12 @@
 
 .pk-missing {
   margin-top: 1.2rem; padding: 0.9rem 1rem;
-  border: 1px dashed rgba(214, 41, 118, 0.35); border-radius: 11px;
+  border: 1px dashed rgba(18, 111, 120, 0.35); border-radius: 11px;
 }
 .pk-missing h4 { margin: 0 0 0.5rem; font-size: 0.84rem; display: flex; align-items: center; gap: 0.4rem; }
 .pk-miss { font-size: 0.86rem; padding: 0.2rem 0; }
 
-.pk-error { margin-top: 0.9rem; font-size: 0.86rem; color: #d62976; }
+.pk-error { margin-top: 0.9rem; font-size: 0.86rem; color: #126f78; }
 
 body.dark-mode .pk-card { background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.1); }
 body.dark-mode .pk-form input { border-color: rgba(255,255,255,0.16); }

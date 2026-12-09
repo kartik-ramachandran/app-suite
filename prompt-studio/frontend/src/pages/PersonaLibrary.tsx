@@ -25,17 +25,17 @@ interface PublicPersona {
 
 const CATEGORY_COLORS: Record<string, string> = {
   Marketing:   '#fef3c7|#d97706',
-  Development: '#f9c5dc|#c13584',
-  Writing:     '#f3e8ff|#833ab4',
+  Development: '#f9c5dc|#126f78',
+  Writing:     '#f3e8ff|#0f565e',
   Support:     '#dcfce7|#16a34a',
-  Education:   '#fff5fb|#c13584',
+  Education:   '#fff5fb|#126f78',
   Business:    '#fce7f3|#be185d',
   Creative:    '#fdf4ff|#a21caf',
   Data:        '#f0fdf4|#15803d',
   Design:      '#fff7ed|#ea580c',
-  Sales:       '#fff5fb|#c13584',
+  Sales:       '#fff5fb|#126f78',
   Legal:       '#fef9c3|#a16207',
-  Health:      '#fff5fb|#d62976',
+  Health:      '#fff5fb|#126f78',
   Finance:     '#f0fdf4|#166534',
   Other:       '#f3f4f6|#6b7280',
 }

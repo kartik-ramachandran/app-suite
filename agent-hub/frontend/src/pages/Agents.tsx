@@ -639,7 +639,7 @@ export default function Agents() {
                           <span style={{ fontWeight: 600, fontSize: 15 }}>{a.name}</span>
                           <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, background: 'var(--bg-secondary)', color: 'var(--text-secondary)' }}>{a.model}</span>
                           {a.templateCategory && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, background: 'rgba(16,185,129,0.12)', color: '#059669' }}>{a.templateCategory}</span>}
-                          {!!a.isTemplate && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, background: 'rgba(131,58,180,0.12)', color: '#833ab4' }}>Template v{a.version ?? 1}</span>}
+                          {!!a.isTemplate && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, background: 'rgba(15, 86, 94,0.12)', color: '#0f565e' }}>Template v{a.version ?? 1}</span>}
                         </div>
                         {a.description && <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 8px' }}>{a.description}</p>}
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -649,8 +649,8 @@ export default function Agents() {
                             </span>
                           ))}
                           {tools.length === 0 && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>No tools</span>}
-                          {(a.knowledgeSourcesJson && a.knowledgeSourcesJson !== '[]') && <span style={{ fontSize: 11, color: '#c13584' }}>Knowledge connected</span>}
-                          {(a.integrationActionsJson && a.integrationActionsJson !== '[]') && <span style={{ fontSize: 11, color: '#833ab4' }}>Microsoft actions ready</span>}
+                          {(a.knowledgeSourcesJson && a.knowledgeSourcesJson !== '[]') && <span style={{ fontSize: 11, color: '#126f78' }}>Knowledge connected</span>}
+                          {(a.integrationActionsJson && a.integrationActionsJson !== '[]') && <span style={{ fontSize: 11, color: '#0f565e' }}>Microsoft actions ready</span>}
                         </div>
                       </div>
                       <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
@@ -681,7 +681,7 @@ export default function Agents() {
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                             {runSteps.map((s, i) => (
                               <div key={i} style={{ fontSize: 12, padding: '8px 12px', borderRadius: 8, border: '1px solid var(--border)',
-                                background: s.type === 'thinking' ? 'var(--bg-secondary)' : s.type === 'tool_call' ? 'rgba(214,41,118,0.07)' : s.type === 'tool_result' ? 'rgba(34,197,94,0.07)' : 'var(--bg-secondary)' }}>
+                                background: s.type === 'thinking' ? 'var(--bg-secondary)' : s.type === 'tool_call' ? 'rgba(18, 111, 120,0.07)' : s.type === 'tool_result' ? 'rgba(34,197,94,0.07)' : 'var(--bg-secondary)' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: s.type === 'tool_call' || s.type === 'tool_result' ? 4 : 0 }}>
                                   <PhosphorIcon className={`bi ${s.type === 'thinking' ? 'bi-lightbulb' : s.type === 'tool_call' ? 'bi-wrench' : s.type === 'tool_result' ? 'bi-check2-circle' : 'bi-chat'}`}
                                     style={{ color: s.type === 'tool_call' ? '#3b82f6' : s.type === 'tool_result' ? '#16a34a' : 'var(--text-muted)', fontSize: 11 }} />
@@ -760,7 +760,7 @@ export default function Agents() {
             {/* Task Submit */}
             <div className="card" style={{ padding: 20 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#3b82f622', color: '#c13584' }}>POST</span>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#3b82f622', color: '#126f78' }}>POST</span>
                 <code style={{ fontSize: 13, fontWeight: 600 }}>/api/a2a/tasks</code>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 'auto' }}>API Key</span>
               </div>

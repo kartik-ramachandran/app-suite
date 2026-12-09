@@ -604,7 +604,7 @@ export default function Kitchen() {
                   <em className={`kit-conf kit-conf-${plate.confidence}`}>{plate.confidence} confidence</em>
                 </div>
                 <div className="kit-macros">
-                  {([['Protein', plate.protein, '#16a34a'], ['Carbs', plate.carbs, '#f59e0b'], ['Fat', plate.fat, '#d62976']] as const).map(([label, g, col]) => (
+                  {([['Protein', plate.protein, '#16a34a'], ['Carbs', plate.carbs, '#f59e0b'], ['Fat', plate.fat, '#126f78']] as const).map(([label, g, col]) => (
                     <div key={label} className="kit-macro">
                       <span className="kit-macro-top"><span>{label}</span><strong>{Math.round(g)}g</strong></span>
                       <div className="kit-macro-bar"><div style={{ width: `${Math.min(100, (g / Math.max(plate.protein, plate.carbs, plate.fat, 1)) * 100)}%`, background: col }} /></div>

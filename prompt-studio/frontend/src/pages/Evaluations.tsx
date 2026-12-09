@@ -144,7 +144,7 @@ export default function Evaluations() {
 
   const winnerBadge = (winner?: string) => {
     if (!winner) return null
-    const colors: Record<string, string> = { A: '#d62976', B: '#833ab4', Tie: '#f59e0b' }
+    const colors: Record<string, string> = { A: '#126f78', B: '#0f565e', Tie: '#f59e0b' }
     return <span style={{ background: colors[winner] + '22', color: colors[winner], border: `1px solid ${colors[winner]}44`, borderRadius: '12px', padding: '0.15rem 0.6rem', fontSize: '0.75rem', fontWeight: 600 }}>{winner === 'Tie' ? '🤝 Tie' : `Winner: ${winner}`}</span>
   }
 
@@ -228,7 +228,7 @@ export default function Evaluations() {
             </div>
           ) : (
             evals.map(ev => (
-              <div key={ev.id} onClick={() => setSelected(ev)} style={{ padding: '1rem', border: `1.5px solid ${selected?.id === ev.id ? 'var(--accent)' : 'var(--border)'}`, borderRadius: '10px', marginBottom: '0.75rem', cursor: 'pointer', background: selected?.id === ev.id ? 'var(--accent-light, rgba(214,41,118,0.06))' : 'var(--card-bg)' }}>
+              <div key={ev.id} onClick={() => setSelected(ev)} style={{ padding: '1rem', border: `1.5px solid ${selected?.id === ev.id ? 'var(--accent)' : 'var(--border)'}`, borderRadius: '10px', marginBottom: '0.75rem', cursor: 'pointer', background: selected?.id === ev.id ? 'var(--accent-light, rgba(18, 111, 120,0.06))' : 'var(--card-bg)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.375rem' }}>
                   <strong style={{ fontSize: '0.9rem' }}>{ev.name}</strong>
                   <div style={{ display: 'flex', gap: '0.25rem' }}>
@@ -267,7 +267,7 @@ export default function Evaluations() {
                 const latency = side === 'A' ? selected.latencyAMs : selected.latencyBMs
                 const isWinner = selected.winner === side
                 return (
-                  <div key={side} style={{ padding: '0.75rem', background: isWinner ? 'rgba(214,41,118,0.08)' : 'var(--bg-secondary)', border: `1.5px solid ${isWinner ? '#d62976' : 'var(--border)'}`, borderRadius: '8px', textAlign: 'center' }}>
+                  <div key={side} style={{ padding: '0.75rem', background: isWinner ? 'rgba(18, 111, 120,0.08)' : 'var(--bg-secondary)', border: `1.5px solid ${isWinner ? '#126f78' : 'var(--border)'}`, borderRadius: '8px', textAlign: 'center' }}>
                     <div style={{ fontWeight: 700, marginBottom: '0.25rem' }}>Prompt {side} {isWinner && '🏆'}</div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{tokens} tokens · {latency}ms</div>
                   </div>
@@ -285,10 +285,10 @@ export default function Evaluations() {
                   return (
                     <div key={side}>
                       <div style={{ fontWeight: 600, fontSize: '0.8rem', marginBottom: '0.375rem', display:'flex', alignItems:'center', gap:'0.375rem' }}>
-                        Prompt {side} {isWinner && <span style={{ color: '#d62976' }}><PhosphorIcon className="bi bi-check" /> Winner</span>}
+                        Prompt {side} {isWinner && <span style={{ color: '#126f78' }}><PhosphorIcon className="bi bi-check" /> Winner</span>}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.375rem', background: 'var(--bg-secondary)', padding: '0.5rem', borderRadius: '6px', maxHeight: '80px', overflowY: 'auto', whiteSpace: 'pre-wrap' }}>{prompt}</div>
-                      <div style={{ background: 'var(--bg-secondary)', borderRadius: '8px', padding: '0.75rem', fontSize: '0.85rem', lineHeight: '1.6', whiteSpace: 'pre-wrap', maxHeight: '300px', overflowY: 'auto', border: `1.5px solid ${isWinner ? '#d62976' : 'var(--border)'}` }}>
+                      <div style={{ background: 'var(--bg-secondary)', borderRadius: '8px', padding: '0.75rem', fontSize: '0.85rem', lineHeight: '1.6', whiteSpace: 'pre-wrap', maxHeight: '300px', overflowY: 'auto', border: `1.5px solid ${isWinner ? '#126f78' : 'var(--border)'}` }}>
                         {result || '—'}
                       </div>
                     </div>

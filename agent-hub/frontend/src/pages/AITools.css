@@ -14,8 +14,8 @@
   border: 1px solid rgba(203, 213, 225, 0.78);
   border-radius: 18px;
   background:
-    radial-gradient(circle at 0% 0%, rgba(250, 126, 30, 0.2), transparent 34%),
-    radial-gradient(circle at 94% 6%, rgba(131, 58, 180, 0.16), transparent 34%),
+    radial-gradient(circle at 0% 0%, rgba(21, 138, 146, 0.2), transparent 34%),
+    radial-gradient(circle at 94% 6%, rgba(15, 86, 94, 0.16), transparent 34%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(248, 250, 252, 0.76));
   box-shadow: 0 18px 44px rgba(15, 23, 42, 0.08);
   backdrop-filter: blur(16px);
@@ -24,8 +24,8 @@
 
 .ai-tool-page-swarm .ai-tool-hero {
   background:
-    radial-gradient(circle at 0% 0%, rgba(214, 41, 118, 0.16), transparent 34%),
-    radial-gradient(circle at 94% 6%, rgba(250, 126, 30, 0.18), transparent 34%),
+    radial-gradient(circle at 0% 0%, rgba(18, 111, 120, 0.16), transparent 34%),
+    radial-gradient(circle at 94% 6%, rgba(21, 138, 146, 0.18), transparent 34%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(248, 250, 252, 0.76));
 }
 
@@ -41,7 +41,7 @@
   align-items: center;
   gap: 0.45rem;
   margin-bottom: 0.65rem;
-  color: #c13584;
+  color: #126f78;
   font-size: 0.76rem;
   font-weight: 850;
   letter-spacing: 0.04em;
@@ -49,11 +49,11 @@
 }
 
 .ai-tool-page-swarm .ai-tool-kicker {
-  color: #c13584;
+  color: #126f78;
 }
 
 .ai-tool-page-coordinator .ai-tool-kicker {
-  color: #833ab4;
+  color: #0f565e;
 }
 
 .ai-tool-hero h1 {
@@ -81,13 +81,13 @@
   height: 38px;
   flex: 0 0 38px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #fa7e1e, #c13584) !important;
+  background: linear-gradient(135deg, #158a92, #126f78) !important;
   color: #fff;
-  box-shadow: 0 12px 24px rgba(214, 41, 118, 0.18);
+  box-shadow: 0 12px 24px rgba(18, 111, 120, 0.18);
 }
 
 .ai-tool-page-coordinator .ai-tool-hero-icon {
-  background: linear-gradient(135deg, #833ab4, #833ab4) !important;
+  background: linear-gradient(135deg, #0f565e, #0f565e) !important;
 }
 
 .ai-tool-hero-stats {
@@ -141,13 +141,13 @@
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
-  background: linear-gradient(90deg, #fa7e1e, #c13584, #833ab4);
+  background: linear-gradient(90deg, #158a92, #126f78, #0f565e);
   opacity: 0.85;
 }
 
 .ai-tool-page-coordinator .ai-tool-input-card::before,
 .ai-tool-page-coordinator .ai-tool-result-card::before {
-  background: linear-gradient(90deg, #833ab4, #833ab4, #fa7e1e);
+  background: linear-gradient(90deg, #0f565e, #0f565e, #158a92);
 }
 
 .ai-tool-input-card textarea,
@@ -198,7 +198,7 @@
 
 .swarm-agent-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(214, 41, 118, 0.36) !important;
+  border-color: rgba(18, 111, 120, 0.36) !important;
   box-shadow: 0 22px 48px rgba(15, 23, 42, 0.11) !important;
 }
 
@@ -292,13 +292,13 @@
   display: inline-flex; align-items: center; gap: 0.5rem;
   margin-top: 12px; padding: 8px 14px;
   border-radius: 10px;
-  background: linear-gradient(135deg, rgba(214,41,118,0.08), rgba(214,41,118,0.06));
-  border: 1px solid rgba(214,41,118,0.22);
-  color: #c13584; font-size: 13px; font-weight: 700;
+  background: linear-gradient(135deg, rgba(18, 111, 120,0.08), rgba(18, 111, 120,0.06));
+  border: 1px solid rgba(18, 111, 120,0.22);
+  color: #126f78; font-size: 13px; font-weight: 700;
   text-decoration: none; transition: all 0.15s; cursor: pointer;
 }
-.saved-prompt-banner:hover { background: rgba(214,41,118,0.14); border-color: #d62976; }
+.saved-prompt-banner:hover { background: rgba(18, 111, 120,0.14); border-color: #126f78; }
 .saved-prompt-banner i { color: #10b981; font-size: 15px; }
 .saved-prompt-banner-cta {
-  margin-left: 6px; font-size: 12px; color: #c13584; font-weight: 700;
+  margin-left: 6px; font-size: 12px; color: #126f78; font-weight: 700;
 }

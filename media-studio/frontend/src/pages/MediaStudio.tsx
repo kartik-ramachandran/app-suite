@@ -672,21 +672,21 @@ function MediaStudio() {
               {mediaPersonaLenses.length > 0 && activeTab === 'image' && (
                 <div className="pg-form-group">
                   <label className="pg-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <PhosphorIcon className="bi bi-person-bounding-box" style={{ color: '#833ab4' }} /> Choose a Persona
+                    <PhosphorIcon className="bi bi-person-bounding-box" style={{ color: '#0f565e' }} /> Choose a Persona
                   </label>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(155px, 1fr))', gap: 8, marginTop: 2, marginBottom: 12 }}>
                     <button type="button" className="pg-persona-card" data-selected={mediaSelectedPersonaId === 'default'} onClick={() => setMediaSelectedPersonaId('default')}
-                      style={{ padding: '9px 11px', borderRadius: 8, cursor: 'pointer', border: `1.5px solid ${mediaSelectedPersonaId === 'default' ? '#833ab4' : '#d1d5db'}`, background: mediaSelectedPersonaId === 'default' ? 'rgba(131,58,180,0.07)' : '#fff' }}>
+                      style={{ padding: '9px 11px', borderRadius: 8, cursor: 'pointer', border: `1.5px solid ${mediaSelectedPersonaId === 'default' ? '#0f565e' : '#d1d5db'}`, background: mediaSelectedPersonaId === 'default' ? 'rgba(15, 86, 94,0.07)' : '#fff' }}>
                       <div style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#833ab4', textTransform: 'uppercase', marginBottom: 2 }}>Default</div>
+                        <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#0f565e', textTransform: 'uppercase', marginBottom: 2 }}>Default</div>
                         <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#000', marginBottom: 2 }}>Balanced AI</div>
                       </div>
                     </button>
                     {mediaPersonaLenses.map(lens => (
                       <button key={lens.id} type="button" className="pg-persona-card" data-selected={mediaSelectedPersonaId === lens.id} onClick={() => setMediaSelectedPersonaId(lens.id)}
-                        style={{ padding: '9px 11px', borderRadius: 8, cursor: 'pointer', border: `1.5px solid ${mediaSelectedPersonaId === lens.id ? '#833ab4' : '#d1d5db'}`, background: mediaSelectedPersonaId === lens.id ? 'rgba(131,58,180,0.07)' : '#fff' }}>
+                        style={{ padding: '9px 11px', borderRadius: 8, cursor: 'pointer', border: `1.5px solid ${mediaSelectedPersonaId === lens.id ? '#0f565e' : '#d1d5db'}`, background: mediaSelectedPersonaId === lens.id ? 'rgba(15, 86, 94,0.07)' : '#fff' }}>
                         <div style={{ textAlign: 'center' }}>
-                          <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#833ab4', textTransform: 'uppercase', marginBottom: 2 }}>{lens.category}</div>
+                          <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#0f565e', textTransform: 'uppercase', marginBottom: 2 }}>{lens.category}</div>
                           <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#000', marginBottom: 4 }}>{lens.title}</div>
                         </div>
                         <div style={{ fontSize: '0.72rem', color: '#555', lineHeight: 1.35, textAlign: 'left' }}>{lens.description}</div>
@@ -861,21 +861,21 @@ function MediaStudio() {
               {mediaPersonaLenses.length > 0 && activeTab === 'video' && (
                 <div className="pg-form-group">
                   <label className="pg-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <PhosphorIcon className="bi bi-person-bounding-box" style={{ color: '#833ab4' }} /> Choose a Persona
+                    <PhosphorIcon className="bi bi-person-bounding-box" style={{ color: '#0f565e' }} /> Choose a Persona
                   </label>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(155px, 1fr))', gap: 8, marginTop: 2, marginBottom: 12 }}>
                     <button type="button" className="pg-persona-card" data-selected={mediaSelectedPersonaId === 'default'} onClick={() => setMediaSelectedPersonaId('default')}
-                      style={{ padding: '9px 11px', borderRadius: 8, cursor: 'pointer', border: `1.5px solid ${mediaSelectedPersonaId === 'default' ? '#833ab4' : '#d1d5db'}`, background: mediaSelectedPersonaId === 'default' ? 'rgba(131,58,180,0.07)' : '#fff' }}>
+                      style={{ padding: '9px 11px', borderRadius: 8, cursor: 'pointer', border: `1.5px solid ${mediaSelectedPersonaId === 'default' ? '#0f565e' : '#d1d5db'}`, background: mediaSelectedPersonaId === 'default' ? 'rgba(15, 86, 94,0.07)' : '#fff' }}>
                       <div style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#833ab4', textTransform: 'uppercase', marginBottom: 2 }}>Default</div>
+                        <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#0f565e', textTransform: 'uppercase', marginBottom: 2 }}>Default</div>
                         <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#000', marginBottom: 2 }}>Balanced AI</div>
                       </div>
                     </button>
                     {mediaPersonaLenses.map(lens => (
                       <button key={lens.id} type="button" className="pg-persona-card" data-selected={mediaSelectedPersonaId === lens.id} onClick={() => setMediaSelectedPersonaId(lens.id)}
-                        style={{ padding: '9px 11px', borderRadius: 8, cursor: 'pointer', border: `1.5px solid ${mediaSelectedPersonaId === lens.id ? '#833ab4' : '#d1d5db'}`, background: mediaSelectedPersonaId === lens.id ? 'rgba(131,58,180,0.07)' : '#fff' }}>
+                        style={{ padding: '9px 11px', borderRadius: 8, cursor: 'pointer', border: `1.5px solid ${mediaSelectedPersonaId === lens.id ? '#0f565e' : '#d1d5db'}`, background: mediaSelectedPersonaId === lens.id ? 'rgba(15, 86, 94,0.07)' : '#fff' }}>
                         <div style={{ textAlign: 'center' }}>
-                          <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#833ab4', textTransform: 'uppercase', marginBottom: 2 }}>{lens.category}</div>
+                          <div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#0f565e', textTransform: 'uppercase', marginBottom: 2 }}>{lens.category}</div>
                           <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#000', marginBottom: 4 }}>{lens.title}</div>
                         </div>
                         <div style={{ fontSize: '0.72rem', color: '#555', lineHeight: 1.35, textAlign: 'left' }}>{lens.description}</div>

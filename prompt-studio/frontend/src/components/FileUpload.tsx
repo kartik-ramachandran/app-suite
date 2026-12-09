@@ -67,7 +67,7 @@ const CONTEXT_EXAMPLES = [
   },
   {
     icon: 'bi-file-earmark-text',
-    color: '#c13584',
+    color: '#126f78',
     title: 'Brand Guidelines',
     file: 'brand-voice.txt',
     download: '/examples/brand-voice.txt',
@@ -75,7 +75,7 @@ const CONTEXT_EXAMPLES = [
   },
   {
     icon: 'bi-file-earmark-code',
-    color: '#833ab4',
+    color: '#0f565e',
     title: 'API / Schema Docs',
     file: 'openapi.json',
     download: '/examples/openapi.json',
@@ -83,7 +83,7 @@ const CONTEXT_EXAMPLES = [
   },
   {
     icon: 'bi-file-earmark-text',
-    color: '#c13584',
+    color: '#126f78',
     title: 'Contract Template',
     file: 'contract-template.txt',
     download: '/examples/contract-template.txt',

@@ -253,7 +253,7 @@ export default function MeetingWorkspacePage() {
               {prep.talkingPoints.length > 0 && <PrepList title="Talking Points" icon="bi-megaphone" items={prep.talkingPoints} />}
               {prep.questions.length > 0 && <PrepList title="Questions to Ask" icon="bi-question-circle" items={prep.questions} />}
               {prep.risks.length > 0 && <PrepList title="Risks to Raise" icon="bi-exclamation-triangle" items={prep.risks} color="#f59e0b" />}
-              {prep.decisionsNeeded.length > 0 && <PrepList title="Decisions Needed" icon="bi-check-circle" items={prep.decisionsNeeded} color="#833ab4" />}
+              {prep.decisionsNeeded.length > 0 && <PrepList title="Decisions Needed" icon="bi-check-circle" items={prep.decisionsNeeded} color="#0f565e" />}
               {prep.closingStatement && <PrepSection title="Closing Statement" icon="bi-chat-right-quote" content={prep.closingStatement} />}
             </>
           )}

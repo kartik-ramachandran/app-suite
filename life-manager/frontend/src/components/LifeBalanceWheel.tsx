@@ -46,7 +46,7 @@ type Props = {
 const AREA_COLOR: Record<string, string> = {
   Health: '#6f9440',
   Work: '#4d6f8a',
-  Relationships: '#e4573d',
+  Relationships: '#126f78',
   Money: '#c99433',
   Growth: '#a05c8a',
   Home: '#8a6244',

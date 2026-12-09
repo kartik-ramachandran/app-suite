@@ -7,7 +7,7 @@
   gap: 16px; flex-wrap: wrap; margin-bottom: 22px;
 }
 .cx-hero h1 { margin: 0 0 6px; font-size: 1.6rem; display: flex; align-items: center; gap: 10px; }
-.cx-hero h1 i { color: #e4573d; }
+.cx-hero h1 i { color: #126f78; }
 .cx-hero p { margin: 0; color: var(--text-secondary, #64748b); font-size: 0.9rem; max-width: 60ch; line-height: 1.55; }
 
 .cx-btn {
@@ -17,16 +17,16 @@
   color: inherit; font-size: 0.86rem; font-weight: 600; font-family: inherit;
   transition: background .15s ease, border-color .15s ease;
 }
-.cx-btn:hover:not(:disabled) { border-color: #e4573d; }
+.cx-btn:hover:not(:disabled) { border-color: #126f78; }
 .cx-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.cx-btn-primary { background: #e4573d; border-color: #e4573d; color: #fff; }
+.cx-btn-primary { background: #126f78; border-color: #126f78; color: #fff; }
 .cx-btn-primary:hover:not(:disabled) { background: #cf4630; border-color: #cf4630; }
 
 .cx-empty {
   text-align: center; padding: 60px 24px; border-radius: 16px;
   border: 1px dashed var(--border-color, #e5e7eb); background: var(--bg-secondary, #faf9f7);
 }
-.cx-empty > i { font-size: 40px; color: #e4573d; opacity: .55; }
+.cx-empty > i { font-size: 40px; color: #126f78; opacity: .55; }
 .cx-empty h3 { margin: 14px 0 6px; font-size: 1.1rem; }
 .cx-empty p { margin: 0 auto 18px; max-width: 46ch; color: var(--text-secondary, #64748b); font-size: 0.88rem; line-height: 1.6; }
 
@@ -48,7 +48,7 @@
 .cx-status { padding: 3px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
 .cx-status.ok { background: rgba(21, 128, 61, .1); color: #15803d; }
 .cx-status.bad { background: rgba(220, 38, 38, .1); color: #dc2626; }
-.cx-status.warn { background: rgba(228, 87, 61, .12); color: #a2440f; }
+.cx-status.warn { background: rgba(18, 111, 120, .12); color: #a2440f; }
 .cx-status.muted { background: rgba(100, 116, 139, .12); color: #64748b; }
 
 .cx-toolcount { font-size: 0.78rem; color: var(--text-secondary, #64748b); white-space: nowrap; }
@@ -58,7 +58,7 @@
   border: 1px solid var(--border-color, #e5e7eb); background: var(--bg-secondary, #faf9f7); color: inherit;
   display: grid; place-items: center; padding: 0; line-height: 1; font-size: 0.82rem;
 }
-.cx-card-actions button:hover { border-color: #e4573d; color: #e4573d; }
+.cx-card-actions button:hover { border-color: #126f78; color: #126f78; }
 .cx-card-error {
   padding: 9px 14px; font-size: 0.8rem; color: #dc2626;
   background: rgba(220, 38, 38, .06); border-top: 1px solid rgba(220, 38, 38, .15);
@@ -80,7 +80,7 @@
 }
 .cx-write {
   font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
-  padding: 2px 7px; border-radius: 5px; background: rgba(228, 87, 61, .1); color: #a2440f; white-space: nowrap;
+  padding: 2px 7px; border-radius: 5px; background: rgba(18, 111, 120, .1); color: #a2440f; white-space: nowrap;
 }
 
 .cx-switch { position: relative; width: 38px; height: 21px; flex-shrink: 0; }
@@ -93,7 +93,7 @@
   content: ''; position: absolute; width: 15px; height: 15px; left: 3px; top: 3px;
   border-radius: 50%; background: #fff; transition: transform .18s ease;
 }
-.cx-switch input:checked + span { background: #e4573d; }
+.cx-switch input:checked + span { background: #126f78; }
 .cx-switch input:checked + span::before { transform: translateX(17px); }
 
 /* ── Modal ── */
@@ -124,8 +124,8 @@
   font-size: 0.82rem;
 }
 .cx-modal-close i { display: block; }
-.cx-modal-close:hover { border-color: #e4573d; color: #e4573d; background: rgba(228, 87, 61, .07); }
-.cx-modal-close:focus-visible { outline: 2px solid #e4573d; outline-offset: 2px; }
+.cx-modal-close:hover { border-color: #126f78; color: #126f78; background: rgba(18, 111, 120, .07); }
+.cx-modal-close:focus-visible { outline: 2px solid #126f78; outline-offset: 2px; }
 
 .cx-search { position: relative; padding: 14px 22px 10px; flex: 0 0 auto; }
 .cx-search i { position: absolute; left: 34px; top: 25px; color: var(--text-secondary, #94a3b8); font-size: 0.9rem; }
@@ -134,7 +134,7 @@
   border-radius: 11px; border: 1px solid var(--border-color, #e5e7eb);
   background: var(--bg-secondary, #faf9f7); color: inherit; font-size: 0.9rem; font-family: inherit;
 }
-.cx-search input:focus { outline: none; border-color: #e4573d; background: var(--bg-primary, #fff); }
+.cx-search input:focus { outline: none; border-color: #126f78; background: var(--bg-primary, #fff); }
 
 /* The chip row scrolls sideways; give the scrollbar its own space or it renders
    on top of the chips (and, on Windows, over the header above it). */
@@ -142,18 +142,18 @@
   display: flex; gap: 7px; padding: 2px 22px 14px;
   flex: 0 0 auto;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
-  scrollbar-color: rgba(228, 87, 61, .35) transparent;
+  scrollbar-color: rgba(18, 111, 120, .35) transparent;
 }
 .cx-cats::-webkit-scrollbar { height: 6px; }
 .cx-cats::-webkit-scrollbar-track { background: transparent; }
-.cx-cats::-webkit-scrollbar-thumb { background: rgba(228, 87, 61, .3); border-radius: 999px; }
+.cx-cats::-webkit-scrollbar-thumb { background: rgba(18, 111, 120, .3); border-radius: 999px; }
 .cx-cats button {
   white-space: nowrap; padding: 6px 12px; border-radius: 999px; cursor: pointer;
   border: 1px solid var(--border-color, #e5e7eb); background: var(--bg-primary, #fff);
   color: inherit; font-size: 0.78rem; font-weight: 600; font-family: inherit;
 }
 .cx-cats button small { opacity: .55; margin-left: 3px; }
-.cx-cats button.active { background: #e4573d; border-color: #e4573d; color: #fff; }
+.cx-cats button.active { background: #126f78; border-color: #126f78; color: #fff; }
 
 .cx-grid {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 22px 16px;
@@ -169,13 +169,13 @@
   color: inherit; font-family: inherit; display: flex; flex-direction: column; gap: 7px;
   transition: border-color .15s ease, transform .15s ease;
 }
-.cx-server:hover:not(:disabled) { border-color: #e4573d; transform: translateY(-1px); }
+.cx-server:hover:not(:disabled) { border-color: #126f78; transform: translateY(-1px); }
 .cx-server.connected { opacity: .6; cursor: default; }
 .cx-server-head { display: flex; align-items: center; gap: 8px; }
 .cx-server-head strong { font-size: 0.88rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cx-server-icon {
   width: 26px; height: 26px; flex-shrink: 0; border-radius: 7px;
-  display: grid; place-items: center; background: rgba(228, 87, 61, .1); color: #e4573d; font-size: 0.8rem;
+  display: grid; place-items: center; background: rgba(18, 111, 120, .1); color: #126f78; font-size: 0.8rem;
 }
 .cx-server p {
   margin: 0; font-size: 0.78rem; line-height: 1.45; color: var(--text-secondary, #64748b);
@@ -196,7 +196,7 @@
   color: var(--text-secondary, #64748b); font-size: 0.78rem; font-weight: 600;
   display: inline-flex; align-items: center; gap: 5px;
 }
-.cx-back:hover { color: #e4573d; }
+.cx-back:hover { color: #126f78; }
 .cx-connect { padding: 18px 22px 22px; overflow-y: auto; }
 .cx-field { margin-bottom: 14px; }
 .cx-field label {
@@ -208,7 +208,7 @@
   border: 1px solid var(--border-color, #e5e7eb); background: var(--bg-secondary, #faf9f7);
   color: inherit; font-size: 0.88rem; font-family: inherit;
 }
-.cx-field input:focus, .cx-field select:focus { outline: none; border-color: #e4573d; }
+.cx-field input:focus, .cx-field select:focus { outline: none; border-color: #126f78; }
 .cx-field small { display: block; margin-top: 6px; font-size: .76rem; color: var(--text-secondary, #64748b); line-height: 1.5; }
 .cx-endpoint {
   font-size: .76rem; color: var(--text-secondary, #64748b); padding: 9px 12px; border-radius: 9px;
@@ -222,14 +222,14 @@
 .cx-connect-actions { display: flex; gap: 9px; margin-top: 16px; }
 .cx-note {
   margin: 16px 0 0; font-size: .76rem; line-height: 1.55; color: var(--text-secondary, #64748b);
-  padding: 10px 12px; border-radius: 9px; background: rgba(228, 87, 61, .06);
+  padding: 10px 12px; border-radius: 9px; background: rgba(18, 111, 120, .06);
 }
-.cx-note i { color: #e4573d; margin-right: 4px; }
+.cx-note i { color: #126f78; margin-right: 4px; }
 .cx-muted { color: var(--text-secondary, #64748b); font-size: .84rem; }
 
 .cx-spin {
   display: inline-block; width: 13px; height: 13px; border-radius: 50%;
-  border: 2px solid rgba(228, 87, 61, .25); border-top-color: #e4573d;
+  border: 2px solid rgba(18, 111, 120, .25); border-top-color: #126f78;
   animation: cx-spin .7s linear infinite; vertical-align: -2px;
 }
 @keyframes cx-spin { to { transform: rotate(360deg); } }

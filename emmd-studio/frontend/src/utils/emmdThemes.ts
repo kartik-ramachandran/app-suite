@@ -49,12 +49,12 @@ export const EMMD_THEMES: EmmdTheme[] = [
     description: 'Branded gradient headings for client-facing proposals.',
     css: `
 .emmd-doc.emmd-theme-proposal { color:#0f172a; }
-.emmd-doc.emmd-theme-proposal h1 { padding-bottom:.3em; border-bottom:3px solid #c13584; }
-.emmd-doc.emmd-theme-proposal h2 { color:#fff; padding:.4em .7em; border-radius:10px; background:linear-gradient(135deg,#0f172a 0%,#42115f 58%,#c13584 100%); }
+.emmd-doc.emmd-theme-proposal h1 { padding-bottom:.3em; border-bottom:3px solid #126f78; }
+.emmd-doc.emmd-theme-proposal h2 { color:#fff; padding:.4em .7em; border-radius:10px; background:linear-gradient(135deg,#0f172a 0%,#42115f 58%,#126f78 100%); }
 .emmd-doc.emmd-theme-proposal h3 { color:#42115f; }
 .emmd-doc.emmd-theme-proposal th { background:linear-gradient(135deg,#0f172a,#42115f); color:#fff; border-color:#42115f; }
-.emmd-doc.emmd-theme-proposal blockquote { border-left-color:#c13584; background:rgba(193,53,132,.06); color:#42115f; }
-.emmd-doc.emmd-theme-proposal a { color:#c13584; }
+.emmd-doc.emmd-theme-proposal blockquote { border-left-color:#126f78; background:rgba(18, 111, 120,.06); color:#42115f; }
+.emmd-doc.emmd-theme-proposal a { color:#126f78; }
 `,
   },
   {

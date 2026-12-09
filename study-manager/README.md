@@ -2,8 +2,12 @@
 
 Turn any topic or notes into 50 learning formats with spaced-repetition review.
 
-A standalone full-stack app: React + Vite frontend, .NET 8 backend. Part of this app suite —
-see the [suite README](../README.md) and the [App Launcher](../launcher/README.md).
+Standalone full stack extracted from GenPrompt by `tools/standalone/extract.py`.
+All code is copied from the parent app — nothing is stubbed. Regenerate with:
+
+```bash
+python tools/standalone/extract.py study-manager
+```
 
 | Piece | Path | Port |
 |---|---|---|

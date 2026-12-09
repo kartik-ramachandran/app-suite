@@ -1,0 +1,989 @@
+{
+ "apps": [
+  {
+   "slug": "plant-doctor",
+   "title": "Plant Doctor",
+   "namespace": "PlantDoctor.Api",
+   "controllers": [
+    "Plant"
+   ],
+   "pages": [
+    {
+     "path": "/plant-doctor",
+     "label": "Plant Doctor",
+     "file": "PlantDoctor",
+     "component": "PlantDoctorPage",
+     "icon": "bi-flower1"
+    }
+   ],
+   "icon": "bi-flower1",
+   "palette": [
+    "#16a34a",
+    "#15803d",
+    "#f59e0b"
+   ],
+   "blurb": "Snap a plant to identify it, diagnose problems, and get a care plan with watering reminders.",
+   "fePort": 5280,
+   "bePort": 5330,
+   "db": "plantdoctor.db",
+   "jwt": "PlantDoctor"
+  },
+  {
+   "slug": "card-scanner",
+   "title": "Card Scanner",
+   "namespace": "CardScanner.Api",
+   "controllers": [
+    "Card"
+   ],
+   "pages": [
+    {
+     "path": "/card-scanner",
+     "label": "Card Scanner",
+     "file": "CardScanner",
+     "component": "CardScannerPage",
+     "icon": "bi-person-vcard"
+    }
+   ],
+   "icon": "bi-person-vcard",
+   "palette": [
+    "#2563eb",
+    "#1d4ed8",
+    "#f97316"
+   ],
+   "blurb": "Snap a business card and get a ready-to-save contact.",
+   "fePort": 5281,
+   "bePort": 5331,
+   "db": "cardscanner.db",
+   "jwt": "CardScanner"
+  },
+  {
+   "slug": "label-scanner",
+   "title": "Label Scanner",
+   "namespace": "LabelScanner.Api",
+   "controllers": [
+    "Label"
+   ],
+   "pages": [
+    {
+     "path": "/label-scanner",
+     "label": "Label Scanner",
+     "file": "LabelScanner",
+     "component": "LabelScannerPage",
+     "icon": "bi-upc-scan"
+    }
+   ],
+   "icon": "bi-upc-scan",
+   "palette": [
+    "#0d9488",
+    "#0f766e",
+    "#f43f5e"
+   ],
+   "blurb": "Snap a food or product label and get a verdict against your diet and allergies.",
+   "fePort": 5282,
+   "bePort": 5332,
+   "db": "labelscanner.db",
+   "jwt": "LabelScanner"
+  },
+  {
+   "slug": "price-checker",
+   "title": "Price Checker",
+   "namespace": "PriceChecker.Api",
+   "controllers": [
+    "Price"
+   ],
+   "pages": [
+    {
+     "path": "/price-checker",
+     "label": "Price Checker",
+     "file": "PriceChecker",
+     "component": "PriceCheckerPage",
+     "icon": "bi-tag"
+    }
+   ],
+   "icon": "bi-tag",
+   "palette": [
+    "#ea580c",
+    "#c2410c",
+    "#2563eb"
+   ],
+   "blurb": "Snap a product and compare what it costs elsewhere.",
+   "fePort": 5283,
+   "bePort": 5333,
+   "db": "pricechecker.db",
+   "jwt": "PriceChecker"
+  },
+  {
+   "slug": "room-redesign",
+   "title": "Room Redesign",
+   "namespace": "RoomRedesign.Api",
+   "controllers": [
+    "Room"
+   ],
+   "pages": [
+    {
+     "path": "/room-redesign",
+     "label": "Room Redesign",
+     "file": "RoomRedesign",
+     "component": "RoomRedesignPage",
+     "icon": "bi-house-door"
+    }
+   ],
+   "icon": "bi-house-door",
+   "palette": [
+    "#a16207",
+    "#854d0e",
+    "#0d9488"
+   ],
+   "blurb": "Photograph a room and get a redesign plan.",
+   "fePort": 5284,
+   "bePort": 5334,
+   "db": "roomredesign.db",
+   "jwt": "RoomRedesign"
+  },
+  {
+   "slug": "email-tasks",
+   "title": "Email Tasks",
+   "namespace": "EmailTasks.Api",
+   "controllers": [
+    "TaskExtract"
+   ],
+   "pages": [
+    {
+     "path": "/email-tasks",
+     "label": "Email Tasks",
+     "file": "EmailTasks",
+     "component": "EmailTasksPage",
+     "icon": "bi-list-check"
+    }
+   ],
+   "icon": "bi-list-check",
+   "palette": [
+    "#4f46e5",
+    "#4338ca",
+    "#f59e0b"
+   ],
+   "blurb": "Turn an email or screenshot into a clean task list.",
+   "fePort": 5285,
+   "bePort": 5335,
+   "db": "emailtasks.db",
+   "jwt": "EmailTasks"
+  },
+  {
+   "slug": "whiteboard",
+   "title": "Whiteboard Digitizer",
+   "namespace": "Whiteboard.Api",
+   "controllers": [
+    "Whiteboard"
+   ],
+   "pages": [
+    {
+     "path": "/whiteboard",
+     "label": "Whiteboard",
+     "file": "Whiteboard",
+     "component": "WhiteboardPage",
+     "icon": "bi-easel"
+    }
+   ],
+   "icon": "bi-easel",
+   "palette": [
+    "#0891b2",
+    "#0e7490",
+    "#f97316"
+   ],
+   "blurb": "Turn a photo of a whiteboard or handwritten page into clean notes and action items.",
+   "fePort": 5286,
+   "bePort": 5336,
+   "db": "whiteboard.db",
+   "jwt": "Whiteboard"
+  },
+  {
+   "slug": "event-planner",
+   "title": "Event Planner",
+   "namespace": "EventPlanner.Api",
+   "controllers": [
+    "Planner"
+   ],
+   "pages": [
+    {
+     "path": "/event-planner",
+     "label": "Event Planner",
+     "file": "EventPlanner",
+     "component": "EventPlannerPage",
+     "icon": "bi-calendar-event"
+    },
+    {
+     "path": "/gift-finder",
+     "label": "Gift Finder",
+     "file": "GiftFinder",
+     "component": "GiftFinderPage",
+     "icon": "bi-gift"
+    },
+    {
+     "path": "/proposal",
+     "label": "Proposal Generator",
+     "file": "ProposalGenerator",
+     "component": "ProposalGeneratorPage",
+     "icon": "bi-file-earmark-text"
+    }
+   ],
+   "icon": "bi-calendar-event",
+   "palette": [
+    "#db2777",
+    "#be185d",
+    "#7c3aed"
+   ],
+   "blurb": "Plan events, find gifts, and draft proposals with AI.",
+   "fePort": 5287,
+   "bePort": 5337,
+   "db": "eventplanner.db",
+   "jwt": "EventPlanner"
+  },
+  {
+   "slug": "kitchen-manager",
+   "title": "Kitchen Manager",
+   "namespace": "KitchenManager.Api",
+   "controllers": [
+    "Kitchen",
+    "Recipes",
+    "ModuleVoice"
+   ],
+   "pages": [
+    {
+     "path": "/kitchen",
+     "label": "Kitchen",
+     "file": "Kitchen",
+     "component": "KitchenPage",
+     "icon": "bi-cup-hot"
+    }
+   ],
+   "icon": "bi-cup-hot",
+   "palette": [
+    "#16a34a",
+    "#15803d",
+    "#f59e0b"
+   ],
+   "blurb": "Your pantry, your recipes, and allergy-aware cooking in one place.",
+   "fePort": 5276,
+   "bePort": 5323,
+   "db": "kitchenmanager.db",
+   "jwt": "KitchenManager"
+  },
+  {
+   "slug": "money-manager",
+   "title": "Money Manager",
+   "namespace": "MoneyManager.Api",
+   "controllers": [
+    "Bill",
+    "Warranty",
+    "DocAgent",
+    "InvoiceApi",
+    "Upcoming",
+    "Reminders",
+    "NextAction",
+    "ModuleVoice"
+   ],
+   "pages": [
+    {
+     "path": "/bills",
+     "label": "Bills",
+     "file": "BillTracker",
+     "component": "BillTrackerPage",
+     "icon": "bi-receipt"
+    },
+    {
+     "path": "/invoice-agent",
+     "label": "Invoice Agent",
+     "file": "DocAgent",
+     "component": "DocAgentPage",
+     "icon": "bi-file-earmark-text"
+    },
+    {
+     "path": "/warranty",
+     "label": "Warranties",
+     "file": "WarrantyVault",
+     "component": "WarrantyVaultPage",
+     "icon": "bi-shield-check"
+    }
+   ],
+   "icon": "bi-receipt",
+   "palette": [
+    "#d97706",
+    "#b45309",
+    "#059669"
+   ],
+   "blurb": "Bills, receipts, expenses, and warranties — snapped once and tracked for you.",
+   "fePort": 5277,
+   "bePort": 5324,
+   "db": "moneymanager.db",
+   "jwt": "MoneyManager"
+  },
+  {
+   "slug": "study-manager",
+   "title": "Study Manager",
+   "namespace": "StudyManager.Api",
+   "controllers": [
+    "Study"
+   ],
+   "pages": [
+    {
+     "path": "/study",
+     "label": "Study Studio",
+     "file": "StudyStudio",
+     "component": "StudyStudioPage",
+     "icon": "bi-mortarboard"
+    }
+   ],
+   "icon": "bi-mortarboard",
+   "palette": [
+    "#4f46e5",
+    "#4338ca",
+    "#f59e0b"
+   ],
+   "blurb": "Turn any topic or notes into 50 learning formats with spaced-repetition review.",
+   "fePort": 5278,
+   "bePort": 5325,
+   "db": "studymanager.db",
+   "jwt": "StudyManager"
+  },
+  {
+   "slug": "life-manager",
+   "title": "Life Manager",
+   "namespace": "LifeManager.Api",
+   "controllers": [
+    "LifeTracker",
+    "LifeVoice",
+    "Medicine",
+    "Upcoming",
+    "NextAction",
+    "ModuleVoice"
+   ],
+   "pages": [
+    {
+     "path": "/life-tracker",
+     "label": "Life Tracker",
+     "file": "LifeTracker",
+     "component": "LifeTrackerPage",
+     "icon": "bi-heart-pulse"
+    },
+    {
+     "path": "/medicine",
+     "label": "Medicine Cabinet",
+     "file": "MedicineCabinet",
+     "component": "MedicineCabinetPage",
+     "icon": "bi-capsule"
+    }
+   ],
+   "icon": "bi-heart-pulse",
+   "palette": [
+    "#e11d48",
+    "#be123c",
+    "#0d9488"
+   ],
+   "blurb": "Check-ins, goals, decisions, relationships, voice journal, and your medicine cabinet.",
+   "fePort": 5279,
+   "bePort": 5326,
+   "db": "lifemanager.db",
+   "jwt": "LifeManager"
+  },
+  {
+   "slug": "book-reader",
+   "title": "Book Reader",
+   "namespace": "BookReader.Api",
+   "controllers": [
+    "BookReader",
+    "Recipes"
+   ],
+   "pages": [
+    {
+     "path": "/book-reader",
+     "label": "Book Reader",
+     "file": "BookReader",
+     "component": "BookReaderPage",
+     "icon": "bi-book",
+     "extraPaths": [
+      "/book-reader/:id"
+     ]
+    }
+   ],
+   "icon": "bi-book",
+   "palette": [
+    "#7c3aed",
+    "#6d28d9",
+    "#f59e0b"
+   ],
+   "blurb": "Upload a book and hear it read in a cast of character voices.",
+   "fePort": 5288,
+   "bePort": 5338,
+   "db": "bookreader.db",
+   "jwt": "BookReader"
+  },
+  {
+   "slug": "meeting-manager",
+   "title": "Meeting Manager",
+   "namespace": "MeetingManager.Api",
+   "controllers": [
+    "Calendar",
+    "Availability",
+    "Meetings",
+    "MeetingWorkspace",
+    "MeetingIntelligence",
+    "MeetingBotConfig",
+    "MeetingBotIngest",
+    "Avatar",
+    "Upcoming"
+   ],
+   "pages": [
+    {
+     "path": "/calendar",
+     "label": "Calendar",
+     "file": "PromptCalendar",
+     "component": "PromptCalendarPage",
+     "icon": "bi-calendar3"
+    },
+    {
+     "path": "/live-meetings",
+     "label": "Live Meetings",
+     "file": "LiveMeetings",
+     "component": "LiveMeetingsPage",
+     "icon": "bi-camera-video"
+    },
+    {
+     "path": "/calendar/follow-ups",
+     "label": "Follow-ups",
+     "file": "FollowUpHub",
+     "component": "FollowUpHubPage",
+     "icon": "bi-check2-square"
+    },
+    {
+     "path": "/calendar/availability",
+     "label": "Availability",
+     "file": "AvailabilityChecker",
+     "component": "AvailabilityCheckerPage",
+     "icon": "bi-calendar-check"
+    },
+    {
+     "path": "/calendar/meeting/:id",
+     "label": "Meeting",
+     "file": "MeetingWorkspacePage",
+     "component": "MeetingWorkspacePagePage",
+     "icon": "bi-people",
+     "nav": false
+    },
+    {
+     "path": "/calendar/callback/:provider",
+     "label": "Calendar callback",
+     "file": "CalendarOAuthCallback",
+     "component": "CalendarOAuthCallbackPage",
+     "icon": "bi-link",
+     "nav": false
+    }
+   ],
+   "icon": "bi-calendar3",
+   "palette": [
+    "#2563eb",
+    "#1d4ed8",
+    "#14b8a6"
+   ],
+   "blurb": "Calendar sync, live meeting capture, follow-ups, and availability.",
+   "fePort": 5289,
+   "bePort": 5339,
+   "db": "meetingmanager.db",
+   "jwt": "MeetingManager"
+  },
+  {
+   "slug": "interaction-intelligence",
+   "title": "Interaction Intelligence",
+   "namespace": "InteractionIntel.Api",
+   "controllers": [
+    "Interaction"
+   ],
+   "pages": [
+    {
+     "path": "/interaction-intelligence",
+     "label": "Interactions",
+     "file": "InteractionIntelligence",
+     "component": "InteractionIntelligencePage",
+     "icon": "bi-chat-dots",
+     "extraPaths": [
+      "/interaction-intelligence/:toolName"
+     ]
+    }
+   ],
+   "icon": "bi-chat-dots",
+   "palette": [
+    "#0891b2",
+    "#0e7490",
+    "#8b5cf6"
+   ],
+   "blurb": "Turn any recorded call or consult into transcripts, summaries, and next steps.",
+   "fePort": 5290,
+   "bePort": 5340,
+   "db": "interactionintelligence.db",
+   "jwt": "InteractionIntel"
+  },
+  {
+   "slug": "prism",
+   "title": "Prism",
+   "namespace": "Prism.Api",
+   "controllers": [
+    "Prism",
+    "Webhooks"
+   ],
+   "pages": [
+    {
+     "path": "/prism",
+     "label": "Prism",
+     "file": "Prism",
+     "component": "PrismPage",
+     "icon": "bi-diagram-3",
+     "extraPaths": [
+      "/prism/:toolName"
+     ]
+    }
+   ],
+   "icon": "bi-diagram-3",
+   "palette": [
+    "#7c3aed",
+    "#6d28d9",
+    "#06b6d4"
+   ],
+   "blurb": "Upload a messy spreadsheet and let AI agents profile, map, and clean it.",
+   "fePort": 5291,
+   "bePort": 5341,
+   "db": "prism.db",
+   "jwt": "Prism"
+  },
+  {
+   "slug": "emmd-studio",
+   "title": "EMMD Studio",
+   "namespace": "EmmdStudio.Api",
+   "controllers": [
+    "Emmd"
+   ],
+   "pages": [
+    {
+     "path": "/emmd",
+     "label": "EMMD Studio",
+     "file": "EmmdStudio",
+     "component": "EmmdStudioPage",
+     "icon": "bi-file-earmark-richtext",
+     "extraPaths": [
+      "/emmd/doc/:id"
+     ]
+    },
+    {
+     "path": "/emmd/view/:id",
+     "label": "Viewer",
+     "file": "EmmdViewer",
+     "component": "EmmdViewerPage",
+     "icon": "bi-eye",
+     "nav": false
+    }
+   ],
+   "icon": "bi-file-earmark-richtext",
+   "palette": [
+    "#0f766e",
+    "#115e59",
+    "#f59e0b"
+   ],
+   "blurb": "Write, seal, and verify Enhanced Markdown documents.",
+   "fePort": 5293,
+   "bePort": 5343,
+   "db": "emmdstudio.db",
+   "jwt": "EmmdStudio"
+  },
+  {
+   "slug": "cosmos",
+   "title": "Cosmos",
+   "namespace": "Cosmos.Api",
+   "controllers": [
+    "Knowledge",
+    "Files",
+    "ModuleVoice"
+   ],
+   "pages": [
+    {
+     "path": "/cosmos",
+     "label": "Cosmos",
+     "file": "Cosmos",
+     "component": "CosmosPage",
+     "icon": "bi-globe"
+    }
+   ],
+   "icon": "bi-globe",
+   "palette": [
+    "#4f46e5",
+    "#4338ca",
+    "#ec4899"
+   ],
+   "blurb": "Your knowledge cosmos: everything you capture, linked into one graph.",
+   "fePort": 5294,
+   "bePort": 5344,
+   "db": "cosmos.db",
+   "jwt": "Cosmos",
+   "keepWeaver": true
+  },
+  {
+   "slug": "research",
+   "title": "Research Lab",
+   "namespace": "Research.Api",
+   "controllers": [
+    "Research",
+    "Swarm"
+   ],
+   "pages": [
+    {
+     "path": "/research",
+     "label": "Research",
+     "file": "Research",
+     "component": "ResearchPage",
+     "icon": "bi-search"
+    },
+    {
+     "path": "/swarm",
+     "label": "Swarm",
+     "file": "Swarm",
+     "component": "SwarmPage",
+     "icon": "bi-people-fill"
+    }
+   ],
+   "icon": "bi-search",
+   "palette": [
+    "#0369a1",
+    "#075985",
+    "#f97316"
+   ],
+   "blurb": "Deep research and agent swarms on any question.",
+   "fePort": 5295,
+   "bePort": 5345,
+   "db": "research.db",
+   "jwt": "Research"
+  },
+  {
+   "slug": "agent-hub",
+   "title": "Agent Hub",
+   "namespace": "AgentHub.Api",
+   "controllers": [
+    "Agents",
+    "AgentChat",
+    "Coordinator",
+    "Orchestrator",
+    "Mcp",
+    "Jobs",
+    "Notifications"
+   ],
+   "pages": [
+    {
+     "path": "/agents",
+     "label": "Agents",
+     "file": "Agents",
+     "component": "AgentsPage",
+     "icon": "bi-robot"
+    },
+    {
+     "path": "/agent-chat",
+     "label": "Agent Chat",
+     "file": "AgentChat",
+     "component": "AgentChatPage",
+     "icon": "bi-chat-left-text"
+    },
+    {
+     "path": "/bot-agents",
+     "label": "Bots",
+     "file": "BotAgents",
+     "component": "BotAgentsPage",
+     "icon": "bi-cpu"
+    },
+    {
+     "path": "/bot-chat/:botType",
+     "label": "Bot chat",
+     "file": "BotChat",
+     "component": "BotChatPage",
+     "icon": "bi-chat-dots",
+     "nav": false
+    },
+    {
+     "path": "/coordinator",
+     "label": "Coordinator",
+     "file": "Coordinator",
+     "component": "CoordinatorPage",
+     "icon": "bi-diagram-2"
+    },
+    {
+     "path": "/orchestrator",
+     "label": "Orchestrator",
+     "file": "Orchestrator",
+     "component": "OrchestratorPage",
+     "icon": "bi-kanban"
+    },
+    {
+     "path": "/connections",
+     "label": "Connections",
+     "file": "Connections",
+     "component": "ConnectionsPage",
+     "icon": "bi-plug"
+    },
+    {
+     "path": "/jobs",
+     "label": "Jobs",
+     "file": "Jobs",
+     "component": "JobsPage",
+     "icon": "bi-clock-history"
+    }
+   ],
+   "icon": "bi-robot",
+   "palette": [
+    "#0f172a",
+    "#1e293b",
+    "#22c55e"
+   ],
+   "blurb": "Build agents, chat with bots, orchestrate runs, and connect MCP tools.",
+   "fePort": 5296,
+   "bePort": 5346,
+   "db": "agenthub.db",
+   "jwt": "AgentHub"
+  },
+  {
+   "slug": "prompt-studio",
+   "title": "Prompt Studio",
+   "namespace": "PromptStudio.Api",
+   "controllers": [
+    "Prompts",
+    "Chains",
+    "Personas",
+    "Skills",
+    "Collections",
+    "Evaluations",
+    "Executions",
+    "Memory",
+    "TestSuites",
+    "Traces",
+    "Teams",
+    "Assist"
+   ],
+   "pages": [
+    {
+     "path": "/prompts",
+     "label": "Prompts",
+     "file": "Dashboard",
+     "component": "DashboardPage",
+     "icon": "bi-journal-text"
+    },
+    {
+     "path": "/create-prompt",
+     "label": "Create",
+     "file": "CreatePrompt",
+     "component": "CreatePromptPage",
+     "icon": "bi-magic"
+    },
+    {
+     "path": "/chains",
+     "label": "Chains",
+     "file": "Chains",
+     "component": "ChainsPage",
+     "icon": "bi-link"
+    },
+    {
+     "path": "/chain-builder",
+     "label": "Chain builder",
+     "file": "ChainBuilder",
+     "component": "ChainBuilderPage",
+     "icon": "bi-diagram-2",
+     "extraPaths": [
+      "/chain-builder/:id"
+     ],
+     "nav": false
+    },
+    {
+     "path": "/personas",
+     "label": "Personas",
+     "file": "Personas",
+     "component": "PersonasPage",
+     "icon": "bi-person-badge"
+    },
+    {
+     "path": "/persona-library",
+     "label": "Persona library",
+     "file": "PersonaLibrary",
+     "component": "PersonaLibraryPage",
+     "icon": "bi-people",
+     "nav": false
+    },
+    {
+     "path": "/skills",
+     "label": "Skills",
+     "file": "Skills",
+     "component": "SkillsPage",
+     "icon": "bi-lightning"
+    },
+    {
+     "path": "/collections",
+     "label": "Collections",
+     "file": "Collections",
+     "component": "CollectionsPage",
+     "icon": "bi-collection"
+    },
+    {
+     "path": "/evaluations",
+     "label": "Evaluations",
+     "file": "Evaluations",
+     "component": "EvaluationsPage",
+     "icon": "bi-bar-chart"
+    },
+    {
+     "path": "/history",
+     "label": "History",
+     "file": "History",
+     "component": "HistoryPage",
+     "icon": "bi-clock-history"
+    },
+    {
+     "path": "/import-prompt",
+     "label": "Import",
+     "file": "PromptImport",
+     "component": "PromptImportPage",
+     "icon": "bi-box",
+     "nav": false
+    }
+   ],
+   "icon": "bi-journal-text",
+   "palette": [
+    "#df5439",
+    "#c2410c",
+    "#833ab4"
+   ],
+   "blurb": "The prompt operating system: build, version, test, chain, and evaluate prompts.",
+   "fePort": 5297,
+   "bePort": 5347,
+   "db": "promptstudio.db",
+   "jwt": "PromptStudio"
+  },
+  {
+   "slug": "media-studio",
+   "title": "Media Studio",
+   "namespace": "MediaStudio.Api",
+   "controllers": [
+    "Media"
+   ],
+   "pages": [
+    {
+     "path": "/media-studio",
+     "label": "Media Studio",
+     "file": "MediaStudio",
+     "component": "MediaStudioPage",
+     "icon": "bi-image"
+    }
+   ],
+   "icon": "bi-image",
+   "palette": [
+    "#c026d3",
+    "#a21caf",
+    "#f59e0b"
+   ],
+   "blurb": "Generate images and media with AI.",
+   "fePort": 5298,
+   "bePort": 5348,
+   "db": "mediastudio.db",
+   "jwt": "MediaStudio"
+  },
+  {
+   "slug": "content-studio",
+   "title": "Content Studio",
+   "namespace": "ContentStudio.Api",
+   "controllers": [
+    "Content"
+   ],
+   "pages": [
+    {
+     "path": "/content-studio",
+     "label": "Content Studio",
+     "file": "ContentStudio",
+     "component": "ContentStudioPage",
+     "icon": "bi-megaphone"
+    },
+    {
+     "path": "/social-pack",
+     "label": "Social Pack",
+     "file": "SocialPack",
+     "component": "SocialPackPage",
+     "icon": "bi-share"
+    }
+   ],
+   "icon": "bi-megaphone",
+   "palette": [
+    "#ea580c",
+    "#c2410c",
+    "#7c3aed"
+   ],
+   "blurb": "Turn one idea into a full pack of social posts.",
+   "fePort": 5299,
+   "bePort": 5349,
+   "db": "contentstudio.db",
+   "jwt": "ContentStudio"
+  },
+  {
+   "slug": "kit-builder",
+   "title": "Kit Builder",
+   "namespace": "KitBuilder.Api",
+   "controllers": [
+    "Workspace",
+    "Company"
+   ],
+   "pages": [
+    {
+     "path": "/kit-builder",
+     "label": "Kit Builder",
+     "file": "KitBuilder",
+     "component": "KitBuilderPage",
+     "icon": "bi-boxes"
+    },
+    {
+     "path": "/workspace",
+     "label": "Workspace",
+     "file": "Workspace",
+     "component": "WorkspacePage",
+     "icon": "bi-briefcase"
+    }
+   ],
+   "icon": "bi-boxes",
+   "palette": [
+    "#0d9488",
+    "#0f766e",
+    "#f43f5e"
+   ],
+   "blurb": "Assemble your company's AI kit and workspace.",
+   "fePort": 5300,
+   "bePort": 5350,
+   "db": "kitbuilder.db",
+   "jwt": "KitBuilder"
+  },
+  {
+   "slug": "colony",
+   "title": "Colony",
+   "namespace": "Colony.Api",
+   "controllers": [
+    "Colony"
+   ],
+   "pages": [
+    {
+     "path": "/colony",
+     "label": "Colony",
+     "file": "Colony",
+     "component": "ColonyPage",
+     "icon": "bi-terminal"
+    }
+   ],
+   "icon": "bi-terminal",
+   "palette": [
+    "#16a34a",
+    "#15803d",
+    "#0ea5e9"
+   ],
+   "blurb": "See every coding-agent session on this machine as a living crew.",
+   "fePort": 5301,
+   "bePort": 5351,
+   "db": "colony.db",
+   "jwt": "Colony"
+  }
+ ]
+}

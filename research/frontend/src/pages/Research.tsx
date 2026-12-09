@@ -32,7 +32,7 @@ const TEMPLATE_EXAMPLES: Record<string, string> = {
 }
 
 const DEFAULT_HORIZONS = ['3 months', '6 months', '1 year', '2 years', '5 years']
-const HORIZON_COLORS = ['#833ab4', '#22c55e', '#f59e0b', '#ec4899', '#fa7e1e', '#a855f7', '#f97316']
+const HORIZON_COLORS = ['#0f565e', '#22c55e', '#f59e0b', '#ec4899', '#158a92', '#a855f7', '#f97316']
 
 interface AgentLogEntry {
   agent: string
@@ -482,12 +482,12 @@ export default function Research() {
 
       {(running || statusMsg) && !error && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', background: running ? 'rgba(99,102,241,0.08)' : 'rgba(34,197,94,0.08)', borderRadius: 8, border: `1px solid ${running ? 'rgba(99,102,241,0.2)' : 'rgba(34,197,94,0.2)'}`, fontSize: 13 }}>
-          {running && <div className="spinner" style={{ width: 14, height: 14, borderColor: 'rgba(99,102,241,0.3)', borderTopColor: '#833ab4', margin: 0 }} />}
+          {running && <div className="spinner" style={{ width: 14, height: 14, borderColor: 'rgba(99,102,241,0.3)', borderTopColor: '#0f565e', margin: 0 }} />}
           {!running && <PhosphorIcon className="bi bi-check2-circle" style={{ color: '#22c55e' }} />}
-          <span style={{ color: running ? '#833ab4' : '#16a34a', fontWeight: 500 }}>{statusMsg}</span>
+          <span style={{ color: running ? '#0f565e' : '#16a34a', fontWeight: 500 }}>{statusMsg}</span>
           {running && (
             <div style={{ flex: 1, height: 3, background: 'rgba(99,102,241,0.15)', borderRadius: 2, overflow: 'hidden' }}>
-              <div style={{ height: '100%', background: '#833ab4', borderRadius: 2, width: `${Math.min(progressRef.current * 100, 95)}%`, transition: 'width 0.4s ease' }} />
+              <div style={{ height: '100%', background: '#0f565e', borderRadius: 2, width: `${Math.min(progressRef.current * 100, 95)}%`, transition: 'width 0.4s ease' }} />
             </div>
           )}
         </div>

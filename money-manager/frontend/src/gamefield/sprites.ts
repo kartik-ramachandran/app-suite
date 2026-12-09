@@ -5,7 +5,7 @@
 
 const SKIN = ['#f6d5b4', '#eabb92', '#d69a6c', '#b3714a', '#8a5232', '#5f3720']
 const HAIR = ['#2b2118', '#4a3121', '#7b4a25', '#b5772f', '#d9b26a', '#8d8d95', '#3a3a44', '#6b2f2f']
-const SHIRT = ['#e4573d', '#d97a2b', '#4a7fb5', '#3f8f6d', '#7b5aa6', '#b5445f', '#2f6f8f', '#8a7b3f']
+const SHIRT = ['#126f78', '#d97a2b', '#4a7fb5', '#3f8f6d', '#7b5aa6', '#b5445f', '#2f6f8f', '#8a7b3f']
 
 /** Deterministic 32-bit hash so an agent id always yields the same character. */
 export function hashId(id: string): number {
@@ -94,7 +94,7 @@ export function drawAvatar(look: AvatarLook, pose: AvatarPose): HTMLCanvasElemen
 
   px(ctx, 4, 12, 8, seated ? 7 : 6, shirt)
   px(ctx, 6, 12, 4, 1, 'rgba(255,255,255,0.35)')
-  if (tie) px(ctx, 7, 13, 2, 4, '#a93727')
+  if (tie) px(ctx, 7, 13, 2, 4, '#0f565e')
 
   if (pose === 'sit-type') {
     px(ctx, 2, 14, 2, 3, shirt)
@@ -200,7 +200,7 @@ export function drawEnvelope(): HTMLCanvasElement {
     ctx.fillRect(i, 1 + i, 1, 1)
     ctx.fillRect(11 - i, 1 + i, 1, 1)
   }
-  px(ctx, 4, 3, 4, 2, '#e4573d')
+  px(ctx, 4, 3, 4, 2, '#126f78')
   return c
 }
 
@@ -254,7 +254,7 @@ export function drawClock(dark: boolean): HTMLCanvasElement {
   px(ctx, 0, 1, 10, 8, dark ? '#3d4455' : '#f5f2ea')
   px(ctx, 2, 2, 6, 6, dark ? '#8a93a6' : '#cfc4ad')
   px(ctx, 4, 3, 1, 3, '#2b2118')
-  px(ctx, 5, 5, 2, 1, '#e4573d')
+  px(ctx, 5, 5, 2, 1, '#126f78')
   return c
 }
 

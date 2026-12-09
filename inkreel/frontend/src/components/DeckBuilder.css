@@ -34,7 +34,7 @@
 }
 
 .ink-btn-primary {
-  background: linear-gradient(135deg, #f17855, #df5439);
+  background: linear-gradient(135deg, #158a92, #126f78);
   border-color: transparent;
   color: #fff;
 }
@@ -92,7 +92,7 @@
   cursor: pointer;
   color: var(--pg-text, #1f2937);
 }
-.dk-rail-item:hover { background: rgba(193, 53, 132, 0.07); }
+.dk-rail-item:hover { background: rgba(18, 111, 120, 0.07); }
 .dk-rail-num {
   flex-shrink: 0;
   width: 20px;
@@ -112,7 +112,7 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.dk-rail-flag { color: #c13584; font-size: 0.75rem; flex-shrink: 0; margin-top: 2px; }
+.dk-rail-flag { color: #126f78; font-size: 0.75rem; flex-shrink: 0; margin-top: 2px; }
 
 /* ExportButtons is a self-contained pair with its own wrapper, and that wrapper
    carries margin-top:14px for the places it sits under a result. In a toolbar
@@ -145,7 +145,7 @@
   line-height: 1.6;
   color: var(--pg-text-light, #6b7280);
 }
-.dk-theme-note i { margin-top: 2px; color: #c13584; }
+.dk-theme-note i { margin-top: 2px; color: #126f78; }
 
 /* ── Slides ── */
 /* The template variables come from the chosen theme, so the slides on screen
@@ -158,7 +158,7 @@
   --dk-bg: #fff;
   --dk-title: #1f2937;
   --dk-body: #1f2937;
-  --dk-accent: #c13584;
+  --dk-accent: #126f78;
   --dk-muted: #6b7280;
   --dk-title-font: inherit;
   --dk-body-font: inherit;
@@ -285,7 +285,7 @@
   color: var(--pg-text-light, #64748b);
   cursor: pointer;
 }
-.dk-swap button.active { background: #fdf2f8; color: #c13584; }
+.dk-swap button.active { background: #fdf2f8; color: #126f78; }
 
 .dk-variants {
   display: inline-flex;
@@ -302,7 +302,7 @@
   cursor: pointer;
   color: inherit;
 }
-.dk-variants button:hover { border-color: #c13584; color: #c13584; }
+.dk-variants button:hover { border-color: #126f78; color: #126f78; }
 
 .dk-tool,
 .dk-nominate {
@@ -319,9 +319,9 @@
   cursor: pointer;
 }
 .dk-tool:hover:not(:disabled),
-.dk-nominate:hover:not(:disabled) { border-color: #c13584; color: #c13584; }
+.dk-nominate:hover:not(:disabled) { border-color: #126f78; color: #126f78; }
 .dk-tool:disabled, .dk-nominate:disabled { opacity: 0.5; cursor: not-allowed; }
-.dk-nominate { border-color: #f7a8c8; background: #fdf2f8; color: #c13584; }
+.dk-nominate { border-color: #f7a8c8; background: #fdf2f8; color: #126f78; }
 
 /* ── Inline editing ── */
 .dk-edit { display: flex; flex-direction: column; gap: 12px; }
@@ -350,7 +350,7 @@
   resize: vertical;
 }
 .dk-edit input:focus,
-.dk-edit textarea:focus { outline: 2px solid rgba(193, 53, 132, 0.35); outline-offset: 1px; }
+.dk-edit textarea:focus { outline: 2px solid rgba(18, 111, 120, 0.35); outline-offset: 1px; }
 
 /* ── Style picker ── */
 .dk-picker {
@@ -408,9 +408,9 @@
   cursor: pointer;
   color: var(--pg-text, #1f2937);
 }
-.dk-picker-grid button:hover:not(:disabled) { border-color: #c13584; box-shadow: 0 2px 10px rgba(193, 53, 132, 0.1); }
+.dk-picker-grid button:hover:not(:disabled) { border-color: #126f78; box-shadow: 0 2px 10px rgba(18, 111, 120, 0.1); }
 .dk-picker-grid button:disabled { opacity: 0.55; cursor: not-allowed; }
-.dk-picker-grid i { color: #c13584; margin-top: 2px; }
+.dk-picker-grid i { color: #126f78; margin-top: 2px; }
 .dk-picker-grid strong { display: block; font-size: 0.82rem; font-weight: 700; }
 .dk-picker-grid small { display: block; margin-top: 2px; font-size: 0.74rem; color: var(--pg-text-light, #94a3b8); }
 

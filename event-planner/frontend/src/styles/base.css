@@ -7,17 +7,17 @@
   background-color: #f0f2f5;
 
   /* ── Design tokens used by feature pages ── */
-  --ig-yellow:       #feda75;
-  --ig-orange:       #fa7e1e;
-  --ig-pink:         #d62976;
-  --ig-magenta:      #c13584;
-  --ig-purple:       #833ab4;
-  --ig-gradient:     linear-gradient(135deg, #feda75 0%, #fa7e1e 24%, #d62976 52%, #c13584 72%, #833ab4 100%);
-  --ig-focus:        rgba(214, 41, 118, 0.14);
-  --primary:         #d62976;
-  --primary-hover:   #c13584;
-  --teal:            #d62976;
-  --accent:          #833ab4;
+  --ig-yellow:       #74cbcd;
+  --ig-orange:       #158a92;
+  --ig-pink:         #126f78;
+  --ig-magenta:      #126f78;
+  --ig-purple:       #0f565e;
+  --ig-gradient:     linear-gradient(135deg, #74cbcd 0%, #158a92 24%, #126f78 52%, #126f78 72%, #0f565e 100%);
+  --ig-focus:        rgba(18, 111, 120, 0.14);
+  --primary:         #126f78;
+  --primary-hover:   #126f78;
+  --teal:            #126f78;
+  --accent:          #0f565e;
   --ink:             #0f172a;
   --text-primary:    #1c1e21;
   --text-secondary:  #65676b;
@@ -54,8 +54,8 @@ body {
   min-height: 100vh;
   background:
     radial-gradient(ellipse 80% 55% at 12% 16%, rgba(254, 218, 117, 0.16) 0%, transparent 58%),
-    radial-gradient(ellipse 65% 45% at 88% 10%, rgba(214, 41, 118, 0.1) 0%, transparent 54%),
-    radial-gradient(ellipse 60% 45% at 80% 85%, rgba(131, 58, 180, 0.08) 0%, transparent 55%),
+    radial-gradient(ellipse 65% 45% at 88% 10%, rgba(18, 111, 120, 0.1) 0%, transparent 54%),
+    radial-gradient(ellipse 60% 45% at 80% 85%, rgba(15, 86, 94, 0.08) 0%, transparent 55%),
     linear-gradient(160deg, #fff8f2 0%, #fff5fb 56%, #f7f2ff 100%);
   background-attachment: fixed;
 }
@@ -161,7 +161,7 @@ button.btn-primary,
   background: var(--ig-gradient) !important;
   border-color: transparent !important;
   color: #fff !important;
-  box-shadow: 0 12px 24px rgba(214, 41, 118, 0.24) !important;
+  box-shadow: 0 12px 24px rgba(18, 111, 120, 0.24) !important;
 }
 
 .btn-primary:hover,
@@ -185,8 +185,8 @@ textarea:focus,
 select:focus,
 .form-input:focus,
 .form-textarea:focus {
-  border-color: #d62976 !important;
-  box-shadow: 0 0 0 4px rgba(214, 41, 118, 0.12) !important;
+  border-color: #126f78 !important;
+  box-shadow: 0 0 0 4px rgba(18, 111, 120, 0.12) !important;
 }
 
 

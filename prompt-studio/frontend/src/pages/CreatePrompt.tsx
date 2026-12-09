@@ -894,7 +894,7 @@ function CreatePrompt() {
                     <label className="pg-label" htmlFor="style" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       {t('createPrompt.style')}
                       {suggestedStyleLabel && (
-                        <span style={{ fontSize: '0.7rem', background: '#fff5fb', color: '#d62976', border: '1px solid #f7a8c8', borderRadius: '10px', padding: '0.1rem 0.5rem', fontWeight: 600 }}>
+                        <span style={{ fontSize: '0.7rem', background: '#fff5fb', color: '#126f78', border: '1px solid #f7a8c8', borderRadius: '10px', padding: '0.1rem 0.5rem', fontWeight: 600 }}>
                           ✦ AI suggested
                         </span>
                       )}
@@ -938,12 +938,12 @@ function CreatePrompt() {
                       )}
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' }}>
                         {persona.tone && (
-                          <span style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem', background: 'white', borderRadius: '4px', color: '#833ab4' }}>
+                          <span style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem', background: 'white', borderRadius: '4px', color: '#0f565e' }}>
                             <PhosphorIcon className="bi bi-chat-heart"></PhosphorIcon> {persona.tone}
                           </span>
                         )}
                         {persona.expertise && (
-                          <span style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem', background: 'white', borderRadius: '4px', color: '#833ab4' }}>
+                          <span style={{ fontSize: '0.75rem', padding: '0.25rem 0.5rem', background: 'white', borderRadius: '4px', color: '#0f565e' }}>
                             <PhosphorIcon className="bi bi-stars"></PhosphorIcon> {persona.expertise.split(',')[0].trim()}
                             {persona.expertise.split(',').length > 1 && ` +${persona.expertise.split(',').length - 1}`}
                           </span>

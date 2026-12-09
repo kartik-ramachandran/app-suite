@@ -96,7 +96,7 @@ export default function WarrantyVault() {
         <SnapButton onPick={onFile} busy={adding} label="Add item" />
       </div>
 
-      {loading ? <div className="st-empty"><span className="st-spin" style={{ borderTopColor: '#d62976' }} /> Loading…</div>
+      {loading ? <div className="st-empty"><span className="st-spin" style={{ borderTopColor: '#126f78' }} /> Loading…</div>
         : items.length === 0 ? <div className="st-empty"><PhosphorIcon className="bi bi-box-seam" /><p>Nothing tracked yet — snap a product or receipt to start a warranty countdown.</p></div>
         : (
           <div className="st-list">

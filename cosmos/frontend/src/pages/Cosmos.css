@@ -6,7 +6,7 @@
   --cosmos-muted: #706c86;
   --cosmos-border: rgba(92, 84, 150, 0.18);
   --cosmos-surface: rgba(255, 255, 255, 0.9);
-  --cosmos-accent: #e4573d;
+  --cosmos-accent: #126f78;
   position: relative;
   height: calc(100dvh - 63px);
   min-height: 480px;
@@ -61,7 +61,7 @@
 }
 .cosmos-page .cosmos-edit input:focus,
 .cosmos-page .cosmos-edit textarea:focus {
-  border-color: rgba(228, 87, 61, 0.6) !important;
+  border-color: rgba(18, 111, 120, 0.6) !important;
 }
 
 /* Floating node labels (positioned from JS) */
@@ -229,7 +229,7 @@
   padding: 8px 12px;
   font-size: 0.83rem;
 }
-.cosmos-route-row input:focus { border-color: rgba(228, 87, 61, 0.6) !important; outline: none; }
+.cosmos-route-row input:focus { border-color: rgba(18, 111, 120, 0.6) !important; outline: none; }
 .cosmos-route-row .cosmos-btn-primary { padding: 8px 13px; }
 .cosmos-route-hint {
   margin: 8px 0 0;
@@ -275,8 +275,8 @@
   font-weight: 600;
   letter-spacing: 0.02em;
   color: #a2440f;
-  background: rgba(228, 87, 61, 0.1);
-  border: 1px solid rgba(228, 87, 61, 0.24);
+  background: rgba(18, 111, 120, 0.1);
+  border: 1px solid rgba(18, 111, 120, 0.24);
   white-space: nowrap;
 }
 /* What the chosen module does — the (i) line under the picker */
@@ -317,7 +317,7 @@
   font-family: inherit;
   resize: vertical;
 }
-.cosmos-route-plan textarea:focus { border-color: rgba(228, 87, 61, 0.6) !important; outline: none; }
+.cosmos-route-plan textarea:focus { border-color: rgba(18, 111, 120, 0.6) !important; outline: none; }
 
 .cosmos-stats {
   padding: 8px 14px;
@@ -344,8 +344,8 @@
   border-radius: 999px;
   font-size: 0.83rem;
   color: #fff;
-  background: rgba(228, 87, 61, 0.92);
-  box-shadow: 0 6px 24px rgba(228, 87, 61, 0.4);
+  background: rgba(18, 111, 120, 0.92);
+  box-shadow: 0 6px 24px rgba(18, 111, 120, 0.4);
   z-index: 5;
   max-width: min(92%, 560px);
 }
@@ -433,8 +433,8 @@
 
 .cosmos-dock.dragging {
   background: #fffaf8;
-  border-color: rgba(228, 87, 61, 0.6);
-  box-shadow: 0 0 0 4px rgba(228, 87, 61, 0.1), 0 7px 28px rgba(44, 40, 65, 0.14);
+  border-color: rgba(18, 111, 120, 0.6);
+  box-shadow: 0 0 0 4px rgba(18, 111, 120, 0.1), 0 7px 28px rgba(44, 40, 65, 0.14);
 }
 
 .cosmos-file-input {
@@ -501,7 +501,7 @@
 }
 
 .cosmos-file-chip > i {
-  color: #e4573d;
+  color: #126f78;
 }
 
 .cosmos-file-chip > span {
@@ -580,7 +580,7 @@
   cursor: pointer;
   transition: background 0.15s, transform 0.15s, opacity 0.15s;
 }
-.cosmos-page .cosmos-dock-save:hover:not(:disabled) { background: #df5439; transform: translateY(-1px); }
+.cosmos-page .cosmos-dock-save:hover:not(:disabled) { background: #126f78; transform: translateY(-1px); }
 .cosmos-page .cosmos-dock-save:disabled {
   background: #e7e7e9;
   color: #aaa7af;
@@ -715,9 +715,9 @@
   transition: background 0.15s;
 }
 
-.cosmos-btn-primary { background: #e4573d; color: #fff; }
-.cosmos-btn-primary:hover { background: #df5439; }
-.cosmos-btn-primary.active { background: #a93727; }
+.cosmos-btn-primary { background: #126f78; color: #fff; }
+.cosmos-btn-primary:hover { background: #126f78; }
+.cosmos-btn-primary.active { background: #0f565e; }
 
 .cosmos-btn-ghost {
   background: #f0eef7;
@@ -774,7 +774,7 @@
 
 .cosmos-attachment-download > i:first-child {
   flex: 0 0 auto;
-  color: #e4573d;
+  color: #126f78;
   font-size: 1rem;
 }
 
@@ -837,7 +837,7 @@
   resize: vertical;
 }
 .cosmos-edit input:focus,
-.cosmos-edit textarea:focus { border-color: rgba(228, 87, 61, 0.6); }
+.cosmos-edit textarea:focus { border-color: rgba(18, 111, 120, 0.6); }
 
 /* Connections list */
 .cosmos-panel-links { margin-top: 18px; }
@@ -973,7 +973,7 @@
   color: #14161a;
   border-color: rgba(255, 255, 255, 0.2);
 }
-.cosmos-ask .mvc-user .mvc-bubble { background: #d62976; color: #fff; }
+.cosmos-ask .mvc-user .mvc-bubble { background: #126f78; color: #fff; }
 .cosmos-ask .mvc-assistant .mvc-bubble { background: rgba(255, 255, 255, 0.1); }
 .cosmos-ask .mvc-disclaimer { border-top-color: rgba(255, 255, 255, 0.14); }
 .cosmos-ask .mvc-error { color: #fca5a5; }

@@ -50,7 +50,7 @@ export default function VariableFillModal({ isOpen, content, onClose, onApply }:
     <div className="varfill-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="varfill-modal">
         <div className="varfill-header">
-          <h3><PhosphorIcon className="bi bi-input-cursor-text" style={{ marginRight: '0.5rem', color: '#d62976' }} />Fill in Variables</h3>
+          <h3><PhosphorIcon className="bi bi-input-cursor-text" style={{ marginRight: '0.5rem', color: '#126f78' }} />Fill in Variables</h3>
           <button type="button" className="feat-btn-close" onClick={onClose}><PhosphorIcon className="bi bi-x-lg" /></button>
         </div>
 

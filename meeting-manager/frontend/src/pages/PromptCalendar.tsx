@@ -43,7 +43,7 @@ interface DailyBriefing {
 }
 
 const PROVIDER_COLOR: Record<string, string> = {
-  genprompt: '#d62976',
+  genprompt: '#126f78',
   google: '#4285f4',
   microsoft: '#0078d4',
 }
@@ -930,7 +930,7 @@ export default function PromptCalendar() {
                               <span><PhosphorIcon className="bi bi-people" style={{ marginRight: 3 }} />{evt.attendees.length} attendee{evt.attendees.length !== 1 ? 's' : ''}</span>
                             )}
                             {evt.meetingLink && <span style={{ color: 'var(--primary)' }}><PhosphorIcon className="bi bi-camera-video" style={{ marginRight: 3 }} />Video link</span>}
-                            {evt.provider === 'genprompt' && <span style={{ color: '#d62976', fontWeight: 600 }}><PhosphorIcon className="bi bi-stars" style={{ marginRight: 3 }} />GenPrompt</span>}
+                            {evt.provider === 'genprompt' && <span style={{ color: '#126f78', fontWeight: 600 }}><PhosphorIcon className="bi bi-stars" style={{ marginRight: 3 }} />GenPrompt</span>}
                             {evt.reminderMinutes != null && <span><PhosphorIcon className="bi bi-bell" style={{ marginRight: 3 }} />{evt.reminderMinutes === 0 ? 'At start' : `${evt.reminderMinutes} min reminder`}</span>}
                           </div>
                           {evt.location && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}><PhosphorIcon className="bi bi-geo-alt" style={{ marginRight: 3 }} />{evt.location}</div>}

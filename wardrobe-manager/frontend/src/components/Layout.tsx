@@ -52,7 +52,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             </a>
           </nav>
           <div className="tm-user">
-            {user?.name && <span className="tm-user-name">{user.name}</span>}
+            {user?.name && !isLocalMode() && <span className="tm-user-name">{user.name}</span>}
             {!isLocalMode() && (
               <button className="tm-signout" onClick={signOut} title="Sign out">
               <PhosphorIcon className="bi bi-box-arrow-right" /> Sign out

@@ -902,18 +902,18 @@ export default function AgentChat() {
                             ) : goalSuggestions.length === 0 ? (
                               <>
                                 <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#555', marginBottom: 6 }}>
-                                  <PhosphorIcon className="bi bi-person-bounding-box" style={{ marginRight: 4, color: '#833ab4' }} />Choose a Persona
+                                  <PhosphorIcon className="bi bi-person-bounding-box" style={{ marginRight: 4, color: '#0f565e' }} />Choose a Persona
                                 </div>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(148px, 1fr))', gap: 6, marginBottom: 10 }}>
                                   <button type="button" className="pg-persona-card" data-selected={selectedPersonaId === 'default'} onClick={() => setSelectedPersonaId('default')}
-                                    style={{ padding: '8px 10px', borderRadius: 8, cursor: 'pointer', border: selectedPersonaId === 'default' ? '2px solid #833ab4' : '1.5px solid #d1d5db', background: selectedPersonaId === 'default' ? 'rgba(131,58,180,0.07)' : '#fff' }}>
-                                    <div style={{ textAlign: 'center' }}><div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#833ab4', textTransform: 'uppercase', marginBottom: 2 }}>Default</div><div style={{ fontWeight: 700, fontSize: '0.78rem', color: '#000', marginBottom: 3 }}>Balanced AI</div></div>
+                                    style={{ padding: '8px 10px', borderRadius: 8, cursor: 'pointer', border: selectedPersonaId === 'default' ? '2px solid #0f565e' : '1.5px solid #d1d5db', background: selectedPersonaId === 'default' ? 'rgba(15, 86, 94,0.07)' : '#fff' }}>
+                                    <div style={{ textAlign: 'center' }}><div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#0f565e', textTransform: 'uppercase', marginBottom: 2 }}>Default</div><div style={{ fontWeight: 700, fontSize: '0.78rem', color: '#000', marginBottom: 3 }}>Balanced AI</div></div>
                                     <div style={{ fontSize: '0.7rem', color: '#555', lineHeight: 1.3, textAlign: 'left' }}>Let AI infer the best approach.</div>
                                   </button>
                                   {personaLenses.map(lens => (
                                     <button key={lens.id} type="button" className="pg-persona-card" data-selected={selectedPersonaId === lens.id} onClick={() => setSelectedPersonaId(lens.id)}
-                                      style={{ padding: '8px 10px', borderRadius: 8, cursor: 'pointer', border: selectedPersonaId === lens.id ? '2px solid #833ab4' : '1.5px solid #d1d5db', background: selectedPersonaId === lens.id ? 'rgba(131,58,180,0.07)' : '#fff' }}>
-                                      <div style={{ textAlign: 'center' }}><div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#833ab4', textTransform: 'uppercase', marginBottom: 2 }}>{lens.category}</div><div style={{ fontWeight: 700, fontSize: '0.78rem', color: '#000', marginBottom: 3 }}>{lens.title}</div></div>
+                                      style={{ padding: '8px 10px', borderRadius: 8, cursor: 'pointer', border: selectedPersonaId === lens.id ? '2px solid #0f565e' : '1.5px solid #d1d5db', background: selectedPersonaId === lens.id ? 'rgba(15, 86, 94,0.07)' : '#fff' }}>
+                                      <div style={{ textAlign: 'center' }}><div style={{ fontSize: '0.65rem', fontWeight: 700, color: '#0f565e', textTransform: 'uppercase', marginBottom: 2 }}>{lens.category}</div><div style={{ fontWeight: 700, fontSize: '0.78rem', color: '#000', marginBottom: 3 }}>{lens.title}</div></div>
                                       <div style={{ fontSize: '0.7rem', color: '#555', lineHeight: 1.3, textAlign: 'left' }}>{lens.description}</div>
                                     </button>
                                   ))}
@@ -928,14 +928,14 @@ export default function AgentChat() {
                             ) : (
                               <>
                                 <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#555', marginBottom: 6 }}>
-                                  <PhosphorIcon className="bi bi-list-check" style={{ marginRight: 4, color: '#833ab4' }} />Select goals
+                                  <PhosphorIcon className="bi bi-list-check" style={{ marginRight: 4, color: '#0f565e' }} />Select goals
                                 </div>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10 }}>
                                   {goalSuggestions.map((goal, gi) => (
-                                    <label key={gi} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: '0.8rem', color: '#222', padding: '4px 6px', borderRadius: 6, background: selectedGoals.includes(goal) ? 'rgba(131,58,180,0.07)' : 'transparent' }}>
+                                    <label key={gi} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: '0.8rem', color: '#222', padding: '4px 6px', borderRadius: 6, background: selectedGoals.includes(goal) ? 'rgba(15, 86, 94,0.07)' : 'transparent' }}>
                                       <input type="checkbox" checked={selectedGoals.includes(goal)}
                                         onChange={() => setSelectedGoals((prev: string[]) => prev.includes(goal) ? prev.filter(g => g !== goal) : [...prev, goal])}
-                                        style={{ marginTop: 2, accentColor: '#833ab4', flexShrink: 0 }} />
+                                        style={{ marginTop: 2, accentColor: '#0f565e', flexShrink: 0 }} />
                                       {goal}
                                     </label>
                                   ))}

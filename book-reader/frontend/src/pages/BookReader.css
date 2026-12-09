@@ -28,7 +28,7 @@
   padding: 0.6rem 1.1rem;
   border: none;
   border-radius: 10px;
-  background: #d62976;
+  background: #126f78;
   color: #fff;
   font-weight: 600;
   font-size: 0.92rem;
@@ -55,14 +55,14 @@
 }
 
 .br-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; }
-.br-card-top .bi { font-size: 1.5rem; color: #d62976; }
+.br-card-top .bi { font-size: 1.5rem; color: #126f78; }
 .br-card h3 { margin: 0 0 0.2rem; font-size: 1.02rem; line-height: 1.35; }
 .br-card-busy { opacity: 0.85; }
 
 /* A ready book is a target, so it should behave like one. */
 .br-card-open { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; }
-.br-card-open:hover { transform: translateY(-2px); border-color: rgba(214, 41, 118, 0.4); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.1); }
-.br-card-open:focus-visible { outline: 2px solid #d62976; outline-offset: 2px; }
+.br-card-open:hover { transform: translateY(-2px); border-color: rgba(18, 111, 120, 0.4); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.1); }
+.br-card-open:focus-visible { outline: 2px solid #126f78; outline-offset: 2px; }
 
 
 .br-del {
@@ -77,15 +77,15 @@
 
 .br-spin {
   width: 13px; height: 13px; flex-shrink: 0;
-  border: 2px solid rgba(214, 41, 118, 0.25);
-  border-top-color: #d62976;
+  border: 2px solid rgba(18, 111, 120, 0.25);
+  border-top-color: #126f78;
   border-radius: 50%;
   animation: br-spin 0.8s linear infinite;
 }
 @keyframes br-spin { to { transform: rotate(360deg); } }
 
 .br-mini-progress { height: 4px; border-radius: 2px; background: rgba(0, 0, 0, 0.1); margin-bottom: 0.7rem; }
-.br-mini-progress > div { height: 100%; border-radius: 2px; background: #d62976; }
+.br-mini-progress > div { height: 100%; border-radius: 2px; background: #126f78; }
 
 .br-open { flex: 1; justify-content: center; }
 .br-card-actions { display: flex; gap: 0.45rem; margin-top: auto; }
@@ -98,18 +98,18 @@
   border: 1px dashed rgba(0, 0, 0, 0.15);
   border-radius: 16px;
 }
-.br-empty .bi { font-size: 2.6rem; color: #d62976; }
+.br-empty .bi { font-size: 2.6rem; color: #126f78; }
 .br-empty h2 { margin: 0.7rem 0 0.3rem; font-size: 1.2rem; }
 .br-empty p { margin: 0 0 1.1rem; color: var(--pg-text-light, #6b7280); font-size: 0.92rem; }
 
 .br-upgrade {
   display: flex; align-items: center; gap: 0.9rem;
   padding: 1rem 1.2rem; margin-bottom: 1.2rem;
-  border: 1px solid rgba(214, 41, 118, 0.3);
+  border: 1px solid rgba(18, 111, 120, 0.3);
   border-radius: 12px;
-  background: rgba(214, 41, 118, 0.07);
+  background: rgba(18, 111, 120, 0.07);
 }
-.br-upgrade .bi { font-size: 1.5rem; color: #d62976; flex-shrink: 0; }
+.br-upgrade .bi { font-size: 1.5rem; color: #126f78; flex-shrink: 0; }
 .br-upgrade > div { flex: 1; }
 .br-upgrade p { margin: 0.2rem 0 0; font-size: 0.87rem; color: var(--pg-text-light, #6b7280); }
 
@@ -136,7 +136,7 @@
 .br-icon:hover { background: rgba(0, 0, 0, 0.05); }
 
 .br-progress { height: 3px; background: rgba(0, 0, 0, 0.08); border-radius: 2px; margin-bottom: 1.4rem; }
-.br-progress-fill { height: 100%; background: #d62976; border-radius: 2px; transition: width 0.3s ease; }
+.br-progress-fill { height: 100%; background: #126f78; border-radius: 2px; transition: width 0.3s ease; }
 
 .br-cols {
   display: grid;
@@ -151,7 +151,7 @@
 
 .br-line { padding: 0.45rem 0.85rem; border-radius: 9px; cursor: pointer; transition: background 0.15s ease; }
 .br-line:hover { background: rgba(0, 0, 0, 0.035); }
-.br-line-active { background: rgba(214, 41, 118, 0.1); box-shadow: inset 3px 0 0 #d62976; }
+.br-line-active { background: rgba(18, 111, 120, 0.1); box-shadow: inset 3px 0 0 #126f78; }
 .br-narration { color: var(--pg-text-light, #4b5563); font-style: italic; }
 
 /* ── Book page (non-fiction) ────────────────────────────────────────────────
@@ -178,7 +178,7 @@
 .br-book .br-h1 .br-text {
   font-size: 1.65rem; font-weight: 700; line-height: 1.25;
   text-align: left; color: #111827;
-  border-bottom: 2px solid #d62976; padding-bottom: 0.5rem;
+  border-bottom: 2px solid #126f78; padding-bottom: 0.5rem;
 }
 .br-book .br-h2 { margin-top: 1.6rem; }
 .br-book .br-h2 .br-text {
@@ -193,7 +193,7 @@
 
 .br-book .br-callout .br-text {
   background: #fdf2f8;
-  border-left: 3px solid #d62976;
+  border-left: 3px solid #126f78;
   border-radius: 0 6px 6px 0;
   padding: 0.7rem 0.9rem;
   text-align: left;
@@ -231,14 +231,14 @@
   margin-top: 0.5rem;
   font-family: ui-sans-serif, system-ui, sans-serif;
   font-size: 0.85rem; font-weight: 600;
-  color: #d62976;
-  background: rgba(214, 41, 118, 0.07);
-  border: 1px dashed rgba(214, 41, 118, 0.4);
+  color: #126f78;
+  background: rgba(18, 111, 120, 0.07);
+  border: 1px dashed rgba(18, 111, 120, 0.4);
   border-radius: 8px;
   padding: 0.45rem 0.85rem;
   cursor: pointer;
 }
-.br-figure-go:hover { background: rgba(214, 41, 118, 0.13); }
+.br-figure-go:hover { background: rgba(18, 111, 120, 0.13); }
 .br-figure-go:disabled { opacity: 0.6; cursor: default; }
 .br-figure-card {
   margin-top: 0.7rem;
@@ -277,17 +277,17 @@
 .br-offer {
   display: flex; align-items: center; gap: 0.9rem;
   padding: 0.9rem 1.1rem; margin-bottom: 1.4rem;
-  border: 1px solid rgba(214, 41, 118, 0.32);
+  border: 1px solid rgba(18, 111, 120, 0.32);
   border-radius: 12px;
-  background: rgba(214, 41, 118, 0.07);
+  background: rgba(18, 111, 120, 0.07);
 }
-.br-offer > .bi { font-size: 1.5rem; color: #d62976; flex-shrink: 0; }
+.br-offer > .bi { font-size: 1.5rem; color: #126f78; flex-shrink: 0; }
 .br-offer-body { flex: 1; min-width: 0; }
 .br-offer-body p { margin: 0.15rem 0 0; font-size: 0.86rem; color: var(--pg-text-light, #6b7280); }
 
 .br-offer-go {
   flex-shrink: 0; padding: 0.55rem 1.1rem;
-  border: none; border-radius: 9px; background: #d62976; color: #fff;
+  border: none; border-radius: 9px; background: #126f78; color: #fff;
   font-weight: 600; font-size: 0.88rem; cursor: pointer;
 }
 .br-offer-go:disabled { opacity: 0.65; cursor: default; }
@@ -326,7 +326,7 @@
 .br-panel-head h3 { margin: 0; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
 .br-count {
   min-width: 20px; padding: 0 6px; border-radius: 999px;
-  background: rgba(214, 41, 118, 0.12); color: #d62976;
+  background: rgba(18, 111, 120, 0.12); color: #126f78;
   font-size: 0.72rem; font-weight: 700; text-align: center;
 }
 
@@ -337,7 +337,7 @@
 
 /* The speaking character lifts out of the list, so during playback the panel
    answers "who is talking?" without being read. */
-.br-char-live { background: rgba(214, 41, 118, 0.06); }
+.br-char-live { background: rgba(18, 111, 120, 0.06); }
 
 .br-char-body { flex: 1; min-width: 0; }
 .br-char-name { font-weight: 700; font-size: 0.92rem; line-height: 1.3; }
@@ -384,7 +384,7 @@
 .br-play {
   display: inline-flex; align-items: center; gap: 0.45rem;
   padding: 0.6rem 1.7rem; border: none; border-radius: 999px;
-  background: #d62976; color: #fff; font-weight: 600; font-size: 0.95rem; cursor: pointer;
+  background: #126f78; color: #fff; font-weight: 600; font-size: 0.95rem; cursor: pointer;
 }
 
 
@@ -429,8 +429,8 @@
 
 .br-advice {
   padding: 1rem 1.2rem; margin-bottom: 1.4rem;
-  border: 1px solid rgba(214, 41, 118, 0.28); border-radius: 13px;
-  background: rgba(214, 41, 118, 0.05);
+  border: 1px solid rgba(18, 111, 120, 0.28); border-radius: 13px;
+  background: rgba(18, 111, 120, 0.05);
 }
 .br-advice-head { display: flex; align-items: center; justify-content: space-between; }
 .br-advice-head h3 { margin: 0; font-size: 0.92rem; display: flex; align-items: center; gap: 0.45rem; }
@@ -462,7 +462,7 @@
   padding: 0.4rem 0.8rem; border: 0; background: transparent;
   font-size: 0.82rem; font-weight: 600; color: inherit; cursor: pointer;
 }
-.br-mode-btn.active { background: #d62976; color: #fff; }
+.br-mode-btn.active { background: #126f78; color: #fff; }
 
 
 /* ── The book: a single leaf you turn ────────────────────────────────────── */
@@ -509,7 +509,7 @@
 
 /* Lines sit as paragraphs on the page, not as list rows. */
 .br-leaf .br-line { padding: 0; margin: 0 0 1rem; border: 0; background: none; cursor: pointer; }
-.br-leaf .br-line-active { background: rgba(214, 41, 118, 0.09); border-radius: 4px; }
+.br-leaf .br-line-active { background: rgba(18, 111, 120, 0.09); border-radius: 4px; }
 .br-leaf .br-text { display: block; }
 .br-leaf .br-figure-img { margin: 1rem auto; }
 
@@ -521,7 +521,7 @@
   border: 1px solid rgba(0,0,0,0.14); background: transparent;
   color: inherit; cursor: pointer; font-size: 1.05rem;
 }
-.br-flip-btn:hover:not(:disabled) { background: rgba(214, 41, 118, 0.1); border-color: #d62976; color: #d62976; }
+.br-flip-btn:hover:not(:disabled) { background: rgba(18, 111, 120, 0.1); border-color: #126f78; color: #126f78; }
 .br-flip-btn:disabled { opacity: 0.35; cursor: default; }
 .br-flip-count { font-size: 0.85rem; color: var(--pg-text-light, #6b7280); min-width: 9rem; text-align: center; }
 

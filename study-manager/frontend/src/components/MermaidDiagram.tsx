@@ -14,9 +14,9 @@ const loadMermaid = () => {
         theme: 'base',
         themeVariables: {
           primaryColor: '#fff5fb',
-          primaryBorderColor: '#d62976',
+          primaryBorderColor: '#126f78',
           primaryTextColor: '#0f172a',
-          lineColor: '#833ab4',
+          lineColor: '#0f565e',
           fontFamily: 'Inter, -apple-system, sans-serif',
           fontSize: '14px',
         },

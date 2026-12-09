@@ -18,7 +18,7 @@
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #c13584;
+  color: #126f78;
 }
 .lm-mark {
   display: inline-flex;
@@ -28,7 +28,7 @@
   height: 26px;
   border-radius: 8px;
   background: #fdf2f8;
-  color: #c13584;
+  color: #126f78;
   font-size: 0.85rem;
 }
 
@@ -39,7 +39,7 @@
   line-height: 1.15;
   color: var(--pg-text, #1f2937);
 }
-.lm-head h1 em { font-style: italic; color: #c13584; }
+.lm-head h1 em { font-style: italic; color: #126f78; }
 .lm-head p {
   margin: 0;
   max-width: 62ch;
@@ -113,7 +113,7 @@
   margin-top: 6px;
   font-size: 0.8rem;
   font-weight: 700;
-  color: #c13584;
+  color: #126f78;
   text-decoration: none;
 }
 .lm-steps a:hover { text-decoration: underline; }

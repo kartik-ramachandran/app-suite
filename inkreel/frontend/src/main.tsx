@@ -1,6 +1,8 @@
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import './index.css'
+// suite design system, last so it wins.
+import './styles/SuiteTheme.css'
 import App from './App.tsx'
 import { bootstrapLocalMode } from './services/localMode'
 

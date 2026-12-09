@@ -30,7 +30,7 @@ const STATUS_LABEL: Record<string, string> = {
 }
 
 const STATUS_COLOR: Record<string, string> = {
-  open: '#833ab4',
+  open: '#0f565e',
   in_progress: '#f59e0b',
   done: '#22c55e',
 }
@@ -115,7 +115,7 @@ export default function FollowUpHub() {
       {/* Stats row */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 20 }}>
         {[
-          { label: 'Open', value: openCount, color: '#833ab4', icon: 'bi-circle' },
+          { label: 'Open', value: openCount, color: '#0f565e', icon: 'bi-circle' },
           { label: 'Overdue', value: overdueCount, color: '#ef4444', icon: 'bi-exclamation-circle' },
           { label: 'Completed', value: doneCount, color: '#22c55e', icon: 'bi-check-circle' },
         ].map(stat => (

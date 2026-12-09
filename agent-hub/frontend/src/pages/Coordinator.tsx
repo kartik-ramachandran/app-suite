@@ -26,9 +26,9 @@ function ToolStep({ step }: { step: Step }) {
         style={{ width: '100%', background: '#833ab408', border: 'none', cursor: 'pointer', padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left' }}
       >
         <span style={{ width: 20, height: 20, borderRadius: 4, background: '#833ab418', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <PhosphorIcon className="bi bi-tools" style={{ color: '#833ab4', fontSize: 10 }} />
+          <PhosphorIcon className="bi bi-tools" style={{ color: '#0f565e', fontSize: 10 }} />
         </span>
-        <span style={{ fontSize: 12, fontWeight: 600, color: '#833ab4', fontFamily: 'monospace' }}>{step.toolName}</span>
+        <span style={{ fontSize: 12, fontWeight: 600, color: '#0f565e', fontFamily: 'monospace' }}>{step.toolName}</span>
         {inputPretty && (
           <span style={{ fontSize: 11, color: 'var(--text-secondary)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {step.toolInput?.slice(0, 80)}
@@ -79,8 +79,8 @@ function ThinkingStep({ step }: { step: Step }) {
 
 function StepBadge({ type }: { type: string }) {
   const map: Record<string, { icon: string; color: string; label: string }> = {
-    step:    { icon: 'bi-arrow-right-circle', color: '#833ab4', label: 'Step' },
-    message: { icon: 'bi-chat-text',          color: '#d62976', label: 'Message' },
+    step:    { icon: 'bi-arrow-right-circle', color: '#0f565e', label: 'Step' },
+    message: { icon: 'bi-chat-text',          color: '#126f78', label: 'Message' },
     info:    { icon: 'bi-info-circle',         color: '#64748b', label: 'Info' },
   }
   const s = map[type] || map.info
@@ -264,7 +264,7 @@ export default function Coordinator() {
         <div>
         <span className="ai-tool-kicker"><PhosphorIcon className="bi bi-diagram-3" /> Worker orchestration</span>
         <h1 style={{ fontSize: 24, fontWeight: 700, margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="ai-tool-hero-icon" style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#833ab4,#833ab4)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span className="ai-tool-hero-icon" style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#0f565e,#0f565e)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
             <PhosphorIcon className="bi bi-diagram-3" style={{ color: '#fff', fontSize: 16 }} />
           </span>
           Coordinator
@@ -379,7 +379,7 @@ export default function Coordinator() {
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               {['Spawning workers', 'Researching', 'Synthesising'].map((label, i) => (
-                <span key={i} style={{ fontSize: 11, padding: '3px 8px', borderRadius: 12, background: '#833ab412', color: '#833ab4', border: '1px solid #833ab425' }}>{label}</span>
+                <span key={i} style={{ fontSize: 11, padding: '3px 8px', borderRadius: 12, background: '#833ab412', color: '#0f565e', border: '1px solid #833ab425' }}>{label}</span>
               ))}
             </div>
           </div>

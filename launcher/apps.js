@@ -1,18 +1,24 @@
-// The list of apps:
-//   • launcher/apps.json  — every generated app (title, ports, icon)
-//   • the three hand-built apps below
-// Ports are then re-read from each app's own config on disk, which wins.
+// The list of apps, read from the repo itself so it never drifts:
+//   • tools/standalone/manifest.json  — every generated app (title, ports, icon)
+//   • the hand-built apps (and PDF Services, ported from Document Suite), whose ports live in their own config
 // Each entry also records where its backend project and frontend live, and
 // whether the folder actually exists on disk.
 const fs = require('fs')
 const path = require('path')
 
-const REPO = path.resolve(__dirname, '..')
+// Run from source, the apps are the folders next to launcher/. Installed, they
+// ship inside Atrium's resources folder ("suite"), and each is set up there on
+// first run (the installer is per-user, so that folder is writable).
+let packaged = false
+try { packaged = !!require('electron').app?.isPackaged } catch { /* plain node */ }
+const REPO = packaged ? path.join(process.resourcesPath, 'suite') : path.resolve(__dirname, '..')
 
 const HAND_BUILT = [
-  { slug: 'travel-manager', title: 'Travel Manager', blurb: 'Trip planning, flight prices and live travel intel, with wardrobe-aware packing lists.', icon: 'airplane', fePort: 5273, bePort: 5320 },
-  { slug: 'wardrobe-manager', title: 'Wardrobe Manager', blurb: 'Catalogue clothes from photos, get outfits for the weather, build packing lists.', icon: 'stars', fePort: 5274, bePort: 5321 },
-  { slug: 'inkreel', title: 'InkReel', blurb: 'Napkin-style visual documents, plus Video Studio: documents into narrated videos.', icon: 'film', fePort: 5275, bePort: 5322 },
+  { slug: 'travel-manager', title: 'Travel Manager', blurb: 'Trip planning, flight prices and live travel intel, with wardrobe-aware packing lists.', icon: 'airplane-tilt', fePort: 5273, bePort: 5320, palette: ['#0284c7', '#0369a1', '#f59e0b'] },
+  { slug: 'wardrobe-manager', title: 'Wardrobe Manager', blurb: 'Catalogue clothes from photos, get outfits for the weather, build packing lists.', icon: 't-shirt', fePort: 5274, bePort: 5321, palette: ['#db2777', '#be185d', '#8b5cf6'] },
+  { slug: 'inkreel', title: 'InkReel', blurb: 'Napkin-style visual documents, plus Video Studio: documents into narrated videos.', icon: 'film-strip', fePort: 5275, bePort: 5322, palette: ['#1e293b', '#0f172a', '#f43f5e'] },
+  { slug: 'pdf-services', title: 'PDF Services', blurb: 'Convert, merge, split, shrink, protect and redact PDFs — and read scanned pages with OCR. All on this computer.', icon: 'file-pdf', fePort: 5302, bePort: 5352, palette: ['#126f78', '#0f565e', '#158a92'] },
+  { slug: 'signature-studio', title: 'Signature Studio', blurb: 'Email signatures designed by AI from your details and logo or photo — ten at a time, shortlist the best, copy into Gmail or Outlook.', icon: 'signature', fePort: 5304, bePort: 5354, palette: ['#7c3aed', '#6d28d9', '#158a92'] },
 ]
 
 function readJson(file) {
@@ -48,17 +54,26 @@ function portsFromDisk(slug, backend) {
   return out
 }
 
-// "bi-flower1" -> "flower1"
-const iconName = icon => String(icon || 'grid').replace(/^bi-/, '')
+// The manifest names Bootstrap Icons (the parent site's set); the launcher
+// draws Phosphor. Unknown names fall back to a neutral grid.
+const PHOSPHOR = {
+  'flower1': 'plant', 'person-vcard': 'identification-card', 'upc-scan': 'barcode', 'tag': 'tag',
+  'house-door': 'house', 'list-check': 'list-checks', 'easel': 'chalkboard-simple', 'calendar-event': 'calendar-star',
+  'cup-hot': 'cooking-pot', 'receipt': 'receipt', 'mortarboard': 'graduation-cap', 'heart-pulse': 'heartbeat',
+  'book': 'book-open', 'calendar3': 'calendar-dots', 'chat-dots': 'chats-circle', 'diagram-3': 'tree-structure',
+  'file-earmark-richtext': 'article', 'globe': 'planet', 'search': 'magnifying-glass', 'robot': 'robot',
+  'journal-text': 'notebook', 'image': 'image', 'megaphone': 'megaphone', 'boxes': 'package', 'terminal': 'terminal-window',
+}
+const iconName = icon => PHOSPHOR[String(icon || '').replace(/^bi-/, '')] || 'squares-four'
 
 function loadApps() {
-  const manifest = readJson(path.join(__dirname, 'apps.json'))
+  const manifest = readJson(path.join(REPO, 'tools', 'standalone', 'manifest.json'))
   const generated = (manifest?.apps || []).map(a => ({
     slug: a.slug, title: a.title, blurb: a.blurb, icon: iconName(a.icon),
     fePort: a.fePort, bePort: a.bePort, palette: a.palette || [],
     homePath: a.pages?.[0]?.path || '/',
   }))
-  const hand = HAND_BUILT.map(a => ({ ...a, palette: [], homePath: '/' }))
+  const hand = HAND_BUILT.map(a => ({ ...a, homePath: '/' }))
   const seen = new Set()
   return [...hand, ...generated]
     .filter(a => !seen.has(a.slug) && seen.add(a.slug))

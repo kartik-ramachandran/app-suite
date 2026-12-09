@@ -1,0 +1,5 @@
+/* Open Sans (SIL Open Font License 1.1), bundled so the apps look the same offline. */
+@font-face { font-family: 'Open Sans'; src: url('./fonts/open-sans/open-sans-v44-latin_symbols-regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Open Sans'; src: url('./fonts/open-sans/open-sans-v44-latin_symbols-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Open Sans'; src: url('./fonts/open-sans/open-sans-v44-latin_symbols-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Open Sans'; src: url('./fonts/open-sans/open-sans-v44-latin_symbols-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }

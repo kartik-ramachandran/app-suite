@@ -7,9 +7,9 @@
   background-color: #f0f6fa;
 
   /* ── Design tokens (Prompt Studio, bold and LIGHT) ── */
-  --primary:         #df5439;
+  --primary:         #126f78;
   --primary-hover:   #c2410c;
-  --accent:          #833ab4;
+  --accent:          #0f565e;
   --ink:             #0f172a;
 
   /* Tokens referenced by the copied Travel/Wardrobe/PackingList styles */
@@ -53,7 +53,7 @@ body {
   min-height: 100vh;
   background:
     radial-gradient(ellipse 80% 55% at 12% 16%, rgba(223, 84, 57, 0.12) 0%, transparent 58%),
-    radial-gradient(ellipse 65% 45% at 88% 10%, rgba(131, 58, 180, 0.10) 0%, transparent 54%),
+    radial-gradient(ellipse 65% 45% at 88% 10%, rgba(15, 86, 94, 0.10) 0%, transparent 54%),
     radial-gradient(ellipse 60% 45% at 80% 85%, rgba(223, 84, 57, 0.08) 0%, transparent 55%),
     linear-gradient(160deg, #f4faff 0%, #fff8f2 56%, #f2f8ff 100%);
   background-attachment: fixed;
@@ -106,7 +106,7 @@ input, select, textarea { font-family: inherit; }
 }
 .tm-nav-link:hover { background: var(--bg-tertiary); color: var(--ink); }
 .tm-nav-active {
-  background: linear-gradient(135deg, #df5439, #c2410c);
+  background: linear-gradient(135deg, #126f78, #c2410c);
   color: #fff !important;
   box-shadow: 0 6px 18px rgba(223, 84, 57, 0.35);
 }
@@ -219,7 +219,7 @@ input, select, textarea { font-family: inherit; }
   font-size: 16px;
   font-weight: 800;
   color: #fff;
-  background: linear-gradient(135deg, #df5439, #833ab4);
+  background: linear-gradient(135deg, #126f78, #0f565e);
   box-shadow: 0 10px 26px rgba(223, 84, 57, 0.35);
   transition: transform 0.12s, box-shadow 0.12s;
 }

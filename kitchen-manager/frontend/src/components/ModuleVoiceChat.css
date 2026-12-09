@@ -56,7 +56,7 @@
 }
 
 .mvc-you .mvc-bubble {
-  background: #d62976;
+  background: #126f78;
   color: #fff;
   border-bottom-right-radius: 4px;
 }
@@ -103,7 +103,7 @@
   flex: 1;
   min-height: 3px;
   border-radius: 2px;
-  background: #d62976;
+  background: #126f78;
   transition: height 0.08s linear;
 }
 
@@ -129,7 +129,7 @@
   flex-shrink: 0;
   border: none;
   border-radius: 50%;
-  background: #d62976;
+  background: #126f78;
   color: #fff;
   font-size: 1rem;
   cursor: pointer;
@@ -161,7 +161,7 @@
   font-family: inherit;
 }
 
-.mvc-input:focus { outline: none; border-color: #d62976; }
+.mvc-input:focus { outline: none; border-color: #126f78; }
 
 
 
@@ -177,8 +177,8 @@
 .mvc-spin {
   width: 13px;
   height: 13px;
-  border: 2px solid rgba(214, 41, 118, 0.25);
-  border-top-color: #d62976;
+  border: 2px solid rgba(18, 111, 120, 0.25);
+  border-top-color: #126f78;
   border-radius: 50%;
   animation: mvc-spin 0.7s linear infinite;
 }
@@ -262,7 +262,7 @@
   padding: 0.45rem 0.85rem;
   border: none;
   border-radius: 8px;
-  background: #d62976;
+  background: #126f78;
   color: #fff;
   font-size: 0.82rem;
   font-family: inherit;

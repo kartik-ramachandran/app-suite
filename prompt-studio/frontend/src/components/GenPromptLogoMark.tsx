@@ -12,9 +12,9 @@ function GenPromptLogoMark({ className, title }: GenPromptLogoMarkProps) {
     <svg viewBox="0 0 100 100" className={className} role={title ? 'img' : 'presentation'} aria-label={title}>
       <defs>
         <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#f17855" />
-          <stop offset="48%" stopColor="#df5439" />
-          <stop offset="100%" stopColor="#a93727" />
+          <stop offset="0%" stopColor="#158a92" />
+          <stop offset="48%" stopColor="#126f78" />
+          <stop offset="100%" stopColor="#0f565e" />
         </linearGradient>
       </defs>
       {/* Brand gradient tile */}

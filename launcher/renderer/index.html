@@ -3,60 +3,119 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#ff5a36" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'" />
-  <title>App Launcher</title>
+  <meta name="theme-color" content="#222c3c" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'" />
+  <title>Atrium</title>
+  <link rel="icon" type="image/png" href="assets/atrium-icon.png" />
+  <!-- Phosphor icons, copied here by scripts/vendor-icons.js (npm install / npm start). -->
+  <link rel="stylesheet" href="vendor/phosphor/regular/style.css" />
+  <link rel="stylesheet" href="vendor/phosphor/bold/style.css" />
+  <link rel="stylesheet" href="vendor/phosphor/fill/style.css" />
+  <!-- suite design tokens + Open Sans (see tokens/README.md). -->
+  <link rel="stylesheet" href="tokens/colours.css" />
+  <link rel="stylesheet" href="tokens/typography.css" />
+  <link rel="stylesheet" href="tokens/spacing-radius.css" />
+  <link rel="stylesheet" href="tokens/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <span class="brand-mark">◆</span>
-      <div>
-        <h1>App Launcher</h1>
-        <p id="subtitle">Every app, one place — and Claude on tap.</p>
+  <div class="shell">
+    <!-- Navigation, and the apps open inside the launcher. -->
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="side-brand">
+        <span class="brand-logo"><img src="assets/atrium-logo.png" alt="Atrium" /></span>
+        <img class="brand-mark" src="assets/atrium-icon.png" alt="Atrium" />
+        <button id="railToggle" class="side-toggle" type="button" title="Collapse sidebar (Ctrl+B)" aria-label="Collapse sidebar" aria-pressed="false"><i class="ph ph-sidebar-simple" aria-hidden="true"></i></button>
       </div>
-    </div>
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="apps" role="tab">Apps</button>
-      <button class="tab" data-tab="claude" role="tab">Claude</button>
-      <button class="tab" data-tab="settings" role="tab">Settings</button>
-    </nav>
-  </header>
+      <nav class="side-nav">
+        <div class="side-group" data-section="launcher">
+          <button class="side-label" type="button" aria-expanded="true"><span>Workspace</span><i class="ph ph-caret-down" aria-hidden="true"></i></button>
+          <div class="side-items">
+          <button class="nav-item active" data-tab="apps" title="Apps (Ctrl+1)">
+            <i class="ph ph-squares-four" aria-hidden="true"></i>
+            <span class="nav-text"><span class="nav-name">Apps</span><span class="nav-caption">Every app, one place</span></span>
+          </button>
+          <button class="nav-item" data-tab="claude" title="Claude (Ctrl+2)">
+            <i class="ph ph-sparkle" aria-hidden="true"></i>
+            <span class="nav-text"><span class="nav-name">Claude</span><span class="nav-caption">Ask about the apps</span></span>
+          </button>
+          <button class="nav-item" data-tab="settings" title="Settings (Ctrl+3)">
+            <i class="ph ph-gear-six" aria-hidden="true"></i>
+            <span class="nav-text"><span class="nav-name">Settings</span><span class="nav-caption">AI, this computer, phone</span></span>
+          </button>
+          </div>
+        </div>
+        <div class="side-group hidden" id="openGroup" data-section="open">
+          <button class="side-label" type="button" aria-expanded="true"><span>Open apps</span><b class="side-count" id="openCount"></b><i class="ph ph-caret-down" aria-hidden="true"></i></button>
+          <div class="side-items" id="appTabs" role="tablist" aria-label="Open apps"></div>
+        </div>
+      </nav>
+      <div class="side-foot">
+        <div class="foot-mark" id="footCount">–</div>
+        <div class="foot-text">
+          <div class="foot-title" id="footTitle">Checking apps…</div>
+          <div class="side-muted" id="subtitle">Atrium</div>
+        </div>
+        <i class="ph-fill ph-check-circle foot-ok hidden" id="footOk" aria-hidden="true"></i>
+      </div>
+    </aside>
+
+    <div class="content">
+      <header class="page-head">
+        <div class="page-title">
+          <h1 id="pageTitle">Apps</h1>
+          <p id="pageCaption">Open any app — if it isn’t ready yet, it gets ready by itself.</p>
+        </div>
+        <div class="page-actions">
+          <div id="appTools" class="page-tools"></div>
+          <button id="stopAll" class="btn neutral hidden"><i class="ph ph-power" aria-hidden="true"></i>Close all</button>
+        </div>
+      </header>
+      <!-- The open app is drawn here by the main process. -->
+      <div id="stage" class="stage hidden"></div>
 
   <main>
     <!-- Apps -->
     <section id="tab-apps" class="panel active">
+      <div id="setup" class="setup"></div>
+      <div id="warm" class="warm hidden" role="status" aria-live="polite"></div>
       <div class="toolbar">
-        <input id="search" type="search" placeholder="Search apps…" autocomplete="off" />
-        <div class="counts" id="counts"></div>
-        <button id="stopAll" class="btn ghost">Stop all</button>
+        <label class="search">
+          <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+          <input id="search" type="search" placeholder="Search apps…  (Ctrl+K)" autocomplete="off" />
+        </label>
+        <div class="filters" id="filters" role="tablist" aria-label="Show">
+          <button class="chip active" data-filter="all">All <b id="countAll"></b></button>
+          <button class="chip" data-filter="running">Ready <b id="countRunning"></b></button>
+          <button class="chip" data-filter="pinned">Pinned <b id="countPinned"></b></button>
+        </div>
       </div>
       <div id="grid" class="grid"></div>
+      <div id="gridEmpty" class="empty hidden"></div>
     </section>
 
     <!-- Claude -->
     <section id="tab-claude" class="panel">
       <div class="claude-head">
-        <div class="claude-status" id="claudeStatus">Checking for the Claude CLI…</div>
+        <div class="claude-status" id="claudeStatus"><i class="ph ph-circle-notch spin" aria-hidden="true"></i><span>Checking for Claude…</span></div>
         <div class="claude-controls">
-          <label>Folder
+          <label><span><i class="ph ph-squares-four" aria-hidden="true"></i>About</span>
             <select id="claudeApp"></select>
           </label>
-          <label>Mode
+          <label><span><i class="ph ph-shield-check" aria-hidden="true"></i>Claude may</span>
             <select id="claudeMode">
-              <option value="plan">Read-only (plan)</option>
-              <option value="acceptEdits">Can edit files</option>
+              <option value="plan">Only explain (changes nothing)</option>
+              <option value="acceptEdits">Make changes to the app</option>
             </select>
           </label>
-          <button id="claudeNew" class="btn ghost">New chat</button>
+          <button id="claudeNew" class="btn neutral"><i class="ph ph-plus" aria-hidden="true"></i>New chat</button>
         </div>
       </div>
       <div id="chat" class="chat" aria-live="polite"></div>
       <form id="composer" class="composer">
-        <textarea id="prompt" rows="2" placeholder="Ask Claude about this app — “why won't the backend start?”, “add a summary card to the home page”"></textarea>
-        <button id="send" class="btn hot" type="submit">Send</button>
-        <button id="stopClaude" class="btn ghost hidden" type="button">Stop</button>
+        <textarea id="prompt" rows="2" placeholder="Ask anything — “how do I add a recipe?”, “why won’t it open?”, “add a weekly summary to the home page”  (Ctrl+Enter to send)"></textarea>
+        <button id="send" class="btn primary" type="submit"><i class="ph-fill ph-paper-plane-right" aria-hidden="true"></i>Send</button>
+        <button id="stopClaude" class="btn neutral hidden" type="button"><i class="ph-fill ph-stop" aria-hidden="true"></i>Stop</button>
       </form>
     </section>
 
@@ -64,27 +123,32 @@
     <section id="tab-settings" class="panel">
       <div class="cards">
         <div class="card" id="aiCard">
-          <h2>AI keys for the apps</h2>
+          <h2><span class="featured"><i class="ph ph-key" aria-hidden="true"></i></span>AI keys for the apps</h2>
           <p class="muted">Every app runs on Claude, Azure OpenAI, OpenAI, or a free local model through Ollama. Keys are stored on this computer only and handed to each app when it starts.</p>
           <label class="field">Preferred provider
             <select id="aiPreferred">
-              <option>Claude</option><option>Azure</option><option>OpenAI</option><option>Ollama</option>
+              <option value="ClaudeLocal">Claude on this computer — no key needed</option>
+              <option value="Claude">Claude (with an API key)</option>
+              <option value="Azure">Azure OpenAI</option>
+              <option value="OpenAI">OpenAI</option>
+              <option value="Ollama">Ollama — free, runs on this computer</option>
             </select>
           </label>
-          <fieldset><legend>Claude</legend>
+          <fieldset><legend><i class="ph ph-sparkle" aria-hidden="true"></i>Claude</legend>
+            <div id="localClaude" class="local-claude"></div>
             <label class="field">API key <input id="anthropicKey" type="password" autocomplete="off" /></label>
             <label class="field">Model <input id="anthropicModel" placeholder="claude-sonnet-5-5" /></label>
           </fieldset>
-          <fieldset><legend>Azure OpenAI</legend>
+          <fieldset><legend><i class="ph ph-cloud" aria-hidden="true"></i>Azure OpenAI</legend>
             <label class="field">Endpoint <input id="azureEndpoint" placeholder="https://your-resource.openai.azure.com/" /></label>
             <label class="field">API key <input id="azureKey" type="password" autocomplete="off" /></label>
             <label class="field">Deployment <input id="azureDeployment" placeholder="gpt-4o" /></label>
           </fieldset>
-          <fieldset><legend>OpenAI</legend>
+          <fieldset><legend><i class="ph ph-brain" aria-hidden="true"></i>OpenAI</legend>
             <label class="field">API key <input id="openaiKey" type="password" autocomplete="off" /></label>
             <label class="field">Model <input id="openaiModel" placeholder="gpt-4o" /></label>
           </fieldset>
-          <fieldset id="ollamaBox"><legend>Ollama <span class="free-tag">FREE · NO KEY</span></legend>
+          <fieldset id="ollamaBox"><legend><i class="ph ph-cpu" aria-hidden="true"></i>Ollama <span class="free-tag">FREE · NO KEY</span></legend>
             <p class="muted small">Runs a model on this computer, so nothing is sent anywhere and nothing is charged. Install <a href="https://ollama.com" target="_blank" rel="noreferrer">Ollama</a>, then pull a model, e.g. <code>ollama pull llama3.2</code>. For apps that read photos, use a vision model such as <code>llama3.2-vision</code>.</p>
             <label class="check"><input type="checkbox" id="ollamaEnabled" /> Use Ollama</label>
             <label class="field">Address <input id="ollamaUrl" placeholder="http://localhost:11434" /></label>
@@ -92,39 +156,56 @@
               <input id="ollamaModel" list="ollamaModels" placeholder="llama3.2" />
               <datalist id="ollamaModels"></datalist>
             </label>
-            <div class="row"><button id="ollamaCheck" class="btn ghost" type="button">Check Ollama</button><span id="ollamaState" class="muted small"></span></div>
+            <div class="row"><button id="ollamaCheck" class="btn neutral" type="button"><i class="ph ph-plugs-connected" aria-hidden="true"></i>Check Ollama</button><span id="ollamaState" class="muted small"></span></div>
           </fieldset>
           <div class="row">
-            <button id="saveAi" class="btn hot">Save</button>
+            <button id="saveAi" class="btn primary"><i class="ph ph-floppy-disk" aria-hidden="true"></i>Save</button>
             <span id="aiSaved" class="muted"></span>
           </div>
-          <p class="muted small">Apps that are already running pick up new keys the next time you start them.</p>
+          <p class="muted small">Apps that are already running switch to the new settings by themselves.</p>
         </div>
 
-        <div class="card" id="phoneCard">
-          <h2>Phone access</h2>
-          <p class="muted">Use the launcher and Claude from your phone, on the same Wi-Fi. Only devices you pair can connect, and only from your own network.</p>
-          <div id="phoneBody"></div>
-          <label class="check"><input type="checkbox" id="phoneEdits" /> Let Claude edit files when asked from the phone</label>
-          <p class="muted small">Off: from the phone, Claude can read and explain but not change anything.</p>
+        <div class="side-cards">
+          <div class="card" id="desktopCard">
+            <h2><span class="featured"><i class="ph ph-desktop" aria-hidden="true"></i></span>This computer</h2>
+            <label class="check"><input type="checkbox" id="warmUp" /> Get every app ready in the background when Atrium opens</label>
+            <p class="muted small">Then Open is instant. As many run as this computer has memory for; the rest are set up so they still open quickly.</p>
+            <label class="check"><input type="checkbox" id="openAtLogin" /> Open Atrium when I sign in to this computer</label>
+            <p class="muted small">It starts by the clock and gets the apps ready, so they’re waiting for you.</p>
+            <label class="check"><input type="checkbox" id="closeToTray" /> Keep apps open in the background when I close this window</label>
+            <p class="muted small">They stay reachable from the icon by the clock. Off: closing this window closes every app.</p>
+            <label class="check"><input type="checkbox" id="notify" /> Tell me when an app is ready, or if it couldn’t start</label>
+            <p class="muted small">Only while Atrium isn’t the window in front.</p>
+          </div>
+
+          <div class="card" id="phoneCard">
+            <h2><span class="featured"><i class="ph ph-device-mobile" aria-hidden="true"></i></span>Phone access</h2>
+            <p class="muted">Use Atrium and Claude from your phone, on the same Wi-Fi. Only devices you pair can connect, and only from your own network.</p>
+            <div id="phoneBody"></div>
+            <label class="check"><input type="checkbox" id="phoneEdits" /> Let Claude edit files when asked from the phone</label>
+            <p class="muted small">Off: from the phone, Claude can read and explain but not change anything.</p>
+          </div>
         </div>
       </div>
     </section>
   </main>
+    </div>
+  </div>
 
   <dialog id="logs" class="logs">
     <form method="dialog" class="logs-head">
       <h3 id="logsTitle">Logs</h3>
       <div class="logs-tabs">
-        <button type="button" class="tab active" data-log="be">Backend</button>
-        <button type="button" class="tab" data-log="fe">Frontend</button>
+        <button type="button" class="tab active" data-log="be"><i class="ph ph-hard-drives" aria-hidden="true"></i><span>Service</span></button>
+        <button type="button" class="tab" data-log="fe"><i class="ph ph-browser" aria-hidden="true"></i><span>Screens</span></button>
       </div>
-      <button class="btn ghost">Close</button>
+      <button type="button" id="logsCopy" class="btn neutral"><i class="ph ph-copy" aria-hidden="true"></i>Copy details</button>
+      <button class="btn neutral icon" title="Close"><i class="ph ph-x" aria-hidden="true"></i></button>
     </form>
     <pre id="logsBody"></pre>
   </dialog>
 
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" role="status"></div>
   <script src="app.js"></script>
 </body>
 </html>

@@ -162,7 +162,7 @@ const NODE_CATEGORIES: { category: string; nodes: { type: string; label: string;
     category: 'Core',
     nodes: [
       { type: 'input',        label: 'Start',         icon: 'bi-play-circle-fill',     color: '#22c55e' },
-      { type: 'agent',        label: 'Agent',         icon: 'bi-cpu',                  color: '#833ab4' },
+      { type: 'agent',        label: 'Agent',         icon: 'bi-cpu',                  color: '#0f565e' },
       { type: 'classify',     label: 'Classify',      icon: 'bi-tags',                 color: '#f97316' },
       { type: 'note',         label: 'Note',          icon: 'bi-sticky',               color: '#eab308' },
       { type: 'output',       label: 'Output',        icon: 'bi-stop-circle-fill',     color: '#ef4444' },
@@ -172,9 +172,9 @@ const NODE_CATEGORIES: { category: string; nodes: { type: string; label: string;
     category: 'Tools',
     nodes: [
       { type: 'prompt',       label: 'Prompt',        icon: 'bi-chat-dots',            color: '#3b82f6' },
-      { type: 'web_search',   label: 'Web Search',    icon: 'bi-search',               color: '#d62976' },
-      { type: 'http_request', label: 'HTTP Request',  icon: 'bi-send',                 color: '#fa7e1e' },
-      { type: 'file_search',  label: 'File Search',   icon: 'bi-folder-symlink',       color: '#833ab4' },
+      { type: 'web_search',   label: 'Web Search',    icon: 'bi-search',               color: '#126f78' },
+      { type: 'http_request', label: 'HTTP Request',  icon: 'bi-send',                 color: '#158a92' },
+      { type: 'file_search',  label: 'File Search',   icon: 'bi-folder-symlink',       color: '#0f565e' },
       { type: 'code',         label: 'Code',          icon: 'bi-code-slash',           color: '#64748b' },
       { type: 'mcp',          label: 'MCP',           icon: 'bi-plug',                 color: '#ec4899' },
     ],
@@ -185,8 +185,8 @@ const NODE_CATEGORIES: { category: string; nodes: { type: string; label: string;
       { type: 'condition',    label: 'If / Else',     icon: 'bi-signpost-split',       color: '#f59e0b' },
       { type: 'switch',       label: 'Switch',        icon: 'bi-diagram-3',            color: '#d97706' },
       { type: 'loop',         label: 'While',         icon: 'bi-arrow-repeat',         color: '#b45309' },
-      { type: 'user_approval',label: 'User Approval', icon: 'bi-person-check',         color: '#d62976' },
-      { type: 'merge',        label: 'Merge',         icon: 'bi-union',                color: '#833ab4' },
+      { type: 'user_approval',label: 'User Approval', icon: 'bi-person-check',         color: '#126f78' },
+      { type: 'merge',        label: 'Merge',         icon: 'bi-union',                color: '#0f565e' },
       { type: 'delay',        label: 'Delay',         icon: 'bi-hourglass-split',      color: '#94a3b8' },
     ],
   },
@@ -194,10 +194,10 @@ const NODE_CATEGORIES: { category: string; nodes: { type: string; label: string;
     category: 'Data',
     nodes: [
       { type: 'transform',    label: 'Transform',     icon: 'bi-arrow-left-right',     color: '#a855f7' },
-      { type: 'set_variable', label: 'Set Variable',  icon: 'bi-braces',               color: '#fa7e1e' },
+      { type: 'set_variable', label: 'Set Variable',  icon: 'bi-braces',               color: '#158a92' },
       { type: 'format',       label: 'Format',        icon: 'bi-filetype-json',        color: '#10b981' },
       { type: 'filter',       label: 'Filter',        icon: 'bi-funnel',               color: '#f43f5e' },
-      { type: 'aggregate',    label: 'Aggregate',     icon: 'bi-collection',           color: '#833ab4' },
+      { type: 'aggregate',    label: 'Aggregate',     icon: 'bi-collection',           color: '#0f565e' },
     ],
   },
 ]
@@ -1274,7 +1274,7 @@ function ChainBuilder() {
             </div>
             {!expanded.info && chainName && (
               <div className="cb-section-peek">
-                <PhosphorIcon className="bi bi-diagram-3" style={{ color: '#833ab4', fontSize: '0.75rem' }}></PhosphorIcon>
+                <PhosphorIcon className="bi bi-diagram-3" style={{ color: '#0f565e', fontSize: '0.75rem' }}></PhosphorIcon>
                 <span className="cb-peek-name">{chainName}</span>
               </div>
             )}

@@ -55,8 +55,8 @@ const ORG_TEMPLATES: { label: string; icon: string; roles: Omit<Role, 'id'>[] }[
 ]
 
 const ROLE_COLORS = [
-  '#833ab4', '#22c55e', '#f59e0b', '#ec4899',
-  '#fa7e1e', '#a855f7', '#f97316', '#fa7e1e',
+  '#0f565e', '#22c55e', '#f59e0b', '#ec4899',
+  '#158a92', '#a855f7', '#f97316', '#158a92',
 ]
 
 // ── Markdown renderer (reused from Swarm) ─────────────────────────────────────

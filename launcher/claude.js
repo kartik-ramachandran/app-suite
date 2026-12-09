@@ -157,4 +157,4 @@ function summarise(input) {
   return String(v).slice(0, 140)
 }
 
-module.exports = { ClaudeBridge, PERMISSION_MODES }
+module.exports = { ClaudeBridge, PERMISSION_MODES, findClaude }

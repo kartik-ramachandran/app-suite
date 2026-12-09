@@ -19,7 +19,7 @@ export const STUDY_EXPORT_CSS = `
   .ss-hand .ss-note-item, .ss-hand .ss-summary { font-family: 'Patrick Hand', 'Caveat', cursive; font-size: 18px; }
   .ss-hand .ss-note-section { background: repeating-linear-gradient(#fff, #fff 27px, #e8eef7 28px); border-left: 3px solid #fca5a5; }
   .ss-note-section { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px 14px 18px; margin: 12px 0; page-break-inside: avoid; }
-  .ss-cue { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #c13584; background: #fdf2f8; border: 1px solid #f9a8d4; border-radius: 999px; padding: 2px 10px; margin-bottom: 6px; }
+  .ss-cue { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #126f78; background: #fdf2f8; border: 1px solid #f9a8d4; border-radius: 999px; padding: 2px 10px; margin-bottom: 6px; }
   .ss-note-h { margin: 0 0 8px; font-size: 16px; background: none; color: #0f172a; padding: 0; }
   .ss-note-item { margin: 5px 0 5px 18px; }
   .ss-note-item.ss-hot { background: linear-gradient(transparent 45%, #fef08a 45%); font-weight: 600; }
@@ -32,35 +32,35 @@ export const STUDY_EXPORT_CSS = `
   .ss-sticky.green { background: #bbf7d0; } .ss-sticky.orange { background: #fed7aa; }
   .ss-sheet { column-count: 2; column-gap: 14px; }
   .ss-box { break-inside: avoid; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; }
-  .ss-box-h { margin: 0 0 8px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #c13584; background: none; padding: 0; }
+  .ss-box-h { margin: 0 0 8px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #126f78; background: none; padding: 0; }
   .ss-box li { margin: 5px 0 5px 16px; font-size: 13.5px; }
   .ss-stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
   .ss-stat { flex: 1 1 110px; text-align: center; border: 1.5px solid #f9a8d4; background: #fdf2f8; border-radius: 12px; padding: 12px 8px; }
-  .ss-stat strong { display: block; font-size: 22px; color: #c13584; }
+  .ss-stat strong { display: block; font-size: 22px; color: #126f78; }
   .ss-stat span { font-size: 11.5px; color: #64748b; }
-  .ss-timeline { position: relative; margin-left: 10px; padding-left: 26px; border-left: 3px solid #d62976; }
+  .ss-timeline { position: relative; margin-left: 10px; padding-left: 26px; border-left: 3px solid #126f78; }
   .ss-event { position: relative; margin: 0 0 18px; page-break-inside: avoid; }
-  .ss-event::before { content: ''; position: absolute; left: -33.5px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #d62976; border: 2.5px solid #fff; box-shadow: 0 0 0 2px #d62976; }
-  .ss-event-label { font-size: 11.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #833ab4; }
+  .ss-event::before { content: ''; position: absolute; left: -33.5px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #126f78; border: 2.5px solid #fff; box-shadow: 0 0 0 2px #126f78; }
+  .ss-event-label { font-size: 11.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #0f565e; }
   .ss-event h3 { margin: 2px 0 4px; font-size: 15px; background: none; color: #0f172a; padding: 0; }
   .ss-event p { margin: 0; font-size: 13.5px; color: #475569; }
   .ss-venn-circles { display: flex; justify-content: center; margin: 8px 0 16px; }
   .ss-venn-circles span { width: 150px; height: 150px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; text-align: center; padding: 12px; }
-  .ss-venn-a { background: rgba(214,41,118,.16); border: 2px solid #d62976; color: #9d174d; margin-right: -40px; }
-  .ss-venn-b { background: rgba(131,58,180,.14); border: 2px solid #833ab4; color: #5b21b6; }
+  .ss-venn-a { background: rgba(18, 111, 120,.16); border: 2px solid #126f78; color: #9d174d; margin-right: -40px; }
+  .ss-venn-b { background: rgba(15, 86, 94,.14); border: 2px solid #0f565e; color: #5b21b6; }
   .ss-venn-cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
   .ss-venn-col { border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; }
-  .ss-venn-col h4 { margin: 0 0 6px; font-size: 12.5px; color: #c13584; }
+  .ss-venn-col h4 { margin: 0 0 6px; font-size: 12.5px; color: #126f78; }
   .ss-venn-col li { margin: 4px 0 4px 16px; font-size: 13px; }
   .ss-matrix { width: 100%; border-collapse: collapse; }
-  .ss-matrix th { background: linear-gradient(135deg, #42115f, #c13584); color: #fff; padding: 9px 12px; text-align: left; font-size: 13px; }
+  .ss-matrix th { background: linear-gradient(135deg, #42115f, #126f78); color: #fff; padding: 9px 12px; text-align: left; font-size: 13px; }
   .ss-matrix td { border-bottom: 1px solid #e2e8f0; padding: 9px 12px; font-size: 13px; vertical-align: top; }
   .ss-matrix td:first-child { font-weight: 700; }
   .ss-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
   .ss-card { border: 1.5px solid #e9d5ff; border-radius: 14px; overflow: hidden; page-break-inside: avoid; }
   .ss-card-front { padding: 14px; font-weight: 700; background: linear-gradient(135deg, #fff5fb, #faf5ff); }
   .ss-card-back { padding: 12px 14px; font-size: 13.5px; border-top: 1.5px dashed #e9d5ff; }
-  .ss-card-back::before { content: 'Answer'; display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #c13584; margin-bottom: 4px; }
+  .ss-card-back::before { content: 'Answer'; display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #126f78; margin-bottom: 4px; }
   .ss-flip-hint, .ss-answers-toggle, .mm-drag-hint { display: none !important; }
   .ss-q { border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 13px 15px; margin: 0 0 12px; page-break-inside: avoid; }
   .ss-q-text { font-weight: 700; margin-bottom: 8px; }

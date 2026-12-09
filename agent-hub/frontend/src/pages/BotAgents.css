@@ -34,7 +34,7 @@
 }
 
 .bot-sidebar-brand i {
-  color: #d62976;
+  color: #126f78;
   font-size: 1.1rem;
 }
 
@@ -44,10 +44,10 @@
   justify-content: center;
   gap: 0.4rem;
   padding: 0.5rem 0.75rem;
-  border: 1.5px solid #d62976;
+  border: 1.5px solid #126f78;
   border-radius: 10px;
   background: #fff5fb;
-  color: #c13584;
+  color: #126f78;
   font-size: 0.83rem;
   font-weight: 800;
   cursor: pointer;
@@ -55,8 +55,8 @@
 }
 .bot-new-btn:hover {
   background: #fff5fb;
-  border-color: #c13584;
-  box-shadow: 0 0 0 2px rgba(214,41,118,0.25);
+  border-color: #126f78;
+  box-shadow: 0 0 0 2px rgba(18, 111, 120,0.25);
 }
 
 .bot-sidebar-label {
@@ -147,7 +147,7 @@
   gap: 0.5rem;
   margin-bottom: 0.5rem;
   padding: 0.55rem 0.7rem;
-  border: 1.5px solid rgba(214,41,118,0.18);
+  border: 1.5px solid rgba(18, 111, 120,0.18);
   border-radius: 12px;
   background: linear-gradient(135deg, rgba(240,253,250,0.92), rgba(255,255,255,0.84));
   color: #64748b;
@@ -159,7 +159,7 @@
   align-items: center;
   gap: 0.35rem;
   margin-right: auto;
-  color: #c13584;
+  color: #126f78;
   font-weight: 800;
 }
 
@@ -196,7 +196,7 @@
 }
 
 .bot-cloud-row i {
-  color: #d62976;
+  color: #126f78;
 }
 
 .bot-cloud-row input {
@@ -233,7 +233,7 @@
 }
 
 .bot-agents-main .bc-attach-btn.active {
-  color: #d62976;
+  color: #126f78;
   background: #fff5fb;
 }
 
@@ -260,10 +260,10 @@
   height: 62px;
   margin-bottom: 1rem;
   border-radius: 18px;
-  background: linear-gradient(135deg, #d62976, #c13584);
+  background: linear-gradient(135deg, #126f78, #126f78);
   color: #fff;
   font-size: 1.8rem;
-  box-shadow: 0 16px 32px rgba(214,41,118,0.22);
+  box-shadow: 0 16px 32px rgba(18, 111, 120,0.22);
 }
 
 .bot-hero-center h1 {
@@ -331,7 +331,7 @@
 .bot-trigger-inner::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; }
 
 .bot-trigger-kicker {
-  color: #c13584;
+  color: #126f78;
   font-size: 0.72rem;
   font-weight: 900;
   letter-spacing: 0.18em;
@@ -391,7 +391,7 @@
   font-weight: 900;
 }
 
-.bot-trigger-group-title i { color: #d62976; }
+.bot-trigger-group-title i { color: #126f78; }
 .bot-trigger-group-title small { margin-left: auto; color: #94a3b8; }
 
 .bot-trigger-card {
@@ -406,7 +406,7 @@
 
 .bot-trigger-card:hover,
 .bot-trigger-card.active {
-  border-color: rgba(214,41,118,0.42);
+  border-color: rgba(18, 111, 120,0.42);
   background: linear-gradient(135deg, rgba(240,253,250,0.92), rgba(255,255,255,0.84));
   box-shadow: 0 10px 22px rgba(15,23,42,0.07);
 }
@@ -432,7 +432,7 @@
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #d62976, #c13584);
+  background: linear-gradient(135deg, #126f78, #126f78);
   font-size: 1rem;
 }
 
@@ -459,10 +459,10 @@
   height: 28px;
   border: none;
   border-radius: 8px;
-  background: linear-gradient(135deg, #d62976, #c13584);
+  background: linear-gradient(135deg, #126f78, #126f78);
   color: white;
   cursor: pointer;
-  box-shadow: 0 8px 16px rgba(214,41,118,0.18);
+  box-shadow: 0 8px 16px rgba(18, 111, 120,0.18);
 }
 
 .bot-trigger-desc {
@@ -510,12 +510,12 @@
   padding: 0.72rem 1rem;
   border: 0;
   border-radius: 10px;
-  background: linear-gradient(135deg, #d62976, #c13584);
+  background: linear-gradient(135deg, #126f78, #126f78);
   color: #fff;
   font-size: 0.86rem;
   font-weight: 850;
   cursor: pointer;
-  box-shadow: 0 12px 24px rgba(214,41,118,0.2);
+  box-shadow: 0 12px 24px rgba(18, 111, 120,0.2);
 }
 
 
@@ -547,7 +547,7 @@
     gap: 0.45rem;
     max-width: min(220px, calc(100vw - 28px));
     padding: 0.66rem 0.82rem;
-    border: 1px solid rgba(214,41,118,0.18);
+    border: 1px solid rgba(18, 111, 120,0.18);
     border-radius: 999px;
     background: rgba(255,255,255,0.96);
     color: #0f172a;
@@ -558,7 +558,7 @@
   }
 
   .bot-mobile-picker-btn i:first-child {
-    color: #d62976;
+    color: #126f78;
   }
 
   .bot-empty-picker-btn {
@@ -657,13 +657,13 @@
     width: 100%;
     margin: 0.3rem 0 0.7rem;
     padding: 0.48rem 0.62rem;
-    border: 1px solid rgba(214,41,118,0.28);
+    border: 1px solid rgba(18, 111, 120,0.28);
     border-radius: 12px;
     background:
       linear-gradient(#ffffff, #ffffff) padding-box,
-      linear-gradient(135deg, #d62976, #c13584) border-box;
+      linear-gradient(135deg, #126f78, #126f78) border-box;
     color: #0f172a;
-    box-shadow: 0 10px 24px rgba(214,41,118,0.12);
+    box-shadow: 0 10px 24px rgba(18, 111, 120,0.12);
     backdrop-filter: blur(12px);
   }
 
@@ -674,7 +674,7 @@
     width: 22px;
     height: 22px;
     border-radius: 999px;
-    background: linear-gradient(135deg, #d62976, #c13584);
+    background: linear-gradient(135deg, #126f78, #126f78);
     color: #fff;
     font-size: 0.72rem;
   }
@@ -685,7 +685,7 @@
     padding: 0.1rem 0.42rem;
     border-radius: 999px;
     background: linear-gradient(135deg, #f9c5dc, #fff5fb);
-    color: #c13584;
+    color: #126f78;
     text-align: center;
   }
 }
@@ -733,12 +733,12 @@
     width: 100% !important;
     margin: 0.35rem 0 0.75rem !important;
     padding: 0.52rem 0.68rem !important;
-    border: 1.5px solid rgba(214,41,118,0.28) !important;
+    border: 1.5px solid rgba(18, 111, 120,0.28) !important;
     border-radius: 12px !important;
     background:
-      linear-gradient(135deg, rgba(214,41,118,0.14), rgba(214,41,118,0.2)) !important;
+      linear-gradient(135deg, rgba(18, 111, 120,0.14), rgba(18, 111, 120,0.2)) !important;
     color: #075985 !important;
-    box-shadow: 0 12px 26px rgba(214,41,118,0.12) !important;
+    box-shadow: 0 12px 26px rgba(18, 111, 120,0.12) !important;
   }
 
   .bot-mobile-picker-list .bot-trigger-group-title i {
@@ -748,9 +748,9 @@
     align-items: center !important;
     justify-content: center !important;
     border-radius: 8px !important;
-    background: linear-gradient(135deg, #d62976, #c13584) !important;
+    background: linear-gradient(135deg, #126f78, #126f78) !important;
     color: #fff !important;
-    box-shadow: 0 8px 16px rgba(214,41,118,0.22) !important;
+    box-shadow: 0 8px 16px rgba(18, 111, 120,0.22) !important;
   }
 
   .bot-mobile-picker-list .bot-trigger-group-title span {
@@ -761,8 +761,8 @@
   .bot-mobile-picker-list .bot-trigger-group-title small {
     margin-left: auto !important;
     background: #fff !important;
-    color: #c13584 !important;
-    border: 1px solid rgba(214,41,118,0.16) !important;
-    box-shadow: 0 6px 14px rgba(214,41,118,0.08) !important;
+    color: #126f78 !important;
+    border: 1px solid rgba(18, 111, 120,0.16) !important;
+    box-shadow: 0 6px 14px rgba(18, 111, 120,0.08) !important;
   }
 }

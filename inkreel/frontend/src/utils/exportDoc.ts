@@ -6,17 +6,17 @@ const DOC_STYLES = `
   body { margin: 0; padding: 32px; color: #0f172a; font-family: Inter, Arial, sans-serif; line-height: 1.65; background: #f8fafc; }
   main { max-width: 920px; margin: 0 auto; padding: 28px; border: 1px solid #dbe6f3; border-radius: 18px; background: #fff; }
   h1.export-title { margin: 0 0 6px; padding-bottom: 10px; border-bottom: 2px solid #f1f5f9; font-size: 24px; }
-  h2, h3 { margin: 24px 0 14px; padding: 12px 14px; border-radius: 12px; background: linear-gradient(135deg, #0f172a 0%, #42115f 58%, #c13584 100%); color: #fff; font-size: 17px; }
+  h2, h3 { margin: 24px 0 14px; padding: 12px 14px; border-radius: 12px; background: linear-gradient(135deg, #0f172a 0%, #42115f 58%, #126f78 100%); color: #fff; font-size: 17px; }
   h4 { margin: 18px 0 8px; color: #475569; }
   ul, ol { margin: 12px 0; padding-left: 22px; }
   li { margin: 5px 0; }
   table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
-  th { padding: 9px 12px; background: linear-gradient(135deg, #0f172a 0%, #42115f 58%, #c13584 100%); color: #fff; text-align: left; }
+  th { padding: 9px 12px; background: linear-gradient(135deg, #0f172a 0%, #42115f 58%, #126f78 100%); color: #fff; text-align: left; }
   td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
   tr:nth-child(even) td { background: #fafbfc; }
-  code { padding: 2px 6px; border-radius: 5px; background: rgba(214,41,118,0.08); color: #c13584; }
+  code { padding: 2px 6px; border-radius: 5px; background: rgba(18, 111, 120,0.08); color: #126f78; }
   pre { overflow-x: auto; padding: 16px; border-radius: 12px; background: #0f172a; color: #fff; }
-  blockquote { margin: 14px 0; padding: 10px 14px; border-left: 3px solid #d62976; background: rgba(214,41,118,0.06); }
+  blockquote { margin: 14px 0; padding: 10px 14px; border-left: 3px solid #126f78; background: rgba(18, 111, 120,0.06); }
   .export-meta { margin: 0 0 20px; color: #64748b; font-size: 13px; }
   /* Hide interactive chrome that may be copied in from the app's result DOM. */
   button, .export-btns, .st-btn, .doc-copy-btn { display: none !important; }

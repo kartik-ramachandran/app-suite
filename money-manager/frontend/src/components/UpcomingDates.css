@@ -62,7 +62,7 @@
   transition: background 0.15s ease;
 }
 
-.upc-link:hover { background: rgba(214, 41, 118, 0.06); }
+.upc-link:hover { background: rgba(18, 111, 120, 0.06); }
 
 .upc-icon {
   display: flex;
@@ -72,8 +72,8 @@
   height: 30px;
   flex-shrink: 0;
   border-radius: 8px;
-  background: rgba(214, 41, 118, 0.1);
-  color: #d62976;
+  background: rgba(18, 111, 120, 0.1);
+  color: #126f78;
   font-size: 0.95rem;
 }
 

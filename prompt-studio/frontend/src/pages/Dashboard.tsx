@@ -50,18 +50,18 @@ interface TopPromptPerformer {
 type QuickFilter = 'all' | 'favorites' | 'recent' | 'shared'
 
 const CATEGORY_STYLES: Record<string, { bg: string; icon: string }> = {
-  'Marketing': { bg: '#833ab4', icon: 'megaphone-fill' },
+  'Marketing': { bg: '#0f565e', icon: 'megaphone-fill' },
   'Development': { bg: '#3b82f6', icon: 'code-slash' },
   'Research': { bg: '#f59e0b', icon: 'search' },
   'Writing': { bg: '#10b981', icon: 'pen-fill' },
   'Analysis': { bg: '#f97316', icon: 'graph-up' },
-  'Product': { bg: '#d62976', icon: 'box' },
-  'Support': { bg: '#833ab4', icon: 'headset' },
+  'Product': { bg: '#126f78', icon: 'box' },
+  'Support': { bg: '#0f565e', icon: 'headset' },
   'Design': { bg: '#ec4899', icon: 'palette-fill' },
   'Imported': { bg: '#64748b', icon: 'file-earmark-text' },
 }
 const getCategoryStyle = (cat: string) =>
-  CATEGORY_STYLES[cat] || { bg: '#833ab4', icon: 'stars' }
+  CATEGORY_STYLES[cat] || { bg: '#0f565e', icon: 'stars' }
 
 const STYLES = ['Professional', 'Creative', 'Technical', 'Casual', 'Academic']
 const SUGGESTION_MODE_COPY: Record<'Intent' | 'Goals', { title: string; optionLabel: string; description: string; placeholder: string }> = {
@@ -594,10 +594,10 @@ function Dashboard() {
       display: 'flex', alignItems: 'center', gap: effectiveSidebarCollapsed ? 0 : 10, width: '100%',
       justifyContent: effectiveSidebarCollapsed ? 'center' : 'flex-start',
       padding: effectiveSidebarCollapsed ? '10px 0' : '9px 12px', border: 'none', borderRadius: 10, cursor: 'pointer',
-      background: active ? 'linear-gradient(135deg, #833ab4 0%, #833ab4 100%)' : 'transparent',
+      background: active ? 'linear-gradient(135deg, #0f565e 0%, #0f565e 100%)' : 'transparent',
       color: active ? '#fff' : 'var(--pg-text)', fontSize: '0.875rem',
       fontWeight: active ? 600 : 400, textAlign: 'left', transition: 'all 0.15s',
-      boxShadow: active ? '0 2px 8px rgba(131,58,180,0.3)' : 'none'
+      boxShadow: active ? '0 2px 8px rgba(15, 86, 94,0.3)' : 'none'
     }}
       title={label}
       onMouseEnter={e => { if (!active) (e.currentTarget as HTMLButtonElement).style.background = 'var(--pg-bg-secondary)' }}
@@ -623,11 +623,11 @@ function Dashboard() {
     const isSelected = selectedPrompts.includes(prompt.id)
     return (
       <div style={{
-        padding: '11px 12px', border: `1.5px solid ${isSelected ? '#833ab4' : '#d1d5db'}`,
+        padding: '11px 12px', border: `1.5px solid ${isSelected ? '#0f565e' : '#d1d5db'}`,
         borderRadius: 10, cursor: 'pointer', transition: 'all 0.15s',
-        background: isSelected ? 'rgba(131,58,180,0.04)' : 'var(--pg-bg-secondary)'
+        background: isSelected ? 'rgba(15, 86, 94,0.04)' : 'var(--pg-bg-secondary)'
       }}
-        onMouseEnter={e => { const d = e.currentTarget as HTMLDivElement; if (!isSelected) { d.style.borderColor = '#833ab4'; d.style.background = 'rgba(131,58,180,0.03)' } }}
+        onMouseEnter={e => { const d = e.currentTarget as HTMLDivElement; if (!isSelected) { d.style.borderColor = '#0f565e'; d.style.background = 'rgba(15, 86, 94,0.03)' } }}
         onMouseLeave={e => { const d = e.currentTarget as HTMLDivElement; if (!isSelected) { d.style.borderColor = '#d1d5db'; d.style.background = 'var(--pg-bg-secondary)' } }}
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}>
@@ -648,7 +648,7 @@ function Dashboard() {
               <span style={{ fontWeight: 600, fontSize: '0.865rem', color: 'var(--pg-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
                 {prompt.name}
               </span>
-              {prompt.currentVersion && <span style={{ fontSize: '0.64rem', fontWeight: 700, color: '#833ab4', border: '1px solid #ddd6fe', borderRadius: 20, padding: '1px 6px', background: '#f5f3ff', flexShrink: 0 }}>v{prompt.currentVersion}</span>}
+              {prompt.currentVersion && <span style={{ fontSize: '0.64rem', fontWeight: 700, color: '#0f565e', border: '1px solid #ddd6fe', borderRadius: 20, padding: '1px 6px', background: '#f5f3ff', flexShrink: 0 }}>v{prompt.currentVersion}</span>}
               {prompt.approvalStatus && <span style={{ fontSize: '0.64rem', fontWeight: 700, color: prompt.approvalStatus === 'approved' ? '#16a34a' : '#b45309', border: '1px solid #fde68a', borderRadius: 20, padding: '1px 6px', background: '#fffbeb', flexShrink: 0 }}>{prompt.approvalStatus}</span>}
               <span style={{
                 fontSize: '0.68rem', fontWeight: 600, color: '#16a34a',
@@ -709,7 +709,7 @@ function Dashboard() {
             </div>
             <div className="modal-body">
               {collections.length === 0 ? (
-                <p style={{ color: '#64748b', margin: 0 }}>No collections yet. <a href="/collections" style={{ color: '#d62976' }}>Create one first.</a></p>
+                <p style={{ color: '#64748b', margin: 0 }}>No collections yet. <a href="/collections" style={{ color: '#126f78' }}>Create one first.</a></p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   {collections.map(c => (
@@ -807,18 +807,18 @@ function Dashboard() {
                   display: 'flex', alignItems: 'center', gap: effectiveSidebarCollapsed ? 0 : 9, width: '100%',
                   justifyContent: effectiveSidebarCollapsed ? 'center' : 'flex-start',
                   padding: effectiveSidebarCollapsed ? '10px 0' : '8px 12px', border: 'none', borderRadius: 8, cursor: 'pointer',
-                  background: isA ? 'rgba(214,41,118,0.1)' : 'transparent',
-                  color: isA ? '#d62976' : 'var(--pg-text)', fontSize: '0.855rem', fontWeight: isA ? 600 : 400, textAlign: 'left'
+                  background: isA ? 'rgba(18, 111, 120,0.1)' : 'transparent',
+                  color: isA ? '#126f78' : 'var(--pg-text)', fontSize: '0.855rem', fontWeight: isA ? 600 : 400, textAlign: 'left'
                 }}
                   title="All Prompts"
-                  onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = isA ? 'rgba(214,41,118,0.1)' : 'var(--pg-bg-secondary)' }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = isA ? 'rgba(214,41,118,0.1)' : 'transparent' }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = isA ? 'rgba(18, 111, 120,0.1)' : 'var(--pg-bg-secondary)' }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = isA ? 'rgba(18, 111, 120,0.1)' : 'transparent' }}
                 >
-                  <PhosphorIcon className="bi bi-folder2-open" style={{ color: '#d62976', fontSize: '0.85rem' }} />
+                  <PhosphorIcon className="bi bi-folder2-open" style={{ color: '#126f78', fontSize: '0.85rem' }} />
                   {!effectiveSidebarCollapsed && (
                     <>
                       <span style={{ flex: 1 }}>All Prompts</span>
-                      <span style={{ fontSize: '0.73rem', color: isA ? '#d62976' : 'var(--pg-text-light)' }}>{prompts.length}</span>
+                      <span style={{ fontSize: '0.73rem', color: isA ? '#126f78' : 'var(--pg-text-light)' }}>{prompts.length}</span>
                     </>
                   )}
                 </button>
@@ -997,17 +997,17 @@ function Dashboard() {
                     <div style={{
                       width: 34, height: 34, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
                       fontWeight: 700, fontSize: '0.9rem', marginBottom: 6, flexShrink: 0,
-                      background: wizardStep >= step.n ? '#833ab4' : 'transparent',
+                      background: wizardStep >= step.n ? '#0f565e' : 'transparent',
                       color: wizardStep >= step.n ? '#fff' : '#9ca3af',
                       border: wizardStep >= step.n ? 'none' : '2px solid #d1d5db'
                     }}>
                       {wizardStep > step.n ? <PhosphorIcon className="bi bi-check-lg" /> : step.n}
                     </div>
-                    <span style={{ fontSize: '0.82rem', fontWeight: wizardStep === step.n ? 700 : 400, color: wizardStep >= step.n ? '#833ab4' : '#9ca3af', textAlign: 'center' }}>{step.label}</span>
+                    <span style={{ fontSize: '0.82rem', fontWeight: wizardStep === step.n ? 700 : 400, color: wizardStep >= step.n ? '#0f565e' : '#9ca3af', textAlign: 'center' }}>{step.label}</span>
                     <span style={{ fontSize: '0.72rem', color: '#9ca3af', textAlign: 'center', marginTop: 2 }}>{step.sub}</span>
                   </div>
                   {!isMobile && i < 2 && (
-                    <div style={{ height: 1, background: wizardStep > step.n ? '#833ab4' : '#d1d5db', flex: 0, width: 40, flexShrink: 0, marginTop: 17 }} />
+                    <div style={{ height: 1, background: wizardStep > step.n ? '#0f565e' : '#d1d5db', flex: 0, width: 40, flexShrink: 0, marginTop: 17 }} />
                   )}
                 </div>
               ))}
@@ -1106,7 +1106,7 @@ function Dashboard() {
                 {/* Section 1: Describe Your Request */}
                 <div style={{ border: '1.5px solid #d1d5db', borderRadius: 12, padding: '18px 20px', marginBottom: 16, background: 'var(--pg-bg-secondary)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-                    <div style={{ width: 24, height: 24, borderRadius: '50%', background: '#833ab4', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0 }}>1</div>
+                    <div style={{ width: 24, height: 24, borderRadius: '50%', background: '#0f565e', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0 }}>1</div>
                     <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--pg-text)' }}>Describe Your Request</span>
                   </div>
                   {/* Prompt Name */}
@@ -1122,10 +1122,10 @@ function Dashboard() {
                         border: '1.5px solid #d1d5db', background: 'var(--pg-bg)',
                         color: 'var(--pg-text)', fontSize: '0.875rem', boxSizing: 'border-box', outline: 'none', fontFamily: 'inherit'
                       }}
-                      onFocus={e => (e.target as HTMLInputElement).style.borderColor = '#833ab4'}
+                      onFocus={e => (e.target as HTMLInputElement).style.borderColor = '#0f565e'}
                       onBlur={e => (e.target as HTMLInputElement).style.borderColor = '#d1d5db'}
                     />
-                    <p style={{ margin: '4px 0 0', fontSize: '0.72rem', color: '#833ab4' }}>
+                    <p style={{ margin: '4px 0 0', fontSize: '0.72rem', color: '#0f565e' }}>
                       Tip: use folder/name (e.g. marketing/email-reply) to organise into folders
                     </p>
                   </div>
@@ -1144,7 +1144,7 @@ function Dashboard() {
                           border: '1.5px solid #d1d5db', background: 'var(--pg-bg)',
                           color: 'var(--pg-text)', fontSize: '0.85rem', boxSizing: 'border-box', outline: 'none', fontFamily: 'inherit'
                         }}
-                        onFocus={e => (e.target as HTMLInputElement).style.borderColor = '#833ab4'}
+                        onFocus={e => (e.target as HTMLInputElement).style.borderColor = '#0f565e'}
                         onBlur={e => (e.target as HTMLInputElement).style.borderColor = '#d1d5db'}
                       />
                     </div>
@@ -1169,7 +1169,7 @@ function Dashboard() {
                       </p>
                     </div>
                   </div>
-                  <p style={{ margin: '8px 0 0', fontSize: '0.72rem', color: '#833ab4' }}>
+                  <p style={{ margin: '8px 0 0', fontSize: '0.72rem', color: '#0f565e' }}>
                     <PhosphorIcon className="bi bi-stars" /> AI will suggest personas when you generate suggestions
                   </p>
                 </div>
@@ -1201,7 +1201,7 @@ function Dashboard() {
                       border: `2px dashed ${isDragOver ? 'var(--pg-accent)' : '#c4c9d4'}`,
                       borderRadius: 10, padding: wizardFiles.length ? '10px 14px' : '18px 14px',
                       cursor: 'pointer', textAlign: 'center', transition: 'all 0.15s',
-                      background: isDragOver ? 'rgba(131,58,180,0.04)' : 'transparent'
+                      background: isDragOver ? 'rgba(15, 86, 94,0.04)' : 'transparent'
                     }}
                   >
                     {wizardFiles.length === 0 ? (
@@ -1248,13 +1248,13 @@ function Dashboard() {
                               maxWidth: '100%',
                               padding: '5px 28px 5px 10px', borderRadius: 6, fontSize: '0.78rem', fontWeight: 600,
                               border: '1.5px solid #d1d5db', background: 'var(--pg-bg)',
-                              color: '#833ab4', appearance: 'none', cursor: 'pointer', outline: 'none'
+                              color: '#0f565e', appearance: 'none', cursor: 'pointer', outline: 'none'
                             }}
                           >
                             <option value="Intent">{SUGGESTION_MODE_COPY.Intent.optionLabel}</option>
                             <option value="Goals">{SUGGESTION_MODE_COPY.Goals.optionLabel}</option>
                           </select>
-                          <PhosphorIcon className="bi bi-chevron-down" style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: '#833ab4', fontSize: '0.65rem' }} />
+                          <PhosphorIcon className="bi bi-chevron-down" style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: '#0f565e', fontSize: '0.65rem' }} />
                         </div>
                       </div>
                     </div>
@@ -1286,10 +1286,10 @@ function Dashboard() {
                   style={{
                     width: '100%', padding: '13px 20px', border: 'none', borderRadius: 10,
                     cursor: wizardIntent.trim() && !loadingSuggestions ? 'pointer' : 'not-allowed',
-                    background: wizardIntent.trim() && !loadingSuggestions ? 'linear-gradient(135deg, #833ab4 0%, #fa7e1e 100%)' : '#d1d5db',
+                    background: wizardIntent.trim() && !loadingSuggestions ? 'linear-gradient(135deg, #0f565e 0%, #158a92 100%)' : '#d1d5db',
                     color: '#fff', fontSize: '0.95rem', fontWeight: 700,
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                    boxShadow: wizardIntent.trim() && !loadingSuggestions ? '0 4px 14px rgba(131,58,180,0.35)' : 'none', transition: 'opacity 0.15s'
+                    boxShadow: wizardIntent.trim() && !loadingSuggestions ? '0 4px 14px rgba(15, 86, 94,0.35)' : 'none', transition: 'opacity 0.15s'
                   }}
                   onMouseEnter={e => { if (!loadingSuggestions) (e.currentTarget as HTMLButtonElement).style.opacity = '0.9' }}
                   onMouseLeave={e => (e.currentTarget as HTMLButtonElement).style.opacity = '1'}
@@ -1322,7 +1322,7 @@ function Dashboard() {
               {wizardPersonaLenses.length > 0 && (
                 <div style={{ border: '1.5px solid #d1d5db', borderRadius: 12, padding: '16px 20px', marginBottom: 16, background: 'var(--pg-bg-secondary)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                    <PhosphorIcon className="bi bi-person-bounding-box" style={{ color: '#833ab4', fontSize: '1rem' }} />
+                    <PhosphorIcon className="bi bi-person-bounding-box" style={{ color: '#0f565e', fontSize: '1rem' }} />
                     <span style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--pg-text)' }}>Choose a Persona</span>
                     <span style={{ fontSize: '0.75rem', color: 'var(--pg-text-light)', marginLeft: 4 }}>AI-suggested for your intent</span>
                   </div>
@@ -1335,12 +1335,12 @@ function Dashboard() {
                       onClick={() => setWizardSelectedPersonaId('default')}
                       style={{
                         padding: '10px 12px', borderRadius: 8, cursor: 'pointer',
-                        border: `1.5px solid ${wizardSelectedPersonaId === 'default' ? '#833ab4' : '#d1d5db'}`,
-                        background: wizardSelectedPersonaId === 'default' ? 'rgba(131,58,180,0.07)' : 'var(--pg-bg)',
+                        border: `1.5px solid ${wizardSelectedPersonaId === 'default' ? '#0f565e' : '#d1d5db'}`,
+                        background: wizardSelectedPersonaId === 'default' ? 'rgba(15, 86, 94,0.07)' : 'var(--pg-bg)',
                       }}
                     >
                       <div style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#833ab4', textTransform: 'uppercase', marginBottom: 3 }}>Default</div>
+                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#0f565e', textTransform: 'uppercase', marginBottom: 3 }}>Default</div>
                         <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--pg-text)', marginBottom: 4 }}>Balanced AI</div>
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--pg-text-light)', lineHeight: 1.4, textAlign: 'left' }}>Let the AI infer the best approach from your intent.</div>
@@ -1354,12 +1354,12 @@ function Dashboard() {
                         onClick={() => setWizardSelectedPersonaId(lens.id)}
                         style={{
                           padding: '10px 12px', borderRadius: 8, cursor: 'pointer',
-                          border: `1.5px solid ${wizardSelectedPersonaId === lens.id ? '#833ab4' : '#d1d5db'}`,
-                          background: wizardSelectedPersonaId === lens.id ? 'rgba(131,58,180,0.07)' : 'var(--pg-bg)',
+                          border: `1.5px solid ${wizardSelectedPersonaId === lens.id ? '#0f565e' : '#d1d5db'}`,
+                          background: wizardSelectedPersonaId === lens.id ? 'rgba(15, 86, 94,0.07)' : 'var(--pg-bg)',
                         }}
                       >
                         <div style={{ textAlign: 'center' }}>
-                          <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#833ab4', textTransform: 'uppercase', marginBottom: 3 }}>{lens.category}</div>
+                          <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#0f565e', textTransform: 'uppercase', marginBottom: 3 }}>{lens.category}</div>
                           <div style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--pg-text)', marginBottom: 4 }}>{lens.title}</div>
                         </div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--pg-text-light)', lineHeight: 1.4, textAlign: 'left' }}>{lens.description}</div>
@@ -1370,7 +1370,7 @@ function Dashboard() {
               )}
               <div style={{ border: '1.5px solid #d1d5db', borderRadius: 12, padding: '18px 20px', background: 'var(--pg-bg-secondary)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-                  <div style={{ width: 24, height: 24, borderRadius: '50%', background: '#833ab4', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0 }}>2</div>
+                  <div style={{ width: 24, height: 24, borderRadius: '50%', background: '#0f565e', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0 }}>2</div>
                   <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--pg-text)' }}>Select Your Goals</span>
                   <span style={{ marginLeft: 'auto', fontSize: '0.78rem', color: 'var(--pg-text-light)' }}>{wizardSelectedGoals.length} selected</span>
                 </div>
@@ -1384,11 +1384,11 @@ function Dashboard() {
                       <label key={i} style={{
                         display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer',
                         padding: '10px 12px', borderRadius: 8,
-                        border: `1.5px solid ${sel ? '#833ab4' : '#d1d5db'}`,
-                        background: sel ? 'rgba(131,58,180,0.05)' : 'var(--pg-bg)',
+                        border: `1.5px solid ${sel ? '#0f565e' : '#d1d5db'}`,
+                        background: sel ? 'rgba(15, 86, 94,0.05)' : 'var(--pg-bg)',
                         transition: 'all 0.15s'
                       }}>
-                        <input type="checkbox" checked={sel} onChange={() => setWizardSelectedGoals(prev => sel ? prev.filter(g => g !== goal) : [...prev, goal])} style={{ marginTop: 2, accentColor: '#833ab4', flexShrink: 0 }} />
+                        <input type="checkbox" checked={sel} onChange={() => setWizardSelectedGoals(prev => sel ? prev.filter(g => g !== goal) : [...prev, goal])} style={{ marginTop: 2, accentColor: '#0f565e', flexShrink: 0 }} />
                         <span style={{ fontSize: '0.87rem', color: 'var(--pg-text)', lineHeight: 1.45 }}>
                           <span style={{ fontWeight: 600, color: 'var(--pg-text-light)', marginRight: 6 }}>{i + 1}.</span>{goal}
                         </span>
@@ -1404,7 +1404,7 @@ function Dashboard() {
                     onChange={e => setWizardAdditionalContext(e.target.value)}
                     placeholder="Any extra context or constraints..."
                     style={{ width: '100%', padding: '9px 12px', borderRadius: 8, border: '1.5px solid #d1d5db', background: 'var(--pg-bg)', color: 'var(--pg-text)', fontSize: '0.875rem', boxSizing: 'border-box', outline: 'none', fontFamily: 'inherit' }}
-                    onFocus={e => (e.target as HTMLInputElement).style.borderColor = '#833ab4'}
+                    onFocus={e => (e.target as HTMLInputElement).style.borderColor = '#0f565e'}
                     onBlur={e => (e.target as HTMLInputElement).style.borderColor = '#d1d5db'}
                   />
                 </div>
@@ -1418,10 +1418,10 @@ function Dashboard() {
                     style={{
                       flex: 1, padding: '10px 20px', border: 'none', borderRadius: 8,
                       cursor: wizardSelectedGoals.length && !generatingPrompt ? 'pointer' : 'not-allowed',
-                      background: wizardSelectedGoals.length ? 'linear-gradient(135deg, #833ab4 0%, #fa7e1e 100%)' : '#d1d5db',
+                      background: wizardSelectedGoals.length ? 'linear-gradient(135deg, #0f565e 0%, #158a92 100%)' : '#d1d5db',
                       color: '#fff', fontSize: '0.9rem', fontWeight: 700,
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                      boxShadow: wizardSelectedGoals.length ? '0 4px 14px rgba(131,58,180,0.35)' : 'none',
+                      boxShadow: wizardSelectedGoals.length ? '0 4px 14px rgba(15, 86, 94,0.35)' : 'none',
                       opacity: generatingPrompt ? 0.8 : 1
                     }}
                   >
@@ -1451,7 +1451,7 @@ function Dashboard() {
                           background: 'var(--pg-bg)', color: 'var(--pg-text)', fontSize: '0.875rem',
                           boxSizing: 'border-box', outline: 'none', fontFamily: 'inherit'
                         }}
-                        onFocus={e => (e.target as HTMLInputElement).style.borderColor = '#833ab4'}
+                        onFocus={e => (e.target as HTMLInputElement).style.borderColor = '#0f565e'}
                         onBlur={e => (e.target as HTMLInputElement).style.borderColor = !wizardName.trim() ? '#f87171' : '#d1d5db'}
                       />
                     </div>
@@ -1467,7 +1467,7 @@ function Dashboard() {
                           border: '1.5px solid #d1d5db', background: 'var(--pg-bg)',
                           color: 'var(--pg-text)', fontSize: '0.875rem', boxSizing: 'border-box', outline: 'none', fontFamily: 'inherit'
                         }}
-                        onFocus={e => (e.target as HTMLInputElement).style.borderColor = '#833ab4'}
+                        onFocus={e => (e.target as HTMLInputElement).style.borderColor = '#0f565e'}
                         onBlur={e => (e.target as HTMLInputElement).style.borderColor = '#d1d5db'}
                       />
                     </div>
@@ -1477,7 +1477,7 @@ function Dashboard() {
                 {/* Generated prompt */}
                 <div style={{ border: '1.5px solid #d1d5db', borderRadius: 12, padding: '16px 20px', marginBottom: 16, background: 'var(--pg-bg-secondary)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                    <div style={{ width: 24, height: 24, borderRadius: '50%', background: '#833ab4', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0 }}>3</div>
+                    <div style={{ width: 24, height: 24, borderRadius: '50%', background: '#0f565e', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, flexShrink: 0 }}>3</div>
                     <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--pg-text)' }}>{editingPromptId !== null ? 'Edit Your Prompt' : 'Your Generated Prompt'}</span>
                     <button
                       onClick={async () => { try { await navigator.clipboard.writeText(wizardGeneratedContent); showToast('Copied!') } catch { showToast('Failed to copy') } }}
@@ -1496,7 +1496,7 @@ function Dashboard() {
                       color: 'var(--pg-text)', fontSize: '0.875rem', resize: 'vertical',
                       fontFamily: 'inherit', lineHeight: 1.6, boxSizing: 'border-box', outline: 'none'
                     }}
-                    onFocus={e => (e.target as HTMLTextAreaElement).style.borderColor = '#833ab4'}
+                    onFocus={e => (e.target as HTMLTextAreaElement).style.borderColor = '#0f565e'}
                     onBlur={e => (e.target as HTMLTextAreaElement).style.borderColor = '#d1d5db'}
                   />
                   <p style={{ margin: '6px 0 0', fontSize: '0.75rem', color: 'var(--pg-text-light)' }}>

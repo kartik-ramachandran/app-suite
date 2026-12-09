@@ -18,3 +18,17 @@ appsettings.Production.json
 *.user
 .vs/
 .idea/
+
+# These two hold only defaults (no keys) and the apps need them
+!pdf-services/backend/PdfAI.API/appsettings.json
+!signature-studio/backend/SignatureStudio.Api/appsettings.json
+
+# keys — never commit (EMMD Studio makes its own sealing key on first run)
+*.pem
+*.key
+*.pfx
+*.p12
+
+# launcher build output and generated icons
+launcher/dist/
+launcher/renderer/vendor/

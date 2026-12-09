@@ -673,12 +673,12 @@ export default function LifeTracker() {
       )}
 
       <section className="life-metrics-grid">
-        <Metric label="Life score" value={summary.stats.lifeScore ? `${summary.stats.lifeScore}/10` : 'Start'} icon="bi-stars" accent="#f17855" />
+        <Metric label="Life score" value={summary.stats.lifeScore ? `${summary.stats.lifeScore}/10` : 'Start'} icon="bi-stars" accent="#158a92" />
         <Metric label="Mood avg" value={`${summary.stats.avgMood || 0}/10`} icon="bi-emoji-smile" accent="#f59e0b" />
-        <Metric label="Focus avg" value={`${summary.stats.avgFocus || 0}/10`} icon="bi-bullseye" accent="#a93727" />
-        <Metric label="Exercise" value={`${Math.round(summary.stats.exerciseMinutes / 60)}h`} icon="bi-lightning-charge" accent="#bd3e2b" />
-        <Metric label="Screen time" value={`${Math.round(summary.stats.screenMinutes / 60)}h`} icon="bi-phone" accent="#e4573d" />
-        <Metric label="People to ping" value={summary.stats.staleRelationships.toString()} icon="bi-people" accent="#f17855" />
+        <Metric label="Focus avg" value={`${summary.stats.avgFocus || 0}/10`} icon="bi-bullseye" accent="#0f565e" />
+        <Metric label="Exercise" value={`${Math.round(summary.stats.exerciseMinutes / 60)}h`} icon="bi-lightning-charge" accent="#0f565e" />
+        <Metric label="Screen time" value={`${Math.round(summary.stats.screenMinutes / 60)}h`} icon="bi-phone" accent="#126f78" />
+        <Metric label="People to ping" value={summary.stats.staleRelationships.toString()} icon="bi-people" accent="#158a92" />
       </section>
 
       <section className="life-dashboard" data-active={tab}>
@@ -1117,11 +1117,11 @@ function buildTrends(checkIns: LifeCheckIn[]) {
   const fallback = Array.from({ length: 8 }, () => 0)
   return [
     { label: 'Mood', values: recent.map(x => x.mood), color: '#f59e0b', max: 10 },
-    { label: 'Energy', values: recent.map(x => x.energy), color: '#f17855', max: 10 },
-    { label: 'Focus', values: recent.map(x => x.focus), color: '#a93727', max: 10 },
-    { label: 'Sleep', values: recent.map(x => x.sleepHours), color: '#e4573d', max: 10 },
-    { label: 'Movement', values: recent.map(x => x.exerciseMinutes), color: '#bd3e2b', max: Math.max(60, ...recent.map(x => x.exerciseMinutes), 1) },
-    { label: 'Screen', values: recent.map(x => Math.round(x.screenMinutes / 60)), color: '#e4573d', max: Math.max(8, ...recent.map(x => Math.round(x.screenMinutes / 60)), 1) },
+    { label: 'Energy', values: recent.map(x => x.energy), color: '#158a92', max: 10 },
+    { label: 'Focus', values: recent.map(x => x.focus), color: '#0f565e', max: 10 },
+    { label: 'Sleep', values: recent.map(x => x.sleepHours), color: '#126f78', max: 10 },
+    { label: 'Movement', values: recent.map(x => x.exerciseMinutes), color: '#0f565e', max: Math.max(60, ...recent.map(x => x.exerciseMinutes), 1) },
+    { label: 'Screen', values: recent.map(x => Math.round(x.screenMinutes / 60)), color: '#126f78', max: Math.max(8, ...recent.map(x => Math.round(x.screenMinutes / 60)), 1) },
   ].map(trend => ({ ...trend, values: trend.values.length ? trend.values : fallback }))
 }
 
@@ -1143,10 +1143,10 @@ function buildAreaScores(summary: LifeSummary) {
   const activeByArea = (area: string) => summary.goals.filter(x => x.status === 'active' && x.area === area).length
   const relationshipScore = Math.max(1, Math.min(10, 10 - summary.stats.staleRelationships * 2))
   return [
-    { label: 'Health', score: latest ? Math.round(((latest.sleepHours / 8) * 4 + latest.energy * 0.35 + Math.min(10, latest.exerciseMinutes / 6) * 0.25)) : 5, color: '#f17855' },
-    { label: 'Work', score: latest ? latest.focus : 5, color: '#a93727' },
-    { label: 'Relationships', score: relationshipScore, color: '#f17855' },
+    { label: 'Health', score: latest ? Math.round(((latest.sleepHours / 8) * 4 + latest.energy * 0.35 + Math.min(10, latest.exerciseMinutes / 6) * 0.25)) : 5, color: '#158a92' },
+    { label: 'Work', score: latest ? latest.focus : 5, color: '#0f565e' },
+    { label: 'Relationships', score: relationshipScore, color: '#158a92' },
     { label: 'Money', score: latest ? Math.max(1, Math.min(10, Math.round(10 - Number(latest.moneySpent || 0) / 50))) : 6, color: '#f59e0b' },
-    { label: 'Growth', score: Math.max(1, Math.min(10, 5 + activeByArea('Growth') + summary.stats.completedGoals)), color: '#a93727' },
+    { label: 'Growth', score: Math.max(1, Math.min(10, 5 + activeByArea('Growth') + summary.stats.completedGoals)), color: '#0f565e' },
   ]
 }

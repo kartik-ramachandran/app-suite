@@ -6,7 +6,7 @@
   color: var(--text-secondary, #475569); font-size: 0.82rem; font-weight: 600; font-family: inherit;
   cursor: pointer; transition: border-color .15s, color .15s, transform .12s;
 }
-.export-btn:hover { border-color: #d62976; color: #d62976; transform: translateY(-1px); }
+.export-btn:hover { border-color: #126f78; color: #126f78; transform: translateY(-1px); }
 .export-btn i { font-size: 0.95rem; }
 .export-btns-sm .export-btn { padding: 5px 10px; font-size: 0.76rem; }
 .export-btn:disabled { opacity: 0.7; cursor: default; }

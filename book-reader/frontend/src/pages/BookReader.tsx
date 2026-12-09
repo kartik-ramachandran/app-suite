@@ -99,7 +99,7 @@ const PAGE = 200
 
 /** Colour per speaker so the eye can follow who is talking without reading names. */
 const SPEAKER_COLOURS = [
-  '#d62976', '#0369a1', '#15803d', '#b45309',
+  '#126f78', '#0369a1', '#15803d', '#b45309',
   '#7c3aed', '#be185d', '#0f766e', '#c2410c',
 ]
 

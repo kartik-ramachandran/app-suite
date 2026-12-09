@@ -1,25 +1,106 @@
-# App Suite
+<p align="center"><img src="docs/screenshots/atrium-logo.png" alt="Atrium" width="420"></p>
 
-**Website:** https://kartik-ramachandran.github.io/app-suite/
+# Atrium — 30 AI apps on your own computer
 
-28 standalone apps — each a full stack of its own (React + Vite frontend,
-.NET 8 backend) — plus **App Launcher**, a desktop app that starts and stops
-them and lets you chat with the Claude CLI on your computer (or from your phone
-on the same Wi-Fi).
+**Atrium** is a desktop app that holds a suite of 30 AI apps in one window: PDF
+tools with OCR, email signatures, a pantry and recipe manager, a plant doctor,
+study tools, a research lab and more. It opens them, keeps them ready, and gives
+them AI from the service you choose — **Claude** (your Claude Code sign-in, or an
+API key), **OpenAI**, **Azure OpenAI**, or a **free model on your own computer
+through [Ollama](https://ollama.com)**.
 
-Every app:
+Everything runs on your computer. The apps only answer on this machine, and
+your documents and data stay here; the only thing sent anywhere is what you
+ask the AI service you picked (nothing at all with Ollama).
 
-- runs on **Claude**, **Azure OpenAI** or **OpenAI** — bring your own key — or **free on your own
-  computer with [Ollama](https://ollama.com)**, with no key at all;
-- has a **local mode** with no sign-in for running on your own machine
-  (it only answers on that machine, enforced in code);
-- is independent: nothing is shared between apps at runtime.
+![Atrium, with every app ready](docs/screenshots/atrium.png)
 
-## Quick start
+## Download
 
-You need [Node.js](https://nodejs.org) (20+) and the
-[.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0). For the
-Claude chat in the launcher, also [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
+**[Download Atrium for Windows](https://github.com/kartik-ramachandran/app-suite/releases/latest)** — run `Atrium-Setup-1.0.0.exe`.
+
+- It installs for your user only (no administrator rights needed) and adds
+  Atrium to the Start menu.
+- The installer isn't code-signed yet, so Windows SmartScreen may say it
+  "protected your PC": choose **More info → Run anyway**.
+- On first start Atrium checks for what the apps need — the
+  [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), the
+  [.NET 8 runtime](https://dotnet.microsoft.com/download/dotnet/8.0) and
+  [Node.js](https://nodejs.org/en/download) 20 or newer — and links to anything
+  missing. Then it sets up every app in the background (a few minutes the first
+  time), and **Open** is instant from then on.
+
+Then choose your AI in **Settings**:
+
+| Choice | What you need |
+|---|---|
+| **Claude on this computer** | [Claude Code](https://claude.com/claude-code) installed and signed in. Atrium finds it — no key. |
+| **Claude** with a key | An Anthropic API key |
+| **OpenAI** | An OpenAI API key |
+| **Azure OpenAI** | Your Azure endpoint, key and deployment |
+| **Ollama** | [Ollama](https://ollama.com) running, with a model pulled (e.g. `ollama pull llama3.2`). Free; nothing leaves your computer. |
+
+You can set several; the preferred one answers first and the others step in if
+it's unavailable. Keys are kept on your computer only.
+
+## What Atrium does
+
+- **One click.** Press **Open** and the app opens in a tab inside Atrium,
+  ready to use. Apps stay ready in the background; **Close** (↻) closes an app
+  and starts it again fresh, and an app that crashes is restarted by itself.
+- **Plain language.** No ports or logs in your face. If something's missing,
+  Atrium says what in plain words, with a download link.
+- **Claude chat.** Ask how any app works, or let Claude change an app for you,
+  through the Claude Code on your computer.
+- **From your phone.** Pair your phone on the same Wi-Fi to see the apps and
+  talk to Claude from there.
+- **Tray, sign-in start and notifications**, all optional in Settings.
+
+## The apps
+
+| App | What it does |
+|---|---|
+| **Travel Manager** | Trip planning, flight prices and live travel intel, with wardrobe-aware packing lists. |
+| **Wardrobe Manager** | Catalogue clothes from photos, get outfits for the weather, build packing lists. |
+| **InkReel** | Napkin-style visual documents, plus Video Studio: documents into narrated videos. |
+| **Kitchen Manager** | Your pantry, your recipes, and allergy-aware cooking in one place. |
+| **Money Manager** | Bills, receipts, expenses, and warranties — snapped once and tracked for you. |
+| **Study Manager** | Turn any topic or notes into 50 learning formats with spaced-repetition review. |
+| **Life Manager** | Check-ins, goals, decisions, relationships, voice journal, and your medicine cabinet. |
+| **Plant Doctor** | Snap a plant to identify it, diagnose problems, and get a care plan with watering reminders. |
+| **Card Scanner** | Snap a business card and get a ready-to-save contact. |
+| **Label Scanner** | Snap a food or product label and get a verdict against your diet and allergies. |
+| **Price Checker** | Snap a product and compare what it costs elsewhere. |
+| **Room Redesign** | Photograph a room and get a redesign plan. |
+| **Email Tasks** | Turn an email or screenshot into a clean task list. |
+| **Whiteboard Digitizer** | Turn a photo of a whiteboard or handwritten page into clean notes and action items. |
+| **Event Planner** | Plan events, find gifts, and draft proposals with AI. |
+| **Book Reader** | Upload a book and hear it read in a cast of character voices. |
+| **Meeting Manager** | Calendar sync, live meeting capture, follow-ups, and availability. |
+| **Interaction Intelligence** | Turn any recorded call or consult into transcripts, summaries, and next steps. |
+| **Prism** | Upload a messy spreadsheet and let AI agents profile, map, and clean it. |
+| **EMMD Studio** | Write, seal, and verify Enhanced Markdown documents. |
+| **Cosmos** | Your knowledge cosmos: everything you capture, linked into one graph. |
+| **Research Lab** | Deep research and agent swarms on any question. |
+| **Agent Hub** | Build agents, chat with bots, orchestrate runs, and connect MCP tools. |
+| **Prompt Studio** | The prompt operating system: build, version, test, chain, and evaluate prompts. |
+| **Media Studio** | Generate images and media with AI. |
+| **Content Studio** | Turn one idea into a full pack of social posts. |
+| **Kit Builder** | Assemble your company's AI kit and workspace. |
+| **Colony** | See every coding-agent session on this machine as a living crew. |
+| **PDF Services** | Convert, merge, split, shrink, protect and redact PDFs — and read scanned pages with OCR. All on this computer. |
+| **Signature Studio** | Email signatures designed by AI from your details and logo or photo — ten at a time, shortlist the best, copy into Gmail or Outlook. |
+
+Two of the newest:
+
+| PDF Services | Signature Studio |
+|---|---|
+| ![PDF Services](docs/screenshots/pdf-services.png) | ![Signature Studio](docs/screenshots/signature-studio.png) |
+| Convert, merge, split, shrink, protect and redact PDFs, fill forms, and read scans with OCR ([Tesseract](https://github.com/UB-Mannheim/tesseract/wiki)). | Ten AI-designed email signatures from your details and logo or photo; shortlist the best and copy them into Gmail or Outlook. |
+
+## Run from source
+
+You need Node.js 20+, the .NET 10 SDK and the .NET 8 runtime.
 
 ```bash
 git clone https://github.com/kartik-ramachandran/app-suite.git
@@ -28,83 +109,28 @@ npm install
 npm start
 ```
 
-In the launcher: **Settings** → add an AI key (Claude, Azure OpenAI or
-OpenAI), or turn on **Ollama** to run free on your own computer → **Apps** → **Start** on any app → **Open**. The first start of each
-app installs its packages, so give it a minute.
+Build the Windows installer yourself with `npm run dist` (in `launcher/`); it
+lands in `launcher/dist/`.
 
-### Running one app by hand
+Each app is a full stack of its own — a React + Vite frontend and a .NET
+backend — and can also run alone; its README lists its ports and settings.
 
-```bash
-cd plant-doctor/backend/PlantDoctor.Api
-LocalMode__Enabled=true Anthropic__ApiKey=<your key> dotnet run
-# second terminal
-cd plant-doctor/frontend && npm install && npm run dev
-```
-
-Each app's README lists its ports, settings and pages.
-
-
-## New
-
-- **Free local AI with Ollama** — every app can run on a model on your own
-  computer: install [Ollama](https://ollama.com), run `ollama pull llama3.2`, then
-  turn on Ollama in the launcher's Settings. No key, nothing sent anywhere.
-  Small local models give simpler answers than the cloud ones.
-- **Chat with a source** (Study Manager, InkReel) — add a PDF, a Word file or a
-  YouTube link and ask questions; answers cite the page or the moment in the video.
-- **Talk it through** (Life Manager) — a short spoken conversation that turns into
-  today's journal entry. Your browser does the listening and speaking.
-
-## The apps
-
-For PDF work (convert, merge, compress, OCR, redact, compare, fill forms), use
-[Document Suite](https://github.com/kartik-ramachandran/DocumentSuite), a separate open-source project.
-
-| App | Frontend | Backend | What it does |
-|---|---|---|---|
-| [Travel Manager](travel-manager/README.md) | 5273 | 5320 | Trip planning, flight prices, live travel intel — paired with your wardrobe for packing lists. |
-| [Wardrobe Manager](wardrobe-manager/README.md) | 5274 | 5321 | Catalogue clothes from photos, daily outfits from live weather, packing lists. |
-| [InkReel](inkreel/README.md) | 5275 | 5322 | Napkin-style visual documents + Video Studio: documents and their images into narrated MP4s. |
-| [Kitchen Manager](kitchen-manager/README.md) | 5276 | 5323 | Your pantry, your recipes, and allergy-aware cooking in one place. |
-| [Money Manager](money-manager/README.md) | 5277 | 5324 | Bills, receipts, expenses, and warranties — snapped once and tracked for you. |
-| [Study Manager](study-manager/README.md) | 5278 | 5325 | Turn any topic or notes into 50 learning formats with spaced-repetition review. |
-| [Life Manager](life-manager/README.md) | 5279 | 5326 | Check-ins, goals, decisions, relationships, voice journal, and your medicine cabinet. |
-| [Plant Doctor](plant-doctor/README.md) | 5280 | 5330 | Snap a plant to identify it, diagnose problems, and get a care plan with watering reminders. |
-| [Card Scanner](card-scanner/README.md) | 5281 | 5331 | Snap a business card and get a ready-to-save contact. |
-| [Label Scanner](label-scanner/README.md) | 5282 | 5332 | Snap a food or product label and get a verdict against your diet and allergies. |
-| [Price Checker](price-checker/README.md) | 5283 | 5333 | Snap a product and compare what it costs elsewhere. |
-| [Room Redesign](room-redesign/README.md) | 5284 | 5334 | Photograph a room and get a redesign plan. |
-| [Email Tasks](email-tasks/README.md) | 5285 | 5335 | Turn an email or screenshot into a clean task list. |
-| [Whiteboard Digitizer](whiteboard/README.md) | 5286 | 5336 | Turn a photo of a whiteboard or handwritten page into clean notes and action items. |
-| [Event Planner](event-planner/README.md) | 5287 | 5337 | Plan events, find gifts, and draft proposals with AI. |
-| [Book Reader](book-reader/README.md) | 5288 | 5338 | Upload a book and hear it read in a cast of character voices. |
-| [Meeting Manager](meeting-manager/README.md) | 5289 | 5339 | Calendar sync, live meeting capture, follow-ups, and availability. |
-| [Interaction Intelligence](interaction-intelligence/README.md) | 5290 | 5340 | Turn any recorded call or consult into transcripts, summaries, and next steps. |
-| [Prism](prism/README.md) | 5291 | 5341 | Upload a messy spreadsheet and let AI agents profile, map, and clean it. |
-| [EMMD Studio](emmd-studio/README.md) | 5293 | 5343 | Write, seal, and verify Enhanced Markdown documents. |
-| [Cosmos](cosmos/README.md) | 5294 | 5344 | Your knowledge cosmos: everything you capture, linked into one graph. |
-| [Research Lab](research/README.md) | 5295 | 5345 | Deep research and agent swarms on any question. |
-| [Agent Hub](agent-hub/README.md) | 5296 | 5346 | Build agents, chat with bots, orchestrate runs, and connect MCP tools. |
-| [Prompt Studio](prompt-studio/README.md) | 5297 | 5347 | The prompt operating system: build, version, test, chain, and evaluate prompts. |
-| [Media Studio](media-studio/README.md) | 5298 | 5348 | Generate images and media with AI. |
-| [Content Studio](content-studio/README.md) | 5299 | 5349 | Turn one idea into a full pack of social posts. |
-| [Kit Builder](kit-builder/README.md) | 5300 | 5350 | Assemble your company's AI kit and workspace. |
-| [Colony](colony/README.md) | 5301 | 5351 | See every coding-agent session on this machine as a living crew. |
-
-## Settings every app understands
+### Settings every app understands
 
 | Setting (env var) | What it does |
 |---|---|
-| `Anthropic__ApiKey`, `Anthropic__Model` | Claude |
-| `AzureOpenAI__Endpoint`, `AzureOpenAI__ApiKey`, `AzureOpenAI__DeploymentName` | Azure OpenAI |
+| `AI__PreferredProvider` | `Claude`, `Azure`, `OpenAI` or `Ollama` — which answers first |
+| `Anthropic__ApiKey`, `Anthropic__Model`, `Anthropic__BaseUrl` | Claude |
 | `OpenAI__ApiKey`, `OpenAI__DefaultModel` | OpenAI |
-| `AI__PreferredProvider` | `Claude`, `Azure` or `OpenAI` — which one answers when more than one is set |
+| `AzureOpenAI__Endpoint`, `AzureOpenAI__ApiKey`, `AzureOpenAI__DeploymentName` | Azure OpenAI |
+| `Ollama__Enabled`, `Ollama__BaseUrl`, `Ollama__Model` | A local model through Ollama |
 | `LocalMode__Enabled` | `true` = no sign-in, this machine only |
 
-Copy `appsettings.example.json` to `appsettings.json` in an app's backend
-folder to set these in a file instead. `appsettings.json` is git-ignored, so
-your keys never get committed.
+Atrium sets these for every app from its Settings. To run an app by hand, copy
+`appsettings.example.json` to `appsettings.json` in its backend folder, or set
+the variables. `appsettings.json` is git-ignored, so keys never get committed.
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). Open Sans is bundled under the SIL Open Font
+License 1.1. PDF Services builds on Document Suite (MIT).

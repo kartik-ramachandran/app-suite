@@ -32,7 +32,7 @@
 }
 
 .gf-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.gf-title .bi { font-size: 18px; color: var(--ig-primary, #e4573d); }
+.gf-title .bi { font-size: 18px; color: var(--ig-primary, #126f78); }
 .gf-title strong {
   display: block;
   font-size: 14px;
@@ -108,7 +108,7 @@
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  background: var(--ig-primary, #e4573d);
+  background: var(--ig-primary, #126f78);
   animation: gf-boot 0.9s steps(2) infinite;
 }
 @keyframes gf-boot { 0% { transform: translateY(0); } 50% { transform: translateY(-5px); } 100% { transform: translateY(0); } }
@@ -221,7 +221,7 @@
    stays here because it still has to be clickable and focusable. */
 .gf-hit:hover { background: rgba(255, 255, 255, 0.04); }
 .gf-hit.is-selected { background: transparent; }
-.gf-hit:focus-visible { outline: 2px solid var(--ig-primary, #e4573d); outline-offset: 2px; border-radius: 8px; }
+.gf-hit:focus-visible { outline: 2px solid var(--ig-primary, #126f78); outline-offset: 2px; border-radius: 8px; }
 
 /* --- inspector ------------------------------------------------------------- */
 .gf-inspector {
@@ -338,11 +338,11 @@
   transition: background 0.15s, border-color 0.15s, opacity 0.15s;
 }
 .gf-action .bi { font-size: 12px; }
-.gf-action:hover:not(:disabled) { border-color: var(--ig-primary, #e4573d); }
+.gf-action:hover:not(:disabled) { border-color: var(--ig-primary, #126f78); }
 .gf-action:disabled { opacity: 0.45; cursor: not-allowed; }
 .ag-stage .gf-action-primary,
 .gf-action-primary {
-  background: var(--ig-primary, #e4573d);
+  background: var(--ig-primary, #126f78);
   border-color: transparent;
   color: #fff;
 }
@@ -363,7 +363,7 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--ig-primary, #e4573d);
+  background: var(--ig-primary, #126f78);
   color: #fff;
   display: flex;
   align-items: center;
@@ -406,10 +406,10 @@
 .gf-toggle button .bi { font-size: 12px; }
 .gf-toggle button:hover { color: var(--text-primary, #2b2118); }
 .gf-toggle button.is-on {
-  background: var(--ig-primary, #e4573d);
+  background: var(--ig-primary, #126f78);
   color: #fff;
 }
-.gf-toggle button:focus-visible { outline: 2px solid var(--ig-primary, #e4573d); outline-offset: 1px; }
+.gf-toggle button:focus-visible { outline: 2px solid var(--ig-primary, #126f78); outline-offset: 1px; }
 
 @media (max-width: 768px) {
   .gf-floor { height: 360px; }

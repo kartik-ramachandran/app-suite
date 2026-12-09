@@ -59,7 +59,7 @@ export interface DeckBuilderProps {
 const DECK_EXPORT_CSS = `
   .dk-slide { page-break-after: always; border: 1px solid #e5e7eb; border-radius: 14px; padding: 28px 32px; margin-bottom: 22px; background: #fff; }
   .dk-slide-title { font-size: 24px; font-weight: 800; color: #1f2937; margin: 0 0 6px; }
-  .dk-rule { width: 74px; height: 3px; background: #c13584; border-radius: 2px; margin-bottom: 18px; }
+  .dk-rule { width: 74px; height: 3px; background: #126f78; border-radius: 2px; margin-bottom: 18px; }
   .dk-bullets { margin: 0; padding-left: 22px; }
   .dk-bullets li { font-size: 16px; line-height: 1.8; color: #1f2937; }
   .dk-notes { margin-top: 16px; font-size: 12px; color: #6b7280; font-style: italic; }

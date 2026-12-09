@@ -2,7 +2,7 @@
 
 .orc-page { max-width: 1180px; margin: 0 auto; padding: 22px 20px 80px; }
 .orc-hero h1 { margin: 0 0 6px; font-size: 1.6rem; display: flex; align-items: center; gap: 10px; }
-.orc-hero h1 i { color: #e4573d; }
+.orc-hero h1 i { color: #126f78; }
 .orc-hero p { margin: 0 0 18px; color: var(--text-secondary, #64748b); font-size: 0.9rem; max-width: 68ch; line-height: 1.55; }
 
 .orc-compose { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 18px; }
@@ -11,7 +11,7 @@
   line-height: 1.55; resize: vertical; color: inherit;
   border: 1px solid var(--border-color, #e5e7eb); background: var(--bg-secondary, #faf9f7);
 }
-.orc-compose textarea:focus { outline: none; border-color: #e4573d; background: var(--bg-primary, #fff); }
+.orc-compose textarea:focus { outline: none; border-color: #126f78; background: var(--bg-primary, #fff); }
 
 .orc-btn {
   display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
@@ -19,9 +19,9 @@
   border: 1px solid var(--border-color, #e5e7eb); background: var(--bg-primary, #fff);
   color: inherit; font-size: 0.86rem; font-weight: 600;
 }
-.orc-btn:hover:not(:disabled) { border-color: #e4573d; }
+.orc-btn:hover:not(:disabled) { border-color: #126f78; }
 .orc-btn:disabled { opacity: .55; cursor: not-allowed; }
-.orc-btn-primary { background: #e4573d; border-color: #e4573d; color: #fff; }
+.orc-btn-primary { background: #126f78; border-color: #126f78; color: #fff; }
 .orc-btn-primary:hover:not(:disabled) { background: #cf4630; border-color: #cf4630; }
 
 .orc-body { display: grid; grid-template-columns: 260px 1fr; gap: 18px; align-items: start; }
@@ -34,7 +34,7 @@
   color: inherit; font-family: inherit; margin-bottom: 2px;
 }
 .orc-run-item:hover { background: var(--bg-secondary, #faf9f7); }
-.orc-run-item.active { background: rgba(228, 87, 61, .09); }
+.orc-run-item.active { background: rgba(18, 111, 120, .09); }
 .orc-run-goal {
   flex: 1; min-width: 0; font-size: .82rem; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap;
@@ -42,7 +42,7 @@
 .orc-run-item small { font-size: .68rem; color: var(--text-secondary, #94a3b8); }
 
 .orc-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #94a3b8; }
-.orc-dot.running, .orc-dot.planning { background: #e4573d; }
+.orc-dot.running, .orc-dot.planning { background: #126f78; }
 .orc-dot.waiting_approval { background: #d97706; }
 .orc-dot.completed { background: #15803d; }
 .orc-dot.failed { background: #dc2626; }
@@ -57,7 +57,7 @@
   font-size: .68rem; font-weight: 700; text-transform: capitalize;
   background: rgba(100, 116, 139, .12); color: #64748b;
 }
-.orc-status.running, .orc-status.planning { background: rgba(228, 87, 61, .12); color: #a2440f; }
+.orc-status.running, .orc-status.planning { background: rgba(18, 111, 120, .12); color: #a2440f; }
 .orc-status.waiting_approval { background: rgba(217, 119, 6, .13); color: #b45309; }
 .orc-status.completed { background: rgba(21, 128, 61, .12); color: #15803d; }
 .orc-status.failed, .orc-status.cancelled { background: rgba(220, 38, 38, .1); color: #dc2626; }
@@ -82,7 +82,7 @@
 /* Task list */
 .orc-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .orc-task { border-radius: 10px; border: 1px solid transparent; }
-.orc-task.running { border-color: rgba(228, 87, 61, .3); background: rgba(228, 87, 61, .04); }
+.orc-task.running { border-color: rgba(18, 111, 120, .3); background: rgba(18, 111, 120, .04); }
 .orc-task.failed { border-color: rgba(220, 38, 38, .25); background: rgba(220, 38, 38, .04); }
 .orc-task-head {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
@@ -91,7 +91,7 @@
 .orc-task-head > i { flex-shrink: 0; color: var(--text-secondary, #94a3b8); }
 .orc-task.done .orc-task-head > i { color: #15803d; }
 .orc-task.failed .orc-task-head > i { color: #dc2626; }
-.orc-task.running .orc-task-head > i, .orc-task.waiting_approval .orc-task-head > i { color: #e4573d; }
+.orc-task.running .orc-task-head > i, .orc-task.waiting_approval .orc-task-head > i { color: #126f78; }
 .orc-task-title { flex: 1; min-width: 0; font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .orc-task-tool {
   font-size: .7rem; padding: 2px 7px; border-radius: 5px; white-space: nowrap;
@@ -122,7 +122,7 @@
 
 .orc-spin {
   display: inline-block; width: 13px; height: 13px; border-radius: 50%;
-  border: 2px solid rgba(228, 87, 61, .25); border-top-color: #e4573d;
+  border: 2px solid rgba(18, 111, 120, .25); border-top-color: #126f78;
   animation: orc-spin .7s linear infinite; vertical-align: -2px;
 }
 .bi.spin { display: inline-block; animation: orc-spin 1s linear infinite; }

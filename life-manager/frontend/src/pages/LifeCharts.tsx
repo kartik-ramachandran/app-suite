@@ -174,7 +174,7 @@ export function RadialAreaChart({ areas }: { areas: AreaScore[] }) {
 export const AREA_COLORS: Record<string, string> = {
   Health: '#6f9440',
   Work: '#4d6f8a',
-  Relationships: '#e4573d',
+  Relationships: '#126f78',
   Money: '#c99433',
   Growth: '#a05c8a',
   Home: '#8a6244',
@@ -280,7 +280,7 @@ export function GoalBubbleChart({ goals }: { goals: LifeGoal[] }) {
 
 // ── Force Network Graph — Relationships ───────────────────────────────────────
 const CIRCLE_COLORS: Record<string, string> = {
-  Family: '#e4573d',
+  Family: '#126f78',
   Friends: '#c99433',
   Work: '#4d6f8a',
   Community: '#6f9440',
@@ -308,7 +308,7 @@ export function RelationshipNetwork({ relationships }: { relationships: LifeRela
     const circles = [...new Set(relationships.map(r => r.circle))]
 
     const nodes: NetworkNode[] = [
-      { id: '__you__', label: 'YOU', type: 'hub', color: '#bd3e2b', r: 22 },
+      { id: '__you__', label: 'YOU', type: 'hub', color: '#0f565e', r: 22 },
       ...circles.map(c => ({ id: `hub-${c}`, label: c, type: 'hub' as const, circle: c, color: CIRCLE_COLORS[c] ?? '#777269', r: 14 })),
       ...relationships.map(r => ({
         id: `p-${r.id}`, label: r.name, type: 'person' as const, circle: r.circle,

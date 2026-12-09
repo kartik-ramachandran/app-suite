@@ -93,7 +93,7 @@ export default function PlantDoctor() {
       </div>
 
       {loading ? (
-        <div className="st-empty"><span className="st-spin" style={{ borderTopColor: '#d62976' }} /> Loading…</div>
+        <div className="st-empty"><span className="st-spin" style={{ borderTopColor: '#126f78' }} /> Loading…</div>
       ) : plants.length === 0 ? (
         <div className="st-empty"><PhosphorIcon className="bi bi-flower2" /><p>No plants yet — snap your first one and I'll identify it and check its health.</p></div>
       ) : (

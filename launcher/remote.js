@@ -19,7 +19,7 @@ const path = require('path')
 const crypto = require('crypto')
 
 const RENDERER = path.join(__dirname, 'renderer')
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' }
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' }
 
 function isPrivate(addr) {
   if (!addr) return false
@@ -117,7 +117,7 @@ class RemoteServer {
     const auth = this.authorised(req)
     if (!auth.ok) {
       res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' })
-      return res.end('<!doctype html><meta name=viewport content="width=device-width"><body style="font-family:system-ui;padding:32px"><h2>Pair this phone</h2><p>Open the pairing link shown in the launcher on your computer (Phone access → Show link).</p></body>')
+      return res.end('<!doctype html><meta name=viewport content="width=device-width"><body style="font-family:system-ui;padding:32px"><h2>Pair this phone</h2><p>Open the pairing link shown in Atrium on your computer (Phone access → Show link).</p></body>')
     }
     const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' }
     if (auth.fromQuery) {

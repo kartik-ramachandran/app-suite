@@ -73,7 +73,7 @@ function accentFor(project: string): string {
     h = Math.imul(h, 16777619)
   }
   const palette = [
-    '#e4573d', '#3f8f6d', '#4a7fb5', '#d9930b', '#7668b4',
+    '#126f78', '#3f8f6d', '#4a7fb5', '#d9930b', '#7668b4',
     '#c2557f', '#2f8f8f', '#b5834a', '#5965d8', '#8f6f3f',
   ]
   return palette[Math.abs(h) % palette.length]

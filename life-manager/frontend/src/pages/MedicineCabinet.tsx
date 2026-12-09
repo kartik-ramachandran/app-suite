@@ -90,14 +90,14 @@ export default function MedicineCabinet() {
       <div className="st-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div><strong>{meds.length}</strong> item{meds.length === 1 ? '' : 's'}</div>
         <div style={{ display: 'flex', gap: 8 }}>
-          {meds.length >= 2 && <button className="st-btn" onClick={check} disabled={checking}>{checking ? <><span className="st-spin" style={{ borderTopColor: '#d62976' }} /> Checking…</> : <><PhosphorIcon className="bi bi-shield-check" /> Check interactions</>}</button>}
+          {meds.length >= 2 && <button className="st-btn" onClick={check} disabled={checking}>{checking ? <><span className="st-spin" style={{ borderTopColor: '#126f78' }} /> Checking…</> : <><PhosphorIcon className="bi bi-shield-check" /> Check interactions</>}</button>}
           <SnapButton onPick={onFile} busy={adding} label="Add medicine" />
         </div>
       </div>
 
       {advice && <div className="st-advice">{advice.split('\n').filter(Boolean).map((l, i) => <p key={i}>{l.replace(/^- /, '• ')}</p>)}</div>}
 
-      {loading ? <div className="st-empty"><span className="st-spin" style={{ borderTopColor: '#d62976' }} /> Loading…</div>
+      {loading ? <div className="st-empty"><span className="st-spin" style={{ borderTopColor: '#126f78' }} /> Loading…</div>
         : meds.length === 0 ? <div className="st-empty"><PhosphorIcon className="bi bi-capsule-pill" /><p>Nothing here yet — snap a medicine package and I'll log it with its expiry.</p></div>
         : (
           <div className="st-list">

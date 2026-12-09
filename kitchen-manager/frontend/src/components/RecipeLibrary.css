@@ -11,7 +11,7 @@
 .rc-primary {
   display: inline-flex; align-items: center; gap: 0.5rem; flex-shrink: 0;
   padding: 0.65rem 1.3rem; border: none; border-radius: 10px;
-  background: #d62976; color: #fff; font-weight: 600; cursor: pointer;
+  background: #126f78; color: #fff; font-weight: 600; cursor: pointer;
 }
 .rc-primary:disabled { opacity: 0.65; cursor: default; }
 
@@ -31,8 +31,8 @@
 
 .rc-tonight {
   margin-bottom: 1.75rem; padding: 1.1rem;
-  border: 1px solid rgba(214, 41, 118, 0.28);
-  border-radius: 14px; background: rgba(214, 41, 118, 0.05);
+  border: 1px solid rgba(18, 111, 120, 0.28);
+  border-radius: 14px; background: rgba(18, 111, 120, 0.05);
 }
 .rc-tonight-head { display: flex; align-items: baseline; gap: 0.7rem; margin-bottom: 0.9rem; }
 .rc-tonight-head h3 { margin: 0; font-size: 1.02rem; }
@@ -46,7 +46,7 @@
   border: 1px solid rgba(0, 0, 0, 0.1);
   background: var(--pg-bg-secondary, #fff); color: inherit;
 }
-.rc-match:hover { border-color: rgba(214, 41, 118, 0.4); }
+.rc-match:hover { border-color: rgba(18, 111, 120, 0.4); }
 .rc-match-now { border-color: rgba(21, 128, 61, 0.4); }
 .rc-match-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem; }
 .rc-match strong { display: block; font-size: 0.95rem; line-height: 1.35; }
@@ -86,7 +86,7 @@
 }
 .rc-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.09); }
 .rc-card-top { display: flex; align-items: center; justify-content: space-between; }
-.rc-course { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #d62976; }
+.rc-course { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #126f78; }
 .rc-fav { color: #eab308; }
 .rc-card strong { font-size: 0.98rem; line-height: 1.3; }
 .rc-card-desc {
@@ -100,7 +100,7 @@
   text-align: center; padding: 3rem 1rem;
   border: 1px dashed rgba(0, 0, 0, 0.18); border-radius: 14px;
 }
-.rc-empty .bi { font-size: 2rem; color: #d62976; }
+.rc-empty .bi { font-size: 2rem; color: #126f78; }
 .rc-empty h3 { margin: 0.6rem 0 0.3rem; }
 .rc-empty p { margin: 0; color: var(--pg-text-light, #6b7280); font-size: 0.9rem; }
 
@@ -127,7 +127,7 @@
 
 .rc-ing { list-style: none; padding: 0; margin: 0; }
 .rc-ing li { padding: 0.4rem 0; border-bottom: 1px solid rgba(0, 0, 0, 0.06); font-size: 0.9rem; }
-.rc-qty { display: inline-block; min-width: 72px; font-weight: 600; color: #d62976; }
+.rc-qty { display: inline-block; min-width: 72px; font-weight: 600; color: #126f78; }
 
 .rc-steps { margin: 0; padding-left: 1.2rem; }
 .rc-steps li { padding: 0.3rem 0 0.6rem; line-height: 1.65; }
@@ -166,8 +166,8 @@
 
 .rc-draft {
   padding: 1.2rem; margin-bottom: 1.2rem;
-  border: 1px solid rgba(214, 41, 118, 0.3); border-radius: 14px;
-  background: rgba(214, 41, 118, 0.04);
+  border: 1px solid rgba(18, 111, 120, 0.3); border-radius: 14px;
+  background: rgba(18, 111, 120, 0.04);
 }
 .rc-draft-title {
   width: 100%; font-size: 1.1rem; font-weight: 700;

@@ -3,8 +3,8 @@
 // generating. Pure inline SVG, no data needed.
 
 const INK = '#94a3b8'
-const ACCENT = '#d62976'
-const ACCENT2 = '#833ab4'
+const ACCENT = '#126f78'
+const ACCENT2 = '#0f565e'
 const SOFT = '#e2e8f0'
 
 export default function StyleThumb({ archetype }: { archetype: string }) {

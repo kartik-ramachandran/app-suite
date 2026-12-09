@@ -231,7 +231,7 @@ function Skills() {
           <button className="skill-create-btn" onClick={() => setShowCreate(true)}>
             <PhosphorIcon className="bi bi-plus-lg"></PhosphorIcon> Create Skill
           </button>
-          <button onClick={() => setShowHowTo(true)} title="How to use skills" style={{ width: '25px', height: '25px', borderRadius: '50%', background: '#d62976', border: 'none', color: '#fff', fontWeight: 700, fontSize: '12px', fontStyle: 'italic', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>i</button>
+          <button onClick={() => setShowHowTo(true)} title="How to use skills" style={{ width: '25px', height: '25px', borderRadius: '50%', background: '#126f78', border: 'none', color: '#fff', fontWeight: 700, fontSize: '12px', fontStyle: 'italic', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>i</button>
         </div>
       )}
 
@@ -344,21 +344,21 @@ function Skills() {
             <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#d6297618', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-play-circle-fill" style={{ color: '#d62976' }}></PhosphorIcon></span>
+                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#d6297618', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-play-circle-fill" style={{ color: '#126f78' }}></PhosphorIcon></span>
                   <strong>In the Prompt Builder</strong>
                 </div>
                 <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>Click <strong>Use in Prompt Builder</strong> on any skill card. The skill's instruction is injected as the system context for your next prompt generation.</p>
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#833ab418', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-download" style={{ color: '#833ab4' }}></PhosphorIcon></span>
+                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#833ab418', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-download" style={{ color: '#0f565e' }}></PhosphorIcon></span>
                   <strong>In Claude Desktop, Cursor or Windsurf</strong>
                 </div>
                 <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>Click <strong>Download .md</strong> to save the skill as a Markdown file. In Claude Desktop go to <code style={{ background: 'var(--bg-secondary)', padding: '1px 5px', borderRadius: '4px' }}>Settings → Custom Instructions</code> and paste the file contents, or drop it into your Cursor / Windsurf project rules.</p>
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#833ab418', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-cpu" style={{ color: '#833ab4' }}></PhosphorIcon></span>
+                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#833ab418', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-cpu" style={{ color: '#0f565e' }}></PhosphorIcon></span>
                   <strong>Via MCP (Claude Desktop / Cursor / VS Code)</strong>
                 </div>
                 <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>If you have the GenPrompt MCP server connected, your entire skills library is already available inside your AI client. Run <code style={{ background: 'var(--bg-secondary)', padding: '1px 5px', borderRadius: '4px' }}>search_prompts</code> or ask your AI to "use the [skill name] skill from GenPrompt".</p>
@@ -532,7 +532,7 @@ function Skills() {
             <button className="skill-create-btn" onClick={() => setShowCreate(true)}>
               <PhosphorIcon className="bi bi-plus-lg"></PhosphorIcon> Create Skill
             </button>
-            <button onClick={() => setShowHowTo(true)} title="How to use skills" style={{ width: '25px', height: '25px', borderRadius: '50%', background: '#d62976', border: 'none', color: '#fff', fontWeight: 700, fontSize: '12px', fontStyle: 'italic', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>i</button>
+            <button onClick={() => setShowHowTo(true)} title="How to use skills" style={{ width: '25px', height: '25px', borderRadius: '50%', background: '#126f78', border: 'none', color: '#fff', fontWeight: 700, fontSize: '12px', fontStyle: 'italic', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>i</button>
           </div>
         </div>
       </section>

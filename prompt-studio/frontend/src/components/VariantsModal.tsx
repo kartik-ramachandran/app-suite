@@ -78,7 +78,7 @@ export default function VariantsModal({ isOpen, onClose, onUseVariant, request }
     <div className="variants-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="variants-modal">
         <div className="variants-header">
-          <h3><PhosphorIcon className="bi bi-layout-three-columns" style={{ marginRight: '0.5rem', color: '#d62976' }} />AI Prompt Variants</h3>
+          <h3><PhosphorIcon className="bi bi-layout-three-columns" style={{ marginRight: '0.5rem', color: '#126f78' }} />AI Prompt Variants</h3>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <button type="button" className="feat-btn-secondary" style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem' }} onClick={generate}>
               <PhosphorIcon className="bi bi-arrow-clockwise" style={{ marginRight: '0.3rem' }} />Regenerate
