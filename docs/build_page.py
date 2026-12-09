@@ -1,4 +1,4 @@
-"""Builds docs/index.html from launcher/apps.json + the three hand-built apps.
+"""Builds docs/index.html from tools/standalone/manifest.json + the hand-built apps.
 
 Run from the repo root:  python docs/build_page.py
 """
@@ -19,6 +19,12 @@ HAND_BUILT = [
     {"slug": "inkreel", "title": "InkReel", "icon": "bi-film",
      "palette": ["#e11d48"], "fePort": 5275, "bePort": 5322,
      "blurb": "Napkin-style visual documents, plus Video Studio: turn a document and its images into a narrated video."},
+    {"slug": "pdf-services", "title": "PDF Services", "icon": "bi-file-earmark-pdf",
+     "palette": ["#126f78"], "fePort": 5302, "bePort": 5352,
+     "blurb": "Convert, merge, split, shrink, protect and redact PDFs, fill forms, and read scanned pages with OCR, all on your computer."},
+    {"slug": "signature-studio", "title": "Signature Studio", "icon": "bi-pen",
+     "palette": ["#7c3aed"], "fePort": 5304, "bePort": 5354,
+     "blurb": "Ten AI-designed email signatures at a time from your details and logo or photo. Shortlist the best and paste them into Gmail or Outlook."},
 ]
 
 GROUPS = [
@@ -26,14 +32,14 @@ GROUPS = [
                        "life-manager", "plant-doctor", "event-planner", "room-redesign"]),
     ("Snap it", ["card-scanner", "label-scanner", "price-checker", "email-tasks", "whiteboard"]),
     ("Learn & read", ["study-manager", "book-reader", "research", "cosmos"]),
-    ("Create", ["inkreel", "media-studio", "content-studio", "prompt-studio", "emmd-studio"]),
-    ("Work & data", ["meeting-manager", "interaction-intelligence", "prism",
+    ("Create", ["inkreel", "media-studio", "content-studio", "prompt-studio", "emmd-studio", "signature-studio"]),
+    ("Work & data", ["pdf-services", "meeting-manager", "interaction-intelligence", "prism",
                      "agent-hub", "kit-builder", "colony"]),
 ]
 
 
 def load_apps():
-    generated = json.loads((ROOT / "launcher" / "apps.json").read_text(encoding="utf-8"))["apps"]
+    generated = json.loads((ROOT / "tools" / "standalone" / "manifest.json").read_text(encoding="utf-8"))["apps"]
     apps = {a["slug"]: a for a in HAND_BUILT + generated}
     grouped = [s for _, slugs in GROUPS for s in slugs]
     missing = set(apps) - set(grouped)
@@ -80,7 +86,7 @@ TEMPLATE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>App Suite — {{COUNT}} free, open-source AI apps</title>
-<meta name="description" content="{{COUNT}} standalone AI apps plus a desktop launcher. Run them on your own machine with Claude, Azure OpenAI or OpenAI. Free and open source.">
+<meta name="description" content="Atrium: {{COUNT}} AI apps on your own computer, in one desktop window. Claude, OpenAI, Azure OpenAI or a free local model with Ollama. Free and open source.">
 <meta property="og:title" content="App Suite — {{COUNT}} free, open-source AI apps">
 <meta property="og:description" content="Run {{COUNT}} AI apps on your own machine, with your own key. No sign-in, no cloud account.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23ff4d2e'/><text x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='Arial' font-weight='900'>A</text></svg>">
@@ -183,10 +189,10 @@ TEMPLATE = """<!doctype html>
 
 <nav>
   <div class="wrap">
-    <a class="logo" href="#"><span>A</span> App Suite</a>
+    <a class="logo" href="#"><span>A</span> Atrium</a>
     <div class="links">
       <a href="#apps">Apps</a>
-      <a href="#launcher">Launcher</a>
+      <a href="#launcher">Atrium</a>
       <a href="#start">Get started</a>
       <a class="gh" href="{{REPO}}"><i class="bi bi-github"></i> GitHub</a>
     </div>
@@ -196,12 +202,12 @@ TEMPLATE = """<!doctype html>
 <header class="hero">
   <div class="wrap">
     <span class="badge">Free &amp; open source · MIT</span>
-    <h1><em>{{COUNT}}</em> AI apps.<br><u>Your</u> machine. <u>Your</u> key.</h1>
-    <p class="lede">Plant care, wardrobe, travel, money, study, PDFs, video and more. Each one is a small,
-      complete app you run on your own computer with Claude, Azure OpenAI or OpenAI.
-      A desktop launcher starts them with one click, and lets you chat with Claude Code from your phone.</p>
+    <h1><em>{{COUNT}}</em> AI apps.<br><u>Your</u> computer. <u>Your</u> choice of AI.</h1>
+    <p class="lede">PDFs with OCR, email signatures, plant care, wardrobe, travel, money, study, video and more —
+      all in <b>Atrium</b>, one desktop window that keeps every app ready. Use Claude (your Claude Code sign-in or a key),
+      OpenAI, Azure OpenAI, or a free model on your own computer with Ollama.</p>
     <div class="cta">
-      <a class="btn primary" href="#start"><i class="bi bi-rocket-takeoff"></i> Get started</a>
+      <a class="btn primary" href="{{REPO}}/releases/latest"><i class="bi bi-download"></i> Download for Windows</a>
       <a class="btn alt" href="{{REPO}}"><i class="bi bi-github"></i> View on GitHub</a>
     </div>
   </div>
@@ -209,9 +215,9 @@ TEMPLATE = """<!doctype html>
 
 <div class="stats">
   <div class="stat"><b>{{COUNT}}</b>standalone apps</div>
-  <div class="stat"><b>3</b>AI providers</div>
+  <div class="stat"><b>4</b>AI services to choose from</div>
   <div class="stat"><b>0</b>sign-ins needed locally</div>
-  <div class="stat"><b>1</b>launcher for all</div>
+  <div class="stat"><b>1</b>window for all</div>
 </div>
 
 <main class="wrap">
@@ -219,8 +225,8 @@ TEMPLATE = """<!doctype html>
   <section>
     <h2>Why it's different</h2>
     <div class="features">
-      <div class="feature"><i class="bi bi-key"></i><h3>Bring your own key</h3>
-        <p>Pick Claude, Azure OpenAI or OpenAI in Settings. Your key stays on your machine, and you only pay for what you use.</p></div>
+      <div class="feature"><i class="bi bi-key"></i><h3>Your choice of AI</h3>
+        <p>Use the Claude Code you're signed in to (no key), a Claude, OpenAI or Azure OpenAI key, or a free local model with Ollama. Keys stay on your machine.</p></div>
       <div class="feature"><i class="bi bi-shield-lock"></i><h3>No sign-in, safely</h3>
         <p>Local mode skips the sign-in screen, and only answers requests from your own computer. The app refuses to start if it's exposed publicly.</p></div>
       <div class="feature"><i class="bi bi-box"></i><h3>Every app stands alone</h3>
@@ -235,33 +241,35 @@ TEMPLATE = """<!doctype html>
 {{SECTIONS}}
 
   <section id="launcher">
-    <h2>The launcher</h2>
+    <h2>Atrium</h2>
+    <img src="screenshots/atrium.png" alt="Atrium with every app ready" style="width:100%;border-radius:16px;border:3px solid var(--line);margin:8px 0 24px">
     <div class="features">
-      <div class="feature"><i class="bi bi-grid-3x3-gap"></i><h3>One window, every app</h3>
-        <p>Start, stop, restart and open any of the {{COUNT}} apps. It frees each app's ports before starting, so a stuck app never blocks you.</p></div>
-      <div class="feature"><i class="bi bi-terminal"></i><h3>Talks to Claude Code</h3>
-        <p>If Claude Code is installed on your computer, chat with it right inside the launcher.</p></div>
+      <div class="feature"><i class="bi bi-grid-3x3-gap"></i><h3>One click, every app</h3>
+        <p>Press Open and the app opens in a tab inside Atrium. Every app is kept ready in the background; Close restarts one fresh, and a crashed app restarts itself.</p></div>
+      <div class="feature"><i class="bi bi-chat-dots"></i><h3>Ask Claude</h3>
+        <p>Chat with the Claude Code on your computer about any app — how it works, or a change you'd like made.</p></div>
       <div class="feature"><i class="bi bi-phone"></i><h3>From your phone</h3>
-        <p>Turn on phone access, enter the pairing code shown in the launcher, and use it from any phone on the same Wi-Fi. It's off by default.</p></div>
+        <p>Turn on phone access, pair with the code shown in Atrium, and use it from any phone on the same Wi-Fi. It's off by default.</p></div>
     </div>
   </section>
 
   <section id="start">
     <h2>Get started</h2>
     <ol class="steps">
-      <li><div><h4>Install the tools</h4>
-        <p>You need <a href="https://nodejs.org">Node.js 20+</a> and the <a href="https://dotnet.microsoft.com/download/dotnet/8.0">.NET 8 SDK</a>.
-          For the Claude chat, also <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> (optional).</p></div></li>
-      <li><div><h4>Download and open the launcher</h4>
-<pre><code>git clone {{REPO}}.git
-cd app-suite/launcher
-npm install
-npm start</code></pre></div></li>
-      <li><div><h4>Add your AI key</h4>
-        <p>Open <b>Settings</b> in the launcher and paste a Claude, Azure OpenAI or OpenAI key.</p></div></li>
-      <li><div><h4>Start an app</h4>
-        <p>Go to <b>Apps</b>, press <b>Start</b>, then <b>Open</b>. The first start of each app installs its packages, so give it a minute.</p></div></li>
+      <li><div><h4>Download Atrium</h4>
+        <p><a href="{{REPO}}/releases/latest">Atrium-Setup.exe for Windows</a> installs for your user only. It isn't code-signed yet, so if SmartScreen
+          warns you, choose <b>More info → Run anyway</b>.</p></div></li>
+      <li><div><h4>Let it check your computer</h4>
+        <p>The apps need the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 SDK</a>, the
+          <a href="https://dotnet.microsoft.com/download/dotnet/8.0">.NET 8 runtime</a> and <a href="https://nodejs.org">Node.js 20+</a>.
+          Atrium checks on first start and links to anything missing, then sets every app up in the background.</p></div></li>
+      <li><div><h4>Choose your AI</h4>
+        <p>In <b>Settings</b>: Claude Code on this computer (no key), a Claude, OpenAI or Azure OpenAI key, or Ollama for free local AI.</p></div></li>
+      <li><div><h4>Open an app</h4>
+        <p>Press <b>Open</b> on any app. That's it.</p></div></li>
     </ol>
+    <div class="note"><b>Rather run it from source?</b> <code>git clone {{REPO}}.git</code>, then in <code>app-suite/launcher</code>:
+      <code>npm install</code> and <code>npm start</code>. <code>npm run dist</code> builds the installer.</div>
     <div class="note"><b>Prefer one app on its own?</b> Every app folder has a README with its ports, settings and how to run it by hand,
       for example: <code>LocalMode__Enabled=true Anthropic__ApiKey=&lt;your key&gt; dotnet run</code>.</div>
   </section>
@@ -270,7 +278,7 @@ npm start</code></pre></div></li>
 
 <footer>
   <div class="wrap">
-    <span>App Suite · MIT licence · Free to use, change and share.</span>
+    <span>Atrium · MIT licence · Free to use, change and share.</span>
     <a href="{{REPO}}"><i class="bi bi-github"></i> kartik-ramachandran/app-suite</a>
   </div>
 </footer>
