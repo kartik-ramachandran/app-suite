@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -99,7 +99,7 @@ public class LifeVoiceController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Voice entry transcription failed");
-            return StatusCode(502, new { error = "Could not transcribe that recording.", message = ex.Message });
+            return StatusCode(502, new { error = "Could not transcribe that recording.", message = ClientErrors.Message(ex, "Please try again in a moment.") });
         }
 
         if (string.IsNullOrWhiteSpace(transcript))
@@ -454,7 +454,7 @@ public class LifeVoiceController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Scenario generation failed");
-            return StatusCode(502, new { error = "Could not generate scenarios right now.", message = ex.Message });
+            return StatusCode(502, new { error = "Could not generate scenarios right now.", message = ClientErrors.Message(ex, "Please try again in a moment.") });
         }
     }
 
@@ -526,7 +526,7 @@ public class LifeVoiceController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Guidance generation failed");
-            return StatusCode(502, new { error = "Could not generate guidance right now.", message = ex.Message });
+            return StatusCode(502, new { error = "Could not generate guidance right now.", message = ClientErrors.Message(ex, "Please try again in a moment.") });
         }
     }
 

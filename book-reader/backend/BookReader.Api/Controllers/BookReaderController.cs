@@ -30,34 +30,8 @@ public class BookReaderController : ControllerBase
     private readonly BookStorageService _storage;
     private readonly AzureVisionService _vision;
     private readonly IMemoryCache _cache;
-    private readonly OrganizationService _orgs;
+    private readonly IConfiguration _config;
     private readonly ILogger<BookReaderController> _logger;
-
-    /// <summary>
-    /// Books a free account may upload, ever. Three is enough to become a
-    /// habit — one book is a demo, three is a library someone returns to.
-    ///
-    /// This counts uploads over the account's lifetime, including deleted
-    /// books. Counting only what the user currently holds would make the
-    /// allowance unlimited: delete, upload, repeat.
-    /// </summary>
-    private const int FreeBookLimit = 3;
-
-    /// <summary>Books a manually granted user may upload.</summary>
-    private const int GrantedBookLimit = 50;
-
-    /// <summary>
-    /// Re-analyses allowed per user per day.
-    ///
-    /// Re-analysing is free - charging someone to fix our own bad extraction
-    /// would be wrong - but free has to mean "does not use up a book", not
-    /// "unlimited". A re-analysis is ~29 AI calls, so an unbounded button is an
-    /// unbounded bill.
-    /// </summary>
-    private const int FreeReanalysesPerDay = 5;
-
-    /// <summary>The same allowance for a granted user.</summary>
-    private const int GrantedReanalysesPerDay = 25;
 
     private const long MaxUploadBytes = 100 * 1024 * 1024;
 
@@ -68,7 +42,7 @@ public class BookReaderController : ControllerBase
         BookStorageService storage,
         AzureVisionService vision,
         IMemoryCache cache,
-        OrganizationService orgs,
+        IConfiguration config,
         ILogger<BookReaderController> logger)
     {
         _db = db;
@@ -77,7 +51,7 @@ public class BookReaderController : ControllerBase
         _storage = storage;
         _vision = vision;
         _cache = cache;
-        _orgs = orgs;
+        _config = config;
         _logger = logger;
     }
 
@@ -86,9 +60,9 @@ public class BookReaderController : ControllerBase
     // ── Library ───────────────────────────────────────────────────────────────
 
     [HttpGet("books")]
-    public async Task<IActionResult> List()
+    public async Task<IActionResult> List([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
-        var books = await _db.ReaderBooks
+        var books = await _db.ReaderBooks.AsNoTracking()
             .Where(b => b.UserId == UserId && b.DeletedAt == null)
             .OrderByDescending(b => b.UploadedAt)
             .Select(b => new
@@ -114,6 +88,7 @@ public class BookReaderController : ControllerBase
                 CharacterCount = b.Characters.Count,
                 b.LineCount,
             })
+            .Page(skip, take)
             .ToListAsync();
 
         // Name what the import extracted, per genre — "study topics" for an
@@ -133,7 +108,7 @@ public class BookReaderController : ControllerBase
         // Lifetime count, so the UI can show "2 of 3 used" honestly rather
         // than implying a deleted book gave a slot back.
         var everUploaded = await _db.ReaderBooks.CountAsync(b => b.UserId == UserId);
-        var statusAllowance = await GetAllowanceAsync();
+        var statusAllowance = GetAllowance();
 
         return Ok(new
         {
@@ -143,15 +118,14 @@ public class BookReaderController : ControllerBase
             booksRemaining = statusAllowance.Unlimited
                 ? (int?)null
                 : Math.Max(0, statusAllowance.Books - everUploaded),
-            tier = statusAllowance.Tier,
-            reanalysesPerDay = statusAllowance.Unlimited ? (int?)null : statusAllowance.Reanalyses,
+            tier = statusAllowance.Unlimited ? "unlimited" : "limited",
+            reanalysesPerDay = statusAllowance.Reanalyses == int.MaxValue ? (int?)null : statusAllowance.Reanalyses,
             reanalysesUsedToday = await ReanalysesTodayAsync(),
             unlimited = statusAllowance.Unlimited,
             // The client needs to know whether to offer neural voices or fall
             // back to the browser's own speech synthesis.
             neuralVoices = _speech.IsAvailable,
-            uploadsEnabled = _storage.IsAvailable,
-            uploadsDisabledReason = _storage.IsAvailable ? null : _storage.UnavailableReason,
+            uploadsEnabled = true,
         });
     }
 
@@ -161,10 +135,6 @@ public class BookReaderController : ControllerBase
     [RequestSizeLimit(MaxUploadBytes)]
     public async Task<IActionResult> Upload(IFormFile? file, [FromForm] string? title, [FromForm] string? author)
     {
-        // Never accept a book we know will be lost: see BookStorageService.
-        if (!_storage.IsAvailable)
-            return StatusCode(503, new { error = _storage.UnavailableReason });
-
         if (file is null || file.Length == 0)
             return BadRequest(new { error = "Choose a book file to upload." });
 
@@ -181,7 +151,7 @@ public class BookReaderController : ControllerBase
 
         // The limit, checked before any work is done. Deleted books still
         // count: the allowance is N books ever, not N at a time.
-        var allowance = await GetAllowanceAsync();
+        var allowance = GetAllowance();
         var everUploaded = await _db.ReaderBooks.CountAsync(b => b.UserId == UserId);
 
         if (!allowance.Unlimited && everUploaded >= allowance.Books)
@@ -189,13 +159,9 @@ public class BookReaderController : ControllerBase
             return StatusCode(402, new
             {
                 error = $"You've used all {allowance.Books} of your books.",
-                detail = allowance.Tier == "granted"
-                    ? "Deleting a book frees up storage, but not another upload. Contact us if you need a larger library."
-                    : "Deleting a book frees up storage, but not another free upload. Contact us to arrange more.",
+                detail = "Deleted books still count. Ask your administrator to raise the limit.",
                 freeLimit = allowance.Books,
                 booksUsed = everUploaded,
-                tier = allowance.Tier,
-                contactUrl = "/contact",
             });
         }
 
@@ -452,8 +418,8 @@ public class BookReaderController : ControllerBase
         // Re-analysing does not use up a book - fixing our own bad extraction
         // should not cost the user - but it is ~29 AI calls, so it needs a
         // daily ceiling or the button is an open tap on the AI bill.
-        var allowance = await GetAllowanceAsync();
-        if (!allowance.Unlimited)
+        var allowance = GetAllowance();
+        if (allowance.Reanalyses != int.MaxValue)
         {
             var usedToday = await ReanalysesTodayAsync();
             if (usedToday >= allowance.Reanalyses)
@@ -676,8 +642,8 @@ public class BookReaderController : ControllerBase
         if (book is null) return NotFound(new { error = "Book not found." });
 
         // The blobs go — they are the expensive part and the user asked for
-        // them gone. The row stays as a tombstone so the free allowance still
-        // remembers this upload; see FreeBookLimit.
+        // them gone. The row stays as a tombstone so an upload limit, if
+        // one is set, still counts this upload.
         await _storage.DeleteBookAsync(id);
         _cache.Remove(ScriptKey(id));
 
@@ -694,32 +660,16 @@ public class BookReaderController : ControllerBase
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Whether this user may exceed the free limit.
-    ///
-    /// Uses the plan resolution the rest of the app already uses, so the book
-    /// reader can never disagree with the other modules about who is paid.
+    /// What each user may do. No limits unless whoever runs this server sets them:
+    /// BookReader:MaxBooksPerUser counts every upload, including deleted books, and
+    /// BookReader:ReanalysesPerDay caps re-analysis, which costs ~29 AI calls a time.
+    /// Zero or unset means unlimited.
     /// </summary>
-    /// <summary>
-    /// What this user may do, from the strongest entitlement that applies.
-    ///
-    /// A paid ORGANISATION is unlimited (it already pays for every module). A
-    /// manual grant is a per-person arrangement with a fixed size and an expiry
-    /// date, so a lapsed one closes by itself. Everyone else gets the free tier.
-    /// </summary>
-    private async Task<(int Books, int Reanalyses, bool Unlimited, string Tier)> GetAllowanceAsync()
+    private (int Books, int Reanalyses, bool Unlimited) GetAllowance()
     {
-        if (await IsPaidAsync())
-            return (int.MaxValue, int.MaxValue, true, "paid");
-
-        var grant = await _db.Users
-            .Where(u => u.Id == UserId)
-            .Select(u => new { u.BookGrantExpiresAt, u.BookGrantLimit })
-            .FirstOrDefaultAsync();
-
-        if (grant?.BookGrantExpiresAt is { } expires && expires > DateTime.UtcNow)
-            return (grant.BookGrantLimit ?? GrantedBookLimit, GrantedReanalysesPerDay, false, "granted");
-
-        return (FreeBookLimit, FreeReanalysesPerDay, false, "free");
+        var books = _config.GetValue("BookReader:MaxBooksPerUser", 0);
+        var reanalyses = _config.GetValue("BookReader:ReanalysesPerDay", 0);
+        return (books > 0 ? books : int.MaxValue, reanalyses > 0 ? reanalyses : int.MaxValue, books <= 0);
     }
 
     /// <summary>
@@ -732,8 +682,6 @@ public class BookReaderController : ControllerBase
         return await _db.ReaderBooks
             .CountAsync(b => b.UserId == UserId && b.LastReanalysedAt >= since);
     }
-
-    private async Task<bool> IsPaidAsync() => !await _orgs.IsFreeTierAsync(UserId);
 
     /// <summary>
     /// Reads a book's script out of blob storage.

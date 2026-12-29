@@ -146,7 +146,7 @@ public class KnowledgeController : ControllerBase
                     "Respond with ONLY minified JSON, no code fences:\n" +
                     "{\"module\":\"<key>\",\"goal\":\"<one sentence: the objective of this handoff>\",\"input\":\"<the full brief to prefill in that module, phrased for it — the user will refine this before sending>\",\"reason\":\"<max 12 words: why this module>\",\"mode\":\"<topic if this is a timeless deep-dive, forecast if it is about future scenarios over time>\"}",
                 UserInput = $"Knowledge title: {node.Title}\nKnowledge content: {content}\nUser intent: {(string.IsNullOrWhiteSpace(request.Intent) ? "(none given — infer the most useful destination)" : request.Intent)}"
-            });
+            }, HttpContext.RequestAborted);
             var raw = (aiResponse.Result ?? "").Trim();
             var start = raw.IndexOf('{');
             var end = raw.LastIndexOf('}');

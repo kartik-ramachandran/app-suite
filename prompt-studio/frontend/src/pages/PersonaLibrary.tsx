@@ -1,21 +1,14 @@
 import PhosphorIcon from '../components/PhosphorIcon'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../services/api'
 import AuthenticatedLayout from '../components/AuthenticatedLayout'
 import CustomSelect from '../components/CustomSelect'
+import type { Persona } from '../types/persona'
 import '../App.css'
 
-interface PublicPersona {
-  id: number
-  name: string
-  systemPrompt: string
-  description?: string
-  tone?: string
-  expertise?: string
-  constraints?: string
-  icon?: string
-  category?: string
+/** GET /api/personas/public — the shared Persona plus counts and author. */
+interface PublicPersona extends Persona {
   usageCount: number
   likeCount: number
   createdAt: string
@@ -25,17 +18,17 @@ interface PublicPersona {
 
 const CATEGORY_COLORS: Record<string, string> = {
   Marketing:   '#fef3c7|#d97706',
-  Development: '#f9c5dc|#126f78',
-  Writing:     '#f3e8ff|#0f565e',
+  Development: '#f9c5dc|var(--color-accent-strong, #126f78)',
+  Writing:     '#f3e8ff|var(--color-accent-2, #0f565e)',
   Support:     '#dcfce7|#16a34a',
-  Education:   '#fff5fb|#126f78',
+  Education:   '#fff5fb|var(--color-accent-strong, #126f78)',
   Business:    '#fce7f3|#be185d',
   Creative:    '#fdf4ff|#a21caf',
   Data:        '#f0fdf4|#15803d',
   Design:      '#fff7ed|#ea580c',
-  Sales:       '#fff5fb|#126f78',
+  Sales:       '#fff5fb|var(--color-accent-strong, #126f78)',
   Legal:       '#fef9c3|#a16207',
-  Health:      '#fff5fb|#126f78',
+  Health:      '#fff5fb|var(--color-accent, #126f78)',
   Finance:     '#f0fdf4|#166534',
   Other:       '#f3f4f6|#6b7280',
 }
@@ -62,10 +55,7 @@ function PersonaLibrary() {
     setTimeout(() => setToast({ message: '', visible: false }), 2000)
   }
 
-  useEffect(() => { fetchPersonas() }, [selectedCategory, searchQuery, sortBy])
-  useEffect(() => { fetchCategories() }, [])
-
-  const fetchPersonas = async () => {
+  const fetchPersonas = useCallback(async () => {
     try {
       setLoading(true)
       const params = new URLSearchParams()
@@ -79,7 +69,10 @@ function PersonaLibrary() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [selectedCategory, searchQuery, sortBy])
+
+  useEffect(() => { fetchPersonas() }, [fetchPersonas])
+  useEffect(() => { fetchCategories() }, [])
 
   const fetchCategories = async () => {
     try {

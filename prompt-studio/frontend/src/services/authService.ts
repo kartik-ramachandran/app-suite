@@ -1,4 +1,4 @@
-import api from './api'
+import api, { clearAuthSession, getAuthToken, setAuthSession } from './api'
 import i18n from '../i18n/index'
 
 export interface LoginResponse {
@@ -48,14 +48,28 @@ class AuthService {
     return response.data
   }
 
+  /** Redeem the one-time code a social sign-in redirect carries for a session. */
+  async exchangeCode(code: string): Promise<LoginResponse> {
+    const response = await api.post<LoginResponse>('/auth/exchange-code', { code })
+    return response.data
+  }
+
+  /**
+   * Email a fresh verification link to the signed-in user. False when none was
+   * sent: the address is already verified, or this install has no mail server.
+   */
+  async resendVerification(): Promise<boolean> {
+    const response = await api.post<{ sent: boolean }>('/auth/resend-verification')
+    return response.data.sent
+  }
+
   async getCurrentUser() {
     const response = await api.get('/auth/me')
     return response.data
   }
 
   storeAuth(token: string, user: LoginResponse['user']): void {
-    localStorage.setItem('authToken', token)
-    localStorage.setItem('user', JSON.stringify(user))
+    setAuthSession(token, user)
     if (user.language) {
       localStorage.setItem('genprompt_language', user.language)
       i18n.changeLanguage(user.language)
@@ -63,12 +77,11 @@ class AuthService {
   }
 
   logout(): void {
-    localStorage.removeItem('authToken')
-    localStorage.removeItem('user')
+    clearAuthSession()
   }
 
   isAuthenticated(): boolean {
-    return !!localStorage.getItem('authToken')
+    return !!getAuthToken()
   }
 
   getUser() {

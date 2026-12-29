@@ -48,32 +48,4 @@ public class OrganizationService
     /// </summary>
     public async Task<bool> IsFreeTierAsync(string userId) =>
         !OrgPlans.IsPaid(await GetEffectivePlanAsync(userId));
-
-    /// <summary>
-    /// The only modules that count toward the free-tier rate limit. AppUsage also
-    /// records every other module for adoption reporting, and those rows must
-    /// never throttle anyone.
-    /// </summary>
-    public static readonly string[] MeteredModules = { "pdf", "interaction", "prism" };
-
-    /// <summary>Count of a user's metered calls in the trailing <paramref name="seconds"/> window (rate limiting).</summary>
-    public Task<int> CountRecentUsageAsync(string userId, int seconds)
-    {
-        var since = DateTime.UtcNow.AddSeconds(-seconds);
-        return _db.AppUsages.CountAsync(u =>
-            u.UserId == userId && u.CreatedAt >= since && MeteredModules.Contains(u.Module));
-    }
-
-    public async Task RecordUsageAsync(string userId, string module, string endpoint)
-    {
-        var membership = await GetActiveMembershipAsync(userId);
-        _db.AppUsages.Add(new AppUsage
-        {
-            UserId = userId,
-            OrganizationId = membership?.OrganizationId,
-            Module = module,
-            Endpoint = endpoint,
-        });
-        await _db.SaveChangesAsync();
-    }
 }

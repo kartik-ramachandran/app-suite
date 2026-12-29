@@ -224,6 +224,10 @@ public class PromptDbContext : DbContext
             entity.Property(e => e.GoogleId).HasMaxLength(255);
             entity.HasIndex(e => e.Email).IsUnique();
             entity.HasIndex(e => e.GoogleId).IsUnique();
+            entity.Property(e => e.MicrosoftSubject).HasMaxLength(255);
+            entity.HasIndex(e => e.MicrosoftSubject).IsUnique();
+            entity.Property(e => e.EmailVerificationTokenHash).HasMaxLength(128);
+            entity.HasIndex(e => e.EmailVerificationTokenHash);
             entity.HasIndex(e => e.ReferralCode).IsUnique();
         });
 

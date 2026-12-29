@@ -225,7 +225,8 @@ export default function LifeVoiceRecorder({ onApplied }: Props) {
 
   const toggle = (set: Set<number>, apply2: (s: Set<number>) => void, i: number) => {
     const next = new Set(set)
-    next.has(i) ? next.delete(i) : next.add(i)
+    if (next.has(i)) next.delete(i)
+    else next.add(i)
     apply2(next)
   }
 

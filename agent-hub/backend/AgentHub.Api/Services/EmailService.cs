@@ -12,15 +12,16 @@ public interface IEmailService
     string BuildNewsletterHtml(string subject, string htmlBody, string? recipientName = null);
     Task SendInviteEmailAsync(string toEmail, string inviterName, string inviteUrl);
     Task SendUpgradeRequestEmailAsync(string orgName, string plan, string requesterName, string requesterEmail, string? message);
+    /// <summary>True when an SMTP host and sender address are configured.</summary>
+    bool IsConfigured { get; }
+    /// <summary>Sends and reports whether the message was handed to the SMTP server.</summary>
+    Task<bool> TrySendEmailAsync(string toEmail, string subject, string htmlBody);
+    Task<bool> SendPasswordResetEmailAsync(string userName, string toEmail, string resetUrl);
+    Task<bool> SendVerificationEmailAsync(string userName, string toEmail, string verifyUrl);
 }
 
 public class EmailService : IEmailService
 {
-
-    // The address this app is served from (env App__PublicUrl), used in links it sends out.
-
-    private static string PublicUrl => (Environment.GetEnvironmentVariable("App__PublicUrl") ?? "http://localhost").TrimEnd('/');
-
     private readonly IConfiguration _configuration;
     private readonly ILogger<EmailService> _logger;
 
@@ -32,7 +33,10 @@ public class EmailService : IEmailService
 
     public async Task SendNewUserNotificationAsync(string userName, string userEmail, string loginMethod)
     {
-        var adminEmail = _configuration["Email:AdminEmail"] ?? "";
+        var adminEmail = _configuration["Email:AdminEmail"];
+        if (string.IsNullOrWhiteSpace(adminEmail)) return;
+        userName = WebUtility.HtmlEncode(userName ?? "");
+        userEmail = WebUtility.HtmlEncode(userEmail ?? "");
         var subject = $"GenPrompt - New User Registered: {userName}";
         var body = $@"
 <html>
@@ -69,7 +73,8 @@ public class EmailService : IEmailService
 
     public async Task SendUpgradeRequestEmailAsync(string orgName, string plan, string requesterName, string requesterEmail, string? message)
     {
-        var adminEmail = _configuration["Email:AdminEmail"] ?? "";
+        var adminEmail = _configuration["Email:AdminEmail"];
+        if (string.IsNullOrWhiteSpace(adminEmail)) return;
         var enc = (string? s) => System.Net.WebUtility.HtmlEncode(s ?? "");
         var subject = $"GenPrompt — Upgrade request: {orgName}";
         var body = $@"
@@ -92,6 +97,8 @@ public class EmailService : IEmailService
 
     public async Task SendWelcomeEmailAsync(string userName, string userEmail)
     {
+        var site = AppUrls.PublicUrl(_configuration);
+        userName = WebUtility.HtmlEncode(userName ?? "");
         var subject = "Welcome to GenPrompt — your AI prompt operating system";
         var body = $@"
 <html>
@@ -117,13 +124,10 @@ public class EmailService : IEmailService
             <li><strong>Prompt Library</strong> — save, organize, and reuse your best prompts anywhere</li>
         </ul>
         <div style=""text-align: center; margin: 32px 0;"">
-            <a href=""{PublicUrl}/dashboard"" style=""background: linear-gradient(135deg, #fa7e1e, #d62976 55%, #833ab4); color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 16px; display: inline-block;"">Go to Dashboard</a>
+            <a href=""{site}/dashboard"" style=""background: linear-gradient(135deg, #fa7e1e, #d62976 55%, #833ab4); color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 16px; display: inline-block;"">Go to Dashboard</a>
         </div>
         <p style=""color: #94a3b8; font-size: 13px; text-align: center;"">
-            Running a team? <a href=""{PublicUrl}/signup-business"" style=""color: #d62976;"">Create an organization</a> for shared seats, roles, and API access.
-        </p>
-        <p style=""color: #94a3b8; font-size: 13px; text-align: center;"">
-            Questions? Reply to this email or visit our <a href=""{PublicUrl}/contact"" style=""color: #d62976;"">Contact page</a>.
+            Running a team? <a href=""{site}/signup-business"" style=""color: #d62976;"">Create an organization</a> for shared seats, roles, and API access.
         </p>
     </div>
     <div style=""text-align: center; padding: 16px; color: #94a3b8; font-size: 12px;"">
@@ -137,7 +141,10 @@ public class EmailService : IEmailService
 
     public async Task SendInviteEmailAsync(string toEmail, string inviterName, string inviteUrl)
     {
-        var subject = $"{inviterName} invited you to GenPrompt";
+        var site = AppUrls.PublicUrl(_configuration);
+        inviterName = WebUtility.HtmlEncode(inviterName ?? "");
+        inviteUrl = WebUtility.HtmlEncode(inviteUrl ?? "");
+        var subject = $"{WebUtility.HtmlDecode(inviterName)} invited you to GenPrompt";
         var body = $@"
 <html>
 <body style=""font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #f8fafc;"">
@@ -161,7 +168,7 @@ public class EmailService : IEmailService
     <p style=""color: #94a3b8; font-size: 12px; text-align: center;"">No credit card required. Free forever.</p>
   </div>
   <div style=""text-align: center; padding: 16px; color: #94a3b8; font-size: 12px;"">
-    &copy; {DateTime.UtcNow.Year} GenPrompt &mdash; <a href=""{PublicUrl}"" style=""color: #0d9488;"">this app</a>
+    &copy; {DateTime.UtcNow.Year} GenPrompt &mdash; <a href=""{site}"" style=""color: #0d9488;"">{site}</a>
   </div>
 </body>
 </html>";
@@ -210,6 +217,7 @@ public class EmailService : IEmailService
         }
 
         var safeSubject = System.Net.WebUtility.HtmlEncode(subject ?? string.Empty);
+        var site = AppUrls.PublicUrl(_configuration);
         return $@"<!DOCTYPE html>
 <html lang=""en"">
 <head>
@@ -228,7 +236,7 @@ public class EmailService : IEmailService
     <div style=""background:#f9fafb;border-top:1px solid #eef2f7;padding:18px 32px;text-align:center"">
       <p style=""color:#94a3b8;font-size:12px;margin:0"">
         &copy; {DateTime.UtcNow.Year} GenPrompt &mdash;
-        <a href=""{PublicUrl}"" style=""color:#d62976;text-decoration:none"">this app</a>
+        <a href=""{site}"" style=""color:#d62976;text-decoration:none"">{site}</a>
       </p>
     </div>
   </div>
@@ -236,30 +244,64 @@ public class EmailService : IEmailService
 </html>";
     }
 
-    public async Task SendEmailAsync(string toEmail, string subject, string htmlBody)
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(_configuration["Email:SmtpHost"]) &&
+        !string.IsNullOrWhiteSpace(_configuration["Email:FromEmail"] ?? _configuration["Email:SmtpUser"]);
+
+    public Task<bool> SendPasswordResetEmailAsync(string userName, string toEmail, string resetUrl)
     {
-        var smtpHost = _configuration["Email:SmtpHost"] ?? "smtp.gmail.com";
-        var smtpPort = int.Parse(_configuration["Email:SmtpPort"] ?? "587");
+        var name = WebUtility.HtmlEncode(userName ?? "");
+        var url = WebUtility.HtmlEncode(resetUrl);
+        var body = $@"<html><body style=""font-family:-apple-system,Arial,sans-serif;max-width:560px;margin:0 auto;color:#111827"">
+  <h2 style=""margin:0 0 12px"">Reset your GenPrompt password</h2>
+  <p>Hi {name},</p>
+  <p>Someone (hopefully you) asked to reset the password for this account. The link below works once and expires in one hour.</p>
+  <p style=""margin:24px 0""><a href=""{url}"" style=""background:#e4573d;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700"">Choose a new password</a></p>
+  <p style=""color:#64748b;font-size:13px"">If you didn't ask for this, you can ignore this email — your password won't change.</p>
+</body></html>";
+        return TrySendEmailAsync(toEmail, "Reset your GenPrompt password", body);
+    }
+
+    public Task<bool> SendVerificationEmailAsync(string userName, string toEmail, string verifyUrl)
+    {
+        var name = WebUtility.HtmlEncode(userName ?? "");
+        var url = WebUtility.HtmlEncode(verifyUrl);
+        var body = $@"<html><body style=""font-family:-apple-system,Arial,sans-serif;max-width:560px;margin:0 auto;color:#111827"">
+  <h2 style=""margin:0 0 12px"">Confirm your email address</h2>
+  <p>Hi {name},</p>
+  <p>Please confirm this is your email address so it can be used to sign in with Google or Microsoft and to recover your account. The link expires in 48 hours.</p>
+  <p style=""margin:24px 0""><a href=""{url}"" style=""background:#e4573d;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700"">Confirm email</a></p>
+</body></html>";
+        return TrySendEmailAsync(toEmail, "Confirm your GenPrompt email address", body);
+    }
+
+    public async Task SendEmailAsync(string toEmail, string subject, string htmlBody)
+        => await TrySendEmailAsync(toEmail, subject, htmlBody);
+
+    public async Task<bool> TrySendEmailAsync(string toEmail, string subject, string htmlBody)
+    {
+        var smtpHost = _configuration["Email:SmtpHost"];
         var smtpUser = _configuration["Email:SmtpUser"] ?? "";
         var smtpPass = _configuration["Email:SmtpPassword"] ?? "";
-        var fromEmail = _configuration["Email:FromEmail"] ?? smtpUser;
+        var fromEmail = _configuration["Email:FromEmail"];
+        if (string.IsNullOrWhiteSpace(fromEmail)) fromEmail = smtpUser;
         var fromName = _configuration["Email:FromName"] ?? "GenPrompt";
 
-        if (string.IsNullOrEmpty(smtpUser) || string.IsNullOrEmpty(smtpPass))
+        if (string.IsNullOrWhiteSpace(smtpHost) || string.IsNullOrWhiteSpace(fromEmail))
         {
-            _logger.LogWarning("SMTP not configured. Email not sent to {To}: {Subject}", toEmail, subject);
-            return;
+            _logger.LogWarning("SMTP not configured (Email:SmtpHost / Email:FromEmail). Email not sent: {Subject}", subject);
+            return false;
         }
+        if (!int.TryParse(_configuration["Email:SmtpPort"], out var smtpPort)) smtpPort = 587;
+        var enableSsl = _configuration.GetValue("Email:EnableSsl", true);
 
         try
         {
-            using var client = new SmtpClient(smtpHost, smtpPort)
-            {
-                Credentials = new NetworkCredential(smtpUser, smtpPass),
-                EnableSsl = true
-            };
+            using var client = new SmtpClient(smtpHost, smtpPort) { EnableSsl = enableSsl };
+            if (!string.IsNullOrEmpty(smtpUser))
+                client.Credentials = new NetworkCredential(smtpUser, smtpPass);
 
-            var message = new MailMessage
+            using var message = new MailMessage
             {
                 From = new MailAddress(fromEmail, fromName),
                 Subject = subject,
@@ -269,11 +311,13 @@ public class EmailService : IEmailService
             message.To.Add(toEmail);
 
             await client.SendMailAsync(message);
-            _logger.LogInformation("Email sent to {To}: {Subject}", toEmail, subject);
+            _logger.LogInformation("Email sent: {Subject}", subject);
+            return true;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send email to {To}: {Subject}", toEmail, subject);
+            _logger.LogError(ex, "Failed to send email: {Subject}", subject);
+            return false;
         }
     }
 }

@@ -25,18 +25,18 @@ export default function OpenInAIButtons({ content, size = 'sm', exclude = [] }: 
   }, [toast])
 
   const handleOpen = async (key: string, label: string, url: string) => {
-    try { await navigator.clipboard.writeText(content) } catch {}
+    try { await navigator.clipboard.writeText(content) } catch { /* clipboard blocked: the link still opens */ }
 
     // Perplexity supports ?q= to prefill the search box
     const finalUrl = key === 'perplexity'
       ? `${url}?q=${encodeURIComponent(content.slice(0, 500))}`
       : url
 
-    window.open(finalUrl, '_blank')
+    window.open(finalUrl, '_blank', 'noopener,noreferrer')
     setToast(label)
   }
 
-  const platforms = AI_PLATFORMS.filter(p => !exclude.includes(p.key as any))
+  const platforms = AI_PLATFORMS.filter(p => !exclude.includes(p.key))
 
   return (
     <>

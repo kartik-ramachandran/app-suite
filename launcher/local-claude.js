@@ -23,8 +23,13 @@
 // events in the Messages API shape).
 const http = require('http')
 const { spawn, execFile } = require('child_process')
-const { randomBytes, randomUUID } = require('crypto')
+const { randomBytes, randomUUID, timingSafeEqual } = require('crypto')
 const fs = require('fs')
+/** Constant-time comparison of a presented key with ours. */
+const sameSecret = (presented, expected) => {
+  const a = Buffer.from(String(presented || '')), b = Buffer.from(String(expected || ''))
+  return a.length === b.length && b.length > 0 && timingSafeEqual(a, b)
+}
 const os = require('os')
 const path = require('path')
 
@@ -104,7 +109,7 @@ class LocalClaude {
   async handle(req, res) {
     const url = new URL(req.url, 'http://127.0.0.1')
     if (req.method !== 'POST' || url.pathname !== '/v1/messages') return this.fail(res, 404, 'Not found', 'not_found_error')
-    if (req.headers['x-api-key'] !== this.key) return this.fail(res, 401, 'Invalid key', 'authentication_error')
+    if (!sameSecret(req.headers['x-api-key'], this.key)) return this.fail(res, 401, 'Invalid key', 'authentication_error')
     if (!this.state.signedIn) return this.fail(res, 401, 'Claude on this computer isn’t signed in. Open Claude Code once and sign in.', 'authentication_error')
 
     const chunks = []; let size = 0

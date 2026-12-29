@@ -1,5 +1,5 @@
 import PhosphorIcon from './PhosphorIcon'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { getExecutions, deleteExecution } from '../services/api'
 
 interface Execution {
@@ -22,11 +22,7 @@ function ExecutionHistory({ promptId, onSelect, onClose }: ExecutionHistoryProps
   const [executions, setExecutions] = useState<Execution[]>([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    fetchExecutions()
-  }, [promptId])
-
-  const fetchExecutions = async () => {
+  const fetchExecutions = useCallback(async () => {
     setLoading(true)
     try {
       const promptFilter = promptId !== 'unsaved' ? promptId : undefined
@@ -37,7 +33,11 @@ function ExecutionHistory({ promptId, onSelect, onClose }: ExecutionHistoryProps
     } finally {
       setLoading(false)
     }
-  }
+  }, [promptId])
+
+  useEffect(() => {
+    fetchExecutions()
+  }, [fetchExecutions])
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation()

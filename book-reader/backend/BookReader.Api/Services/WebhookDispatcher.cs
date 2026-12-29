@@ -56,8 +56,6 @@ public class WebhookDispatcher
         _ = Task.Run(() => DispatchAsync(userId, module, evt, body));
     }
 
-    private static bool _tableEnsured;
-
     private async Task DispatchAsync(string userId, string module, string evt, string body)
     {
         List<SubscriptionRow> subs;
@@ -65,24 +63,14 @@ public class WebhookDispatcher
         {
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<PromptDbContext>();
-            if (!_tableEnsured)
-            {
-                // Create the table here too (not only in WebhooksController) so
-                // job completions don't log query failures before anyone subscribes.
-                var sqlite = db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) ?? false;
-                var pk = sqlite ? "INTEGER PRIMARY KEY AUTOINCREMENT" : "SERIAL PRIMARY KEY";
-                await db.Database.ExecuteSqlRawAsync($@"CREATE TABLE IF NOT EXISTS ""WebhookSubscriptions"" (
-                    ""Id"" {pk}, ""UserId"" TEXT NOT NULL, ""Url"" TEXT NOT NULL, ""Secret"" TEXT NOT NULL,
-                    ""Modules"" TEXT, ""Active"" INTEGER NOT NULL DEFAULT 1, ""CreatedAt"" TEXT)");
-                _tableEnsured = true;
-            }
             subs = await db.Database
                 .SqlQuery<SubscriptionRow>($@"SELECT ""Id"", ""Url"", ""Secret"", ""Modules"" FROM ""WebhookSubscriptions"" WHERE ""UserId""={userId} AND ""Active""=1")
                 .ToListAsync();
         }
-        catch
+        catch (Exception ex)
         {
-            return; // table not available — nobody has subscribed
+            _logger.LogWarning(ex, "Webhook subscription lookup failed for {Event}", evt);
+            return;
         }
 
         foreach (var sub in subs)
@@ -101,7 +89,8 @@ public class WebhookDispatcher
         {
             try
             {
-                var client = _httpFactory.CreateClient();
+                // Guarded: the URL is user-supplied.
+                var client = _httpFactory.CreateClient(Security.OutboundHttp.ClientName);
                 client.Timeout = TimeSpan.FromSeconds(10);
 
                 using var req = new HttpRequestMessage(HttpMethod.Post, sub.Url);

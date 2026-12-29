@@ -1,0 +1,129 @@
+/* Prompt builder sub-components (pages/createPrompt/*): rules that were inline styles. */
+
+/* Diff / compare panels sit flush inside the editor card. */
+.playground-scope .pg-diff-view.cp-flush,
+.playground-scope .pg-compare-view.cp-flush {
+  border: none;
+  border-radius: 0;
+}
+
+.playground-scope .pg-compare-view.cp-flush-top {
+  border-top: 1px solid var(--pg-border-light);
+}
+
+/* Markdown templates modal */
+.playground-scope .modal-body.cp-tpl-body {
+  max-height: 70vh;
+  overflow: auto;
+  padding: 1.5rem;
+}
+
+.playground-scope .cp-tpl-categories {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.playground-scope .cp-tpl-category {
+  margin: 0 0 1rem 0;
+  font-size: 1rem;
+  color: var(--pg-text);
+  border-bottom: 2px solid var(--pg-accent);
+  padding-bottom: 0.5rem;
+}
+
+.playground-scope .cp-tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.playground-scope .cp-tpl-card {
+  padding: 1rem;
+  border: 1px solid var(--pg-border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background-color: var(--pg-bg-secondary);
+}
+
+.playground-scope .cp-tpl-card:hover {
+  border-color: var(--pg-accent);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.playground-scope .cp-tpl-icon {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+  text-align: center;
+}
+
+.playground-scope .cp-tpl-name {
+  margin: 0 0 0.5rem 0;
+  font-size: 0.95rem;
+  color: var(--pg-text);
+  font-weight: 600;
+}
+
+.playground-scope .cp-tpl-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--pg-text-light);
+  line-height: 1.4;
+}
+
+.playground-scope .cp-tpl-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.playground-scope .cp-self-start { align-self: flex-start; }
+.playground-scope .cp-self-end { align-self: flex-end; }
+
+.playground-scope .cp-tpl-preview-head {
+  padding: 1rem;
+  background-color: var(--pg-bg-secondary);
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+.playground-scope .cp-tpl-preview-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.playground-scope .cp-tpl-preview-icon { font-size: 2rem; }
+
+.playground-scope .cp-tpl-preview-name {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--pg-text);
+}
+
+.playground-scope .cp-tpl-preview-desc {
+  margin: 0.25rem 0 0 0;
+  font-size: 0.85rem;
+  color: var(--pg-text-light);
+}
+
+.playground-scope .cp-tpl-source {
+  background-color: var(--pg-bg);
+  border: 1px solid var(--pg-border);
+  border-radius: 8px;
+  padding: 1rem;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.playground-scope .cp-tpl-source pre {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--pg-text);
+}

@@ -1,0 +1,54 @@
+
+
+/* ── Static styles moved out of inline style={{}} in Research.tsx ── */
+.rs-m0-paddingleft18-flex { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.rs-fs13-lh1_6-c-text-primary { font-size: 13px; line-height: 1.6; color: var(--text-primary); padding-left: 2px; }
+.rs-flex-column-gap16 { display: flex; flex-direction: column; gap: 16px; }
+.rs-mb14 { margin-bottom: 14px; }
+.rs-p-5px-12px-bd-1_5px-solid-bo-r8 { padding: 5px 12px; border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; outline: none; }
+.rs-flex-items-center-justify-between { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.rs-fs11-fw700-c-text-secondary { font-size: 11px; font-weight: 700; color: var(--text-secondary); }
+.rs-p-10px-14px-lh1_6-resize-none { padding: 10px 14px; line-height: 1.6; resize: none; outline: none; margin-bottom: 8px; box-sizing: border-box; }
+.rs-flex-items-end-gap24 { display: flex; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-top: 16px; }
+.rs-flex1-minw280 { flex: 1; min-width: 280px; }
+.rs-fs11-fw700-c-text-secondary-2 { font-size: 11px; font-weight: 700; color: var(--text-secondary); display: block; margin-bottom: 8px; }
+.rs-flex-gap8-wrap { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rs-items-center-gap6-p-4px-12px { align-items: center; gap: 6px; padding: 4px 12px; }
+.rs-bg-none-cur-pointer-p0 { background: none; cursor: pointer; padding: 0; line-height: 1; color: var(--text-muted); display: flex; }
+.rs-items-center-gap6 { align-items: center; gap: 6px; }
+.rs-h30-p-4px-10px { height: 30px; padding: 4px 10px; }
+.rs-h30-p-0-14px { height: 30px; padding: 0 14px; }
+.rs-flex-items-end-gap12 { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; flex-shrink: 0; }
+.rs-flex-column-gap2 { display: flex; flex-direction: column; gap: 2px; }
+.rs-p-4px-8px-h30-text-center { padding: 4px 8px; height: 30px; text-align: center; }
+.rs-flex-column-gap2-2 { display: flex; flex-direction: column; gap: 2px; min-width: 200px; }
+.rs-h30-p-4px-8px { height: 30px; padding: 4px 8px; }
+.rs-h34 { height: 34px; }
+.rs-c-ef4444-fs13 { color: #ef4444; font-size: 13px; }
+.rs-flex-items-center-gap10 { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.rs-c-22c55e { color: #22c55e; }
+.rs-flex1-h3-ov-hidden { flex: 1; height: 3px; overflow: hidden; }
+.rs-h-100-transition-width-0_4s-eas { height: 100%; transition: width 0.4s ease; }
+.rs-grid-cols-1fr-1_5fr-gap16 { display: grid; grid-template-columns: 1fr 1.5fr; gap: 16px; }
+.rs-fs11-fw700-c-text-secondary-3 { font-size: 11px; font-weight: 700; color: var(--text-secondary); margin-bottom: 16px; }
+.rs-flex-column-gap12 { display: flex; flex-direction: column; gap: 12px; }
+.rs-o0_4 { opacity: 0.4; }
+.rs-h10-mb6 { height: 10px; margin-bottom: 6px; }
+.rs-h8-mb4 { height: 8px; margin-bottom: 4px; }
+.rs-h8 { height: 8px; }
+.rs-flex-justify-between-items-center { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+.rs-m0-fs12-c-text-secondary { margin: 0; font-size: 12px; color: var(--text-secondary); display: -webkit-box; overflow: hidden; }
+.rs-mt4-flex-items-center { margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+.rs-flex1-h2 { flex: 1; height: 2px; }
+.rs-h-100 { height: 100%; }
+.rs-flex-items-center-gap8 { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 12px; font-style: italic; }
+.rs-flex-items-center-gap8-2 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.rs-flex-column-gap14 { display: flex; flex-direction: column; gap: 14px; }
+.rs-flex-items-center-justify-between-2 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.rs-flex-items-center-gap10-2 { display: flex; align-items: center; gap: 10px; }
+.rs-flex-justify-end-items-center { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.rs-p-6px-10px-r8-bd-1_5px-solid-bo { padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--border); }
+.rs-p-6px-12px { padding: 6px 12px; }
+.rs-flex-items-center-gap10-3 { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.rs-h28-flex-items-center { height: 28px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.rs-fs14-lh1_8 { font-size: 14px; line-height: 1.8; }

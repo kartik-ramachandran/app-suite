@@ -18,12 +18,14 @@ namespace AgentHub.Api.Controllers;
 public class CoordinatorController : ControllerBase
 {
     private readonly AgentRunnerService _runner;
+    private readonly IAIProviderFactory _providers;
     private readonly PromptDbContext _db;
     private readonly ILogger<CoordinatorController> _logger;
 
-    public CoordinatorController(AgentRunnerService runner, PromptDbContext db, ILogger<CoordinatorController> logger)
+    public CoordinatorController(AgentRunnerService runner, IAIProviderFactory providers, PromptDbContext db, ILogger<CoordinatorController> logger)
     {
         _runner = runner;
+        _providers = providers;
         _db = db;
         _logger = logger;
     }
@@ -51,27 +53,11 @@ public class CoordinatorController : ControllerBase
             return;
         }
 
-        var userSettings = await _db.UserAiSettings.FirstOrDefaultAsync(s => s.UserId == UserId, ct);
-        var apiKey = !string.IsNullOrWhiteSpace(req.UserApiKey) ? req.UserApiKey
-            : !string.IsNullOrWhiteSpace(userSettings?.OpenAiKey) ? userSettings!.OpenAiKey
-            : null;
+        var userSettings = await _providers.GetSettingsAsync(UserId, ct);
         var model = req.ModelId ?? userSettings?.ModelId;
+        var hasOwnProvider = _providers.HasOwnProvider(userSettings, req.UserApiKey);
 
-        IAIService? serviceOverride = null;
-        if (!string.IsNullOrWhiteSpace(userSettings?.AzureOpenAiEndpoint) &&
-            !string.IsNullOrWhiteSpace(userSettings?.AzureOpenAiKey))
-        {
-            var cfg = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["AzureOpenAI:Endpoint"] = userSettings.AzureOpenAiEndpoint,
-                    ["AzureOpenAI:ApiKey"] = userSettings.AzureOpenAiKey,
-                    ["AzureOpenAI:DeploymentName"] = userSettings.AzureOpenAiDeployment ?? model ?? "gpt-4o",
-                }).Build();
-            serviceOverride = new AzureOpenAIService(cfg, NullLogger<AzureOpenAIService>.Instance);
-        }
-
-        if (string.IsNullOrWhiteSpace(apiKey) && !_runner.IsServiceAvailable)
+        if (!hasOwnProvider && !_runner.IsServiceAvailable)
         {
             await Send(new { type = "error", content = "No AI provider configured. Please add an OpenAI API key in Settings → AI Provider." });
             return;
@@ -97,21 +83,18 @@ public class CoordinatorController : ControllerBase
                 {perspectivesNote}
                 Be thorough, cite sources where possible, and provide actionable conclusions.
                 """,
-            Model = model ?? "gpt-4o",
+            Model = model,
             EnabledTools = enabledTools,
             MaxIterations = workerCount * 3,
             Temperature = 0.5f
         };
 
-        void OnStep(AgentRunStep step)
-        {
-            Send(new { type = step.Type, content = step.Content, toolName = step.ToolName, toolInput = step.ToolInput, toolOutput = step.ToolOutput })
-                .GetAwaiter().GetResult();
-        }
+        Task OnStep(AgentRunStep step) =>
+            Send(new { type = step.Type, content = step.Content, toolName = step.ToolName, toolInput = step.ToolInput, toolOutput = step.ToolOutput });
 
         try
         {
-            var result = await _runner.RunAsync(agent, req.Question, UserId, apiKey, model, OnStep, ct, serviceOverride);
+            var result = await _runner.RunAsync(agent, req.Question, UserId, req.UserApiKey, model, OnStep, ct);
             await Send(new { type = "done", tokensUsed = result.TokensUsed, iterations = result.IterationsUsed });
         }
         catch (OperationCanceledException) { /* client disconnected */ }

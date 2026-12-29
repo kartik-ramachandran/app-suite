@@ -46,18 +46,26 @@ public class OpenAIService : IAIService
         { "sales", new[] { "Identify customer pain points", "Present solutions effectively", "Handle objections professionally", "Create urgency", "Build rapport and trust" } }
     };
 
+    private readonly string _visionModel;
+
     public OpenAIService(IConfiguration configuration, ILogger<OpenAIService> logger)
+        : this(configuration["OpenAI:ApiKey"], AiModelDefaults.OpenAIChat(configuration), configuration, logger)
+    {
+    }
+
+    /// <summary>An OpenAI provider for a specific key (e.g. a user's own), with the
+    /// platform configuration supplying model lists and auxiliary model names.</summary>
+    public OpenAIService(string? apiKey, string defaultModel, IConfiguration configuration, ILogger<OpenAIService> logger)
     {
         _logger = logger;
-        var apiKey = configuration["OpenAI:ApiKey"];
-
-        _defaultModel = configuration["OpenAI:DefaultModel"] ?? "gpt-5.4";
-        SupportedModels = configuration.GetSection("OpenAI:Models").Get<List<string>>()
-            ?? new List<string> { "gpt-5.4", "gpt-5", "gpt-4.1", "gpt-4.1-mini", "gpt-4o", "gpt-4o-mini" };
+        _defaultModel = defaultModel;
+        _visionModel = AiModelDefaults.OpenAIVision(configuration);
+        SupportedModels = AiModelDefaults.OpenAIModels(configuration);
+        if (!SupportedModels.Contains(_defaultModel)) SupportedModels.Insert(0, _defaultModel);
 
         if (string.IsNullOrEmpty(apiKey))
         {
-            _logger.LogWarning("OpenAI API key not configured. Service will be unavailable.");
+            _logger.LogInformation("OpenAI API key not configured. Service will be unavailable.");
             _chatClient = null!;
             _audioClient = null!;
             _moderationClient = null!;
@@ -67,10 +75,36 @@ public class OpenAIService : IAIService
 
         _apiKey = apiKey;
         _chatClient = new ChatClient(model: _defaultModel, apiKey: apiKey);
-        _audioClient = new AudioClient(model: "whisper-1", apiKey: apiKey);
-        _moderationClient = new ModerationClient(model: "omni-moderation-latest", apiKey: apiKey);
+        _audioClient = new AudioClient(model: AiModelDefaults.OpenAITranscription(configuration), apiKey: apiKey);
+        _moderationClient = new ModerationClient(model: AiModelDefaults.OpenAIModeration(configuration), apiKey: apiKey);
     }
 
+    public bool SupportsVision => IsAvailable;
+
+    private ChatClient ClientFor(string? model) =>
+        string.IsNullOrEmpty(model) || model == _defaultModel ? _chatClient : new ChatClient(model: model, apiKey: _apiKey);
+
+    // ── Multimodal chat ─────────────────────────────────────────────────────
+
+    public async Task<AiChatResult> CompleteChatAsync(IReadOnlyList<AiMessage> messages, AiChatOptions? options = null, CancellationToken ct = default)
+    {
+        if (!IsAvailable) throw new InvalidOperationException("OpenAI service is not available");
+        var model = options?.Model ?? (messages.Any(m => m.HasImages) ? _visionModel : _defaultModel);
+        var resp = await ClientFor(model).CompleteChatAsync(OpenAIChatMapping.ToOpenAI(messages),
+            AzureChatOptions.ForOpenAI(model, maxOutputTokens: options?.MaxOutputTokens), ct);
+        var text = resp.Value.Content.Count > 0 ? resp.Value.Content[0].Text : string.Empty;
+        return new AiChatResult(text ?? string.Empty, ProviderName, model, resp.Value.Usage?.TotalTokenCount ?? 0);
+    }
+
+    public async IAsyncEnumerable<string> StreamChatAsync(IReadOnlyList<AiMessage> messages, AiChatOptions? options = null, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        if (!IsAvailable) throw new InvalidOperationException("OpenAI service is not available");
+        var model = options?.Model ?? (messages.Any(m => m.HasImages) ? _visionModel : _defaultModel);
+        await foreach (var update in ClientFor(model).CompleteChatStreamingAsync(OpenAIChatMapping.ToOpenAI(messages),
+                           AzureChatOptions.ForOpenAI(model, maxOutputTokens: options?.MaxOutputTokens), ct))
+            foreach (var part in update.ContentUpdate)
+                if (!string.IsNullOrEmpty(part.Text)) yield return part.Text;
+    }
     public async IAsyncEnumerable<string> StreamExecuteAsync(
         string systemPrompt,
         List<ConversationMessage> messages,
@@ -93,9 +127,9 @@ public class OpenAIService : IAIService
             else if (msg.Role == "assistant") chatMessages.Add(new AssistantChatMessage(msg.Content));
         }
 
-        var options = new ChatCompletionOptions { MaxOutputTokenCount = 4096, Temperature = 0.7f };
+        var options = AzureChatOptions.ForOpenAI(model, maxOutputTokens: 4096, temperature: 0.7f);
 
-        await foreach (var update in client.CompleteChatStreamingAsync(chatMessages, options).WithCancellation(ct))
+        await foreach (var update in client.CompleteChatStreamingAsync(chatMessages, options, ct))
         {
             foreach (var part in update.ContentUpdate)
             {
@@ -141,7 +175,7 @@ public class OpenAIService : IAIService
         return Array.Empty<string>();
     }
 
-    public async Task<string> DescribeScreenAsync(string base64Image)
+    public async Task<string> DescribeScreenAsync(string base64Image, CancellationToken ct = default)
     {
         if (!IsAvailable) return string.Empty;
         try
@@ -151,7 +185,7 @@ public class OpenAIService : IAIService
             var imageData = comma >= 0 ? base64Image[(comma + 1)..] : base64Image;
             var bytes = Convert.FromBase64String(imageData);
 
-            var visionClient = new ChatClient(model: "gpt-4o", apiKey: _apiKey);
+            var visionClient = ClientFor(_visionModel);
             var imagePart = ChatMessageContentPart.CreateImagePart(new BinaryData(bytes), "image/png");
             var textPart = ChatMessageContentPart.CreateTextPart(
                 "Describe what is visible on this screen in 2-3 concise sentences. Focus on: the active application, the content being worked on, and any relevant text or context visible. Be specific and factual.");
@@ -162,7 +196,7 @@ public class OpenAIService : IAIService
                 new UserChatMessage(new[] { textPart, imagePart })
             };
 
-            var result = await visionClient.CompleteChatAsync(messages, new ChatCompletionOptions { MaxOutputTokenCount = 256 });
+            var result = await visionClient.CompleteChatAsync(messages, new ChatCompletionOptions { MaxOutputTokenCount = 256 }, ct);
             return result.Value.Content[0].Text ?? string.Empty;
         }
         catch (Exception ex)
@@ -172,7 +206,7 @@ public class OpenAIService : IAIService
         }
     }
 
-    public async Task<PromptTestResponse> TestPromptAsync(PromptTestRequest request)
+    public async Task<PromptTestResponse> TestPromptAsync(PromptTestRequest request, CancellationToken ct = default)
     {
         try
         {
@@ -191,12 +225,13 @@ public class OpenAIService : IAIService
             if (!string.IsNullOrEmpty(request.UserInput))
                 messages.Add(new UserChatMessage(request.UserInput));
 
-            var response = await _chatClient.CompleteChatAsync(messages);
+            var model = request.Model is { } requested && SupportedModels.Contains(requested) ? requested : _defaultModel;
+            var response = await ClientFor(model).CompleteChatAsync(messages, cancellationToken: ct);
 
             return new PromptTestResponse
             {
                 Result = response.Value.Content[0].Text,
-                Model = _defaultModel,
+                Model = model,
                 TokensUsed = response.Value.Usage.TotalTokenCount
             };
         }
@@ -207,7 +242,7 @@ public class OpenAIService : IAIService
         }
     }
 
-    public async Task<GoalSuggestionsResult> GenerateGoalSuggestionsAsync(string intent, string mode = "intent")
+    public async Task<GoalSuggestionsResult> GenerateGoalSuggestionsAsync(string intent, string mode = "intent", CancellationToken ct = default)
     {
         try
         {
@@ -242,10 +277,10 @@ public class OpenAIService : IAIService
             );
 
             var messages = new List<ChatMessage> { systemMessage, userMessage };
-            var response = await _chatClient.CompleteChatAsync(messages);
+            var response = await _chatClient.CompleteChatAsync(messages, cancellationToken: ct);
             var content = response.Value.Content[0].Text;
 
-            var parsed = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(ExtractJson(content));
+            var parsed = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(LlmJson.ExtractJsonBlock(content));
             var goals = System.Text.Json.JsonSerializer.Deserialize<List<string>>(parsed.GetProperty("goals").GetRawText()) ?? [];
             var suggestedStyle = parsed.TryGetProperty("suggestedStyle", out var styleEl)
                 ? styleEl.GetString() ?? "professional"
@@ -260,7 +295,7 @@ public class OpenAIService : IAIService
         }
     }
 
-    public async Task<string> GeneratePromptFromGoalsAsync(string intent, List<string> selectedGoals, string? additionalContext)
+    public async Task<string> GeneratePromptFromGoalsAsync(string intent, List<string> selectedGoals, string? additionalContext, CancellationToken ct = default)
     {
         try
         {
@@ -284,7 +319,7 @@ public class OpenAIService : IAIService
             );
 
             var messages = new List<ChatMessage> { systemMessage, userMessage };
-            var response = await _chatClient.CompleteChatAsync(messages);
+            var response = await _chatClient.CompleteChatAsync(messages, cancellationToken: ct);
 
             return response.Value.Content[0].Text;
         }
@@ -295,7 +330,7 @@ public class OpenAIService : IAIService
         }
     }
 
-    public async Task<List<string>> GenerateRefinementSuggestionsAsync(string currentPrompt)
+    public async Task<List<string>> GenerateRefinementSuggestionsAsync(string currentPrompt, CancellationToken ct = default)
     {
         try
         {
@@ -320,7 +355,7 @@ public class OpenAIService : IAIService
             );
 
             var messages = new List<ChatMessage> { systemMessage, userMessage };
-            var response = await _chatClient.CompleteChatAsync(messages);
+            var response = await _chatClient.CompleteChatAsync(messages, cancellationToken: ct);
             var content = response.Value.Content[0].Text;
 
             var refinements = System.Text.Json.JsonSerializer.Deserialize<List<string>>(content)
@@ -335,7 +370,7 @@ public class OpenAIService : IAIService
         }
     }
 
-    public async Task<string> RefinePromptAsync(string currentPrompt, List<string> selectedRefinements, string? additionalContext)
+    public async Task<string> RefinePromptAsync(string currentPrompt, List<string> selectedRefinements, string? additionalContext, CancellationToken ct = default)
     {
         try
         {
@@ -359,7 +394,7 @@ public class OpenAIService : IAIService
             );
 
             var messages = new List<ChatMessage> { systemMessage, userMessage };
-            var response = await _chatClient.CompleteChatAsync(messages);
+            var response = await _chatClient.CompleteChatAsync(messages, cancellationToken: ct);
 
             return response.Value.Content[0].Text;
         }
@@ -370,7 +405,7 @@ public class OpenAIService : IAIService
         }
     }
 
-    public async Task<string> GeneratePromptWithPersonaAsync(string intent, List<string> selectedGoals, string? additionalContext, string? personaPrompt)
+    public async Task<string> GeneratePromptWithPersonaAsync(string intent, List<string> selectedGoals, string? additionalContext, string? personaPrompt, CancellationToken ct = default)
     {
         try
         {
@@ -396,7 +431,7 @@ public class OpenAIService : IAIService
             );
 
             var messages = new List<ChatMessage> { systemMessage, userMessage };
-            var response = await _chatClient.CompleteChatAsync(messages);
+            var response = await _chatClient.CompleteChatAsync(messages, cancellationToken: ct);
 
             return response.Value.Content[0].Text;
         }
@@ -407,7 +442,7 @@ public class OpenAIService : IAIService
         }
     }
 
-    public async Task<string> QuickRefineAsync(string currentPrompt, string refinementInstruction)
+    public async Task<string> QuickRefineAsync(string currentPrompt, string refinementInstruction, CancellationToken ct = default)
     {
         try
         {
@@ -426,7 +461,7 @@ public class OpenAIService : IAIService
             );
 
             var messages = new List<ChatMessage> { systemMessage, userMessage };
-            var response = await _chatClient.CompleteChatAsync(messages);
+            var response = await _chatClient.CompleteChatAsync(messages, cancellationToken: ct);
 
             return response.Value.Content[0].Text;
         }
@@ -439,7 +474,7 @@ public class OpenAIService : IAIService
 
     // ==================== PERSONA GENERATION ====================
 
-    public async Task<string> GeneratePersonaAsync(string description)
+    public async Task<string> GeneratePersonaAsync(string description, CancellationToken ct = default)
     {
         try
         {
@@ -460,7 +495,7 @@ public class OpenAIService : IAIService
             );
 
             var messages = new List<ChatMessage> { systemMessage, userMessage };
-            var response = await _chatClient.CompleteChatAsync(messages);
+            var response = await _chatClient.CompleteChatAsync(messages, cancellationToken: ct);
             var content = response.Value.Content[0].Text;
 
             return content;
@@ -474,11 +509,11 @@ public class OpenAIService : IAIService
 
     // ==================== VOICE TRANSCRIPTION ====================
 
-    public async Task<string> TranscribeAudioAsync(Stream audioStream, string fileName)
+    public async Task<string> TranscribeAudioAsync(Stream audioStream, string fileName, CancellationToken ct = default)
     {
         try
         {
-            var result = await _audioClient.TranscribeAudioAsync(audioStream, fileName);
+            var result = await _audioClient.TranscribeAudioAsync(audioStream, fileName, cancellationToken: ct);
             return result.Value.Text;
         }
         catch (Exception ex)
@@ -488,7 +523,7 @@ public class OpenAIService : IAIService
         }
     }
 
-    public async Task<string> RefineTranscriptionToIntentAsync(string rawTranscription)
+    public async Task<string> RefineTranscriptionToIntentAsync(string rawTranscription, CancellationToken ct = default)
     {
         try
         {
@@ -503,7 +538,7 @@ public class OpenAIService : IAIService
             );
 
             var messages = new List<ChatMessage> { systemMessage, userMessage };
-            var response = await _chatClient.CompleteChatAsync(messages);
+            var response = await _chatClient.CompleteChatAsync(messages, cancellationToken: ct);
             return response.Value.Content[0].Text;
         }
         catch (Exception ex)
@@ -515,11 +550,11 @@ public class OpenAIService : IAIService
 
     // ==================== CONTENT MODERATION ====================
 
-    public async Task<ContentModerationResult> ModerateContentAsync(string content)
+    public async Task<ContentModerationResult> ModerateContentAsync(string content, CancellationToken ct = default)
     {
         try
         {
-            var result = await _moderationClient.ClassifyTextAsync(content);
+            var result = await _moderationClient.ClassifyTextAsync(content, ct);
             var modResult = result.Value;
 
             var flaggedCategories = new List<string>();
@@ -551,7 +586,7 @@ public class OpenAIService : IAIService
 
     // ==================== PERSONA-AWARE GENERATION ====================
 
-    public async Task<List<string>> GenerateGoalSuggestionsWithPersonaAsync(string intent, string style, string category, string? personaPrompt)
+    public async Task<List<string>> GenerateGoalSuggestionsWithPersonaAsync(string intent, string style, string category, string? personaPrompt, CancellationToken ct = default)
     {
         try
         {
@@ -567,7 +602,7 @@ public class OpenAIService : IAIService
             );
 
             var messages = new List<ChatMessage> { systemMessage, userMessage };
-            var response = await _chatClient.CompleteChatAsync(messages);
+            var response = await _chatClient.CompleteChatAsync(messages, cancellationToken: ct);
             var content = response.Value.Content[0].Text;
 
             return System.Text.Json.JsonSerializer.Deserialize<List<string>>(content) ?? [];
@@ -579,38 +614,6 @@ public class OpenAIService : IAIService
         }
     }
 
-    public async Task<string> GeneratePromptWithPersonaAsync(string intent, List<string> selectedGoals, string? additionalContext, string personaSystemPrompt, string? style = null)
-    {
-        try
-        {
-            var styleInstruction = GetStyleInstruction(style);
-
-            var systemMessage = new SystemChatMessage(
-                $"You are acting with this persona: {personaSystemPrompt}\n\n" +
-                "Create a comprehensive, production-ready prompt that accomplishes all the selected objectives. " +
-                $"\n\nIMPORTANT - Write the prompt in this style: {styleInstruction}" +
-                "\n\nReturn ONLY the prompt text itself, no markdown, no explanations." +
-                SafetyClause
-            );
-
-            var goalsText = string.Join("\n", selectedGoals.Select((g, i) => $"{i + 1}. {g}"));
-            var contextPart = !string.IsNullOrEmpty(additionalContext) ? $"\n\nAdditional Context: {additionalContext}" : "";
-
-            var userMessage = new UserChatMessage(
-                $"User's Intent: {intent}\n\nSelected goals:\n{goalsText}{contextPart}"
-            );
-
-            var messages = new List<ChatMessage> { systemMessage, userMessage };
-            var response = await _chatClient.CompleteChatAsync(messages);
-            return response.Value.Content[0].Text;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error generating persona-aware prompt");
-            throw;
-        }
-    }
-
     // ── Native function / tool calling ───────────────────────────────────────
 
     public async Task<AgentLoopResult> RunWithToolsAsync(
@@ -618,7 +621,7 @@ public class OpenAIService : IAIService
         string userInput,
         List<AgentToolDefinition> tools,
         Func<AgentToolCall, Task<string>> toolExecutor,
-        Action<AgentRunStep>? onStep = null,
+        Func<AgentRunStep, Task>? onStep = null,
         int maxIterations = 5,
         string? modelOverride = null,
         CancellationToken ct = default)
@@ -629,7 +632,7 @@ public class OpenAIService : IAIService
         var model = modelOverride ?? _defaultModel;
         var client = new ChatClient(model: model, apiKey: _apiKey);
 
-        var options = new ChatCompletionOptions { Temperature = 0.7f };
+        var options = AzureChatOptions.ForOpenAI(model, temperature: 0.7f);
         foreach (var t in tools)
         {
             options.Tools.Add(ChatTool.CreateFunctionTool(
@@ -665,7 +668,7 @@ public class OpenAIService : IAIService
 
                     var callStep = new AgentRunStep("tool_call", argsJson, ToolName: toolCall.FunctionName, ToolInput: argsJson);
                     steps.Add(callStep);
-                    onStep?.Invoke(callStep);
+                    if (onStep != null) await onStep(callStep);
 
                     string toolOutput;
                     try { toolOutput = await toolExecutor(call); }
@@ -673,7 +676,7 @@ public class OpenAIService : IAIService
 
                     var resultStep = new AgentRunStep("tool_result", toolOutput, ToolName: toolCall.FunctionName, ToolOutput: toolOutput);
                     steps.Add(resultStep);
-                    onStep?.Invoke(resultStep);
+                    if (onStep != null) await onStep(resultStep);
 
                     messages.Add(new ToolChatMessage(toolCall.Id, toolOutput));
                 }
@@ -684,27 +687,16 @@ public class OpenAIService : IAIService
             var output = response.Value.Content.Count > 0 ? response.Value.Content[0].Text : string.Empty;
             var outStep = new AgentRunStep("output", output);
             steps.Add(outStep);
-            onStep?.Invoke(outStep);
+            if (onStep != null) await onStep(outStep);
             return new AgentLoopResult(output, steps, totalTokens, iteration);
         }
 
         var maxStep = new AgentRunStep("output", "Maximum iterations reached.");
         steps.Add(maxStep);
-        onStep?.Invoke(maxStep);
+        if (onStep != null) await onStep(maxStep);
         return new AgentLoopResult(maxStep.Content, steps, totalTokens, maxIterations);
     }
 
-    private static string ExtractJson(string raw)
-    {
-        var text = raw.Trim();
-        if (text.StartsWith("```"))
-        {
-            var firstNewline = text.IndexOf('\n');
-            if (firstNewline >= 0) text = text[(firstNewline + 1)..];
-            if (text.EndsWith("```")) text = text[..^3].TrimEnd();
-        }
-        return text.Trim();
-    }
 }
 
 public class ContentModerationResult

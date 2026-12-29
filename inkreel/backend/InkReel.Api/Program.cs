@@ -1,12 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
-using System.Threading.RateLimiting;
 using InkReel.Api.Data;
 using InkReel.Api.Middleware;
 using InkReel.Api.Services;
+using InkReel.Api.Startup;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,7 +34,6 @@ else
 }
 
 builder.Services.AddHttpClient();
-builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<AzureVisionService>();
 builder.Services.AddScoped<WebSearchService>();
 
@@ -51,101 +46,19 @@ builder.Services.AddScoped<VideoJobStore>();
 builder.Services.AddSingleton<VideoQueue>();
 builder.Services.AddHostedService<VideoRenderWorker>();
 
-// JWT key: production refuses to start without one (a baked-in fallback would let
-// anyone mint tokens); development generates a random per-run key.
-var jwtKey = builder.Configuration["Jwt:Key"];
-if (string.IsNullOrWhiteSpace(jwtKey))
-{
-    if (builder.Environment.IsProduction())
-    {
-        throw new InvalidOperationException(
-            "Jwt:Key is not configured. Set the Jwt__Key environment variable to a random secret "
-            + "of at least 32 characters. See appsettings.example.json.");
-    }
-
-    jwtKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
-    builder.Configuration["Jwt:Key"] = jwtKey;
-    Console.WriteLine("⚠️  Jwt:Key not set - generated a random development key. "
-                    + "Tokens will not survive a restart. Set Jwt__Key to fix.");
-}
-var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "InkReel";
-var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "InkReel";
-
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtIssuer,
-            ValidAudience = jwtAudience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
-        };
-    });
-
-builder.Services.AddAuthorization();
-
-// Rate limiting: the copied controllers tag their AI endpoints with
-// [EnableRateLimiting("ai-generation")], so that policy must exist here.
-builder.Services.AddRateLimiter(options =>
-{
-    options.AddTokenBucketLimiter("ai-generation", opt =>
-    {
-        opt.TokenLimit = 1000;
-        opt.TokensPerPeriod = 1000;
-        opt.ReplenishmentPeriod = TimeSpan.FromHours(1);
-        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        opt.QueueLimit = 10;
-    });
-
-    options.OnRejected = async (context, cancellationToken) =>
-    {
-        context.HttpContext.Response.StatusCode = 429;
-        await context.HttpContext.Response.WriteAsJsonAsync(new
-        {
-            error = "rate_limit_exceeded",
-            message = "Too many requests. Please try again later.",
-        }, cancellationToken: cancellationToken);
-    };
-
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-    {
-        var userId = context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        var partitionKey = userId ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous";
-
-        return RateLimitPartition.GetTokenBucketLimiter(partitionKey, _ => new TokenBucketRateLimiterOptions
-        {
-            TokenLimit = 200,
-            TokensPerPeriod = 200,
-            ReplenishmentPeriod = TimeSpan.FromMinutes(1),
-            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-            QueueLimit = 5
-        });
-    });
-});
-
-var allowedOrigins = builder.Configuration.GetSection("FrontendGuard:AllowedOrigins")
-    .Get<string[]>() ?? new[] { "http://localhost:3000", "http://localhost:5275" };
-
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowReactApp",
-        policy =>
-        {
-            policy.SetIsOriginAllowed(origin => allowedOrigins.Contains(origin))
-                  .AllowAnyHeader()
-                  .AllowAnyMethod()
-                  .AllowCredentials();
-        });
-});
+// Startup/SecurityServiceCollectionExtensions.cs: sign-in, session checks, rate limits, CORS.
+builder.Services
+    .AddAppAuthentication(builder.Configuration, builder.Environment)
+    .AddAppRateLimiting()
+    .AddAppCors(builder.Configuration);
 
 var app = builder.Build();
 
 // Local mode (no sign-in) is loopback-only; this guard enforces it. No-op when off.
 app.UseLocalModeGuard();
+app.UseConfiguredForwardedHeaders();
+app.UseJsonExceptionHandler();
+app.UseBaselineSecurityHeaders(app.Environment);
 
 // Schema: Users comes from the EF model via EnsureCreated (no migrations); the
 // module tables (InklingDocs, VideoJobs) are raw SQL with IF NOT EXISTS and
@@ -154,6 +67,14 @@ using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await context.Database.EnsureCreatedAsync();
+    // EnsureCreated never changes an existing database: add tables/columns the model gained since.
+    await SchemaReconciler.ReconcileAsync(context, scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("SchemaReconciler"));
+    // SchemaReconciler is SQLite-only, so an existing PostgreSQL database gets the session columns here.
+    if (context.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
+    {
+        await context.Database.ExecuteSqlRawAsync("ALTER TABLE \"Users\" ADD COLUMN IF NOT EXISTS \"IsActive\" boolean NOT NULL DEFAULT true");
+        await context.Database.ExecuteSqlRawAsync("ALTER TABLE \"Users\" ADD COLUMN IF NOT EXISTS \"TokenVersion\" integer NOT NULL DEFAULT 0");
+    }
     await scope.ServiceProvider.GetRequiredService<VideoJobStore>().EnsureAsync();
 }
 
@@ -169,7 +90,7 @@ else
     app.UseStaticFiles();
 }
 
-app.UseCors("AllowReactApp");
+app.UseCors(SecurityServiceCollectionExtensions.CorsPolicy);
 
 app.UseAuthentication();
 app.UseAuthorization();

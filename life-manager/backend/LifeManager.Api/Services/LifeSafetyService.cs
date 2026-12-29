@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using LifeManager.Api.Services;
 
 namespace LifeManager.Api.Services;
@@ -143,7 +143,7 @@ public class LifeSafetyService
 
         try
         {
-            var mod = await _ai.ModerateContentAsync(text);
+            var mod = await _ai.ModerateContentAsync(text, ct: ct);
             if (mod.IsFlagged)
             {
                 var cats = mod.FlaggedCategories;

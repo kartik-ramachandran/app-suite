@@ -19,20 +19,20 @@ public class ExecutionsController : ControllerBase
     private readonly IAIService _aiService;
     private readonly IConfiguration _configuration;
     private readonly ILogger<ExecutionsController> _logger;
-    private readonly ILogger<OpenAIService> _logger2;
+    private readonly IAIProviderFactory _providers;
 
     public ExecutionsController(
         PromptDbContext context,
         IAIService aiService,
         IConfiguration configuration,
         ILogger<ExecutionsController> logger,
-        ILogger<OpenAIService> logger2)
+        IAIProviderFactory providers)
     {
         _context = context;
         _aiService = aiService;
         _configuration = configuration;
         _logger = logger;
-        _logger2 = logger2;
+        _providers = providers;
     }
 
     private string GetCurrentUserId()
@@ -56,7 +56,7 @@ public class ExecutionsController : ControllerBase
             var lastUserMessage = request.Messages?.LastOrDefault(m => m.Role == "user")?.Content;
             if (!string.IsNullOrWhiteSpace(lastUserMessage))
             {
-                var moderation = await _aiService.ModerateContentAsync(lastUserMessage);
+                var moderation = await _aiService.ModerateContentAsync(lastUserMessage, ct: HttpContext.RequestAborted);
                 if (moderation.IsFlagged)
                 {
                     await WriteSseEvent(new { type = "error", message = "Your message contains content that violates our usage policy. Please try a different message." });
@@ -82,16 +82,9 @@ public class ExecutionsController : ControllerBase
                     systemPrompt = $"IMPORTANT: Always respond in {langName}.\n\n{systemPrompt}";
             }
 
-            var aiService = _aiService;
-
-            // If user supplied their own OpenAI key, use a temporary OpenAI service
-            if (!string.IsNullOrWhiteSpace(request.UserApiKey))
-            {
-                var tempConfig = new ConfigurationBuilder()
-                    .AddInMemoryCollection(new Dictionary<string, string?> { ["OpenAI:ApiKey"] = request.UserApiKey })
-                    .Build();
-                aiService = new OpenAIService(tempConfig, _logger2);
-            }
+            // The user's own provider when they saved a key in Settings (or an older
+            // client sent one with the request), otherwise the platform's.
+            var aiService = await _providers.ForUserAsync(GetCurrentUserId(), request.UserApiKey, request.Model, HttpContext.RequestAborted);
 
             int tokensUsed = 0;
             await foreach (var token in aiService.StreamExecuteAsync(systemPrompt, messages, request.Model, HttpContext.RequestAborted))
@@ -149,7 +142,7 @@ public class ExecutionsController : ControllerBase
                 UserId = userId,
                 PromptName = request.PromptName,
                 SystemPrompt = request.SystemPrompt,
-                Model = request.Model ?? "gpt-4o-mini",
+                Model = request.Model ?? "default",
                 MessagesJson = request.MessagesJson,
                 TotalTokensUsed = request.TotalTokensUsed
             };

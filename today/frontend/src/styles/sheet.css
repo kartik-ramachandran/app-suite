@@ -1,0 +1,68 @@
+/* Side sheet, buttons, form fields and alerts.
+   Colours come from the design tokens only, so light, paper and dark themes all work. */
+
+.mod-sheet-overlay {
+  position: fixed; inset: 0; z-index: 1200;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex; justify-content: flex-end;
+}
+.mod-sheet {
+  width: min(440px, 100%); height: 100%;
+  background: var(--color-surface); color: var(--color-text);
+  border-left: 1px solid var(--color-border);
+  display: flex; flex-direction: column; outline: none;
+  box-shadow: var(--shadow, 0 10px 30px rgba(0, 0, 0, 0.15));
+}
+.mod-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--color-border); }
+.mod-sheet-head h2 { margin: 0; font-size: 1.15rem; }
+.mod-sheet-body { padding: 18px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.mod-sheet-foot { padding: 14px 20px; border-top: 1px solid var(--color-border); display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+
+@media (max-width: 768px) {
+  .mod-sheet-overlay { align-items: flex-end; }
+  .mod-sheet { height: auto; max-height: 92vh; border-left: none; border-top: 1px solid var(--color-border); border-radius: 14px 14px 0 0; }
+}
+
+.mod-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 0 16px; border-radius: var(--radius, 8px);
+  border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text);
+  font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer; text-decoration: none;
+}
+.mod-btn:hover:not(:disabled) { border-color: var(--color-accent); }
+.mod-btn:disabled { opacity: 0.6; cursor: default; }
+.mod-btn-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+.mod-btn-primary:hover:not(:disabled) { background: var(--color-accent-strong); border-color: var(--color-accent-strong); }
+.mod-btn-danger { color: var(--color-danger); }
+.mod-btn-danger:hover:not(:disabled) { border-color: var(--color-danger); }
+.mod-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: var(--radius, 8px);
+  border: 1px solid transparent; background: transparent; color: var(--color-text-muted); cursor: pointer; flex-shrink: 0;
+}
+.mod-icon-btn:hover { color: var(--color-text); border-color: var(--color-border); }
+.mod-btn:focus-visible, .mod-icon-btn:focus-visible, .mod-field input:focus-visible, .mod-field select:focus-visible, .mod-field textarea:focus-visible {
+  outline: 2px solid var(--color-accent); outline-offset: 2px;
+}
+
+.mod-field { display: flex; flex-direction: column; gap: 6px; }
+.mod-field > span, .mod-field > label { font-size: 0.82rem; font-weight: 600; color: var(--color-text-muted); }
+.mod-field input, .mod-field select, .mod-field textarea {
+  min-height: 44px; padding: 8px 12px; border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text); font: inherit;
+}
+.mod-field textarea { min-height: 88px; resize: vertical; }
+.mod-field small { color: var(--color-text-muted); font-size: 0.78rem; }
+.mod-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.mod-check input { width: 20px; height: 20px; accent-color: var(--color-accent); }
+
+.mod-alert { border-radius: var(--radius, 8px); padding: 10px 14px; font-size: 0.9rem; display: flex; align-items: center; gap: 8px; border: 1px solid var(--color-border); }
+.mod-alert-error { color: var(--color-danger); border-color: var(--color-danger); background: var(--color-surface); }
+.mod-alert-ok { color: var(--color-success); border-color: var(--color-success); background: var(--color-surface); }
+.mod-alert-info { color: var(--color-text-muted); background: var(--color-surface-2); }
+
+.mod-spin { width: 16px; height: 16px; border: 2px solid var(--color-border); border-top-color: var(--color-accent); border-radius: 50%; display: inline-block; animation: mod-rot 0.8s linear infinite; }
+@keyframes mod-rot { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mod-spin { animation-duration: 2.4s; } }
+
+.mod-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

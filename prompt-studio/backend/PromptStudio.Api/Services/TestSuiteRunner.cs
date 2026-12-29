@@ -54,13 +54,13 @@ public class TestSuiteRunner
 
         var promptContent = suite.PromptContent;
         if (string.IsNullOrWhiteSpace(promptContent) && suite.PromptId != null)
-            promptContent = (await _db.Prompts.FirstOrDefaultAsync(p => p.Id == suite.PromptId, ct))?.Content;
+            promptContent = (await _db.Prompts.FirstOrDefaultAsync(p => p.Id == suite.PromptId && p.UserId == suite.UserId, ct))?.Content;
 
         var model = suite.Model
             ?? (suite.PromptId != null
-                ? (await _db.Prompts.Where(p => p.Id == suite.PromptId).Select(p => p.PreferredModel).FirstOrDefaultAsync(ct))
+                ? (await _db.Prompts.Where(p => p.Id == suite.PromptId && p.UserId == suite.UserId).Select(p => p.PreferredModel).FirstOrDefaultAsync(ct))
                 : null)
-            ?? "gpt-4o-mini";
+            ?? AiModelDefaults.TestSuiteFallback;
 
         var run = new TestSuiteRun
         {

@@ -1,0 +1,87 @@
+/* MediaStudio.tsx */
+
+.mstudio-button {
+  margin-top: 0.5rem;
+}
+
+.mstudio-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mstudio-icon {
+  color: var(--color-accent-2);
+}
+
+.mstudio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+  margin-bottom: 12px;
+}
+
+.mstudio-block {
+  text-align: center;
+}
+
+.mstudio-note {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--color-accent-2);
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.mstudio-note-2 {
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: #000;
+  margin-bottom: 2px;
+}
+
+.mstudio-note-3 {
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: #000;
+  margin-bottom: 4px;
+}
+
+.mstudio-note-4 {
+  font-size: 0.72rem;
+  color: #555;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.mstudio-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.mstudio-row-2 {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.mstudio-block-2 {
+  margin-bottom: 1rem;
+}
+
+.mstudio-card {
+  max-width: min(600px, calc(100% - 1rem));
+}
+
+.mstudio-note-5 {
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.mstudio-row-3 {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}

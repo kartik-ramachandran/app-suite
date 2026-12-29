@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PromptStudio.Api.Data;
+using PromptStudio.Api.Services;
 using PromptStudio.Api.Models;
 using System.Security.Claims;
 
@@ -19,10 +20,10 @@ public class CollectionsController : ControllerBase
     private string GetUserId() => User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<CollectionSummaryDto>>> GetCollections()
+    public async Task<ActionResult<IEnumerable<CollectionSummaryDto>>> GetCollections([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetUserId();
-        var collections = await _context.PromptCollections
+        var collections = await _context.PromptCollections.AsNoTracking()
             .Where(c => c.UserId == userId)
             .OrderByDescending(c => c.UpdatedAt)
             .Select(c => new CollectionSummaryDto
@@ -36,6 +37,7 @@ public class CollectionsController : ControllerBase
                 CreatedAt = c.CreatedAt,
                 UpdatedAt = c.UpdatedAt
             })
+            .Page(skip, take)
             .ToListAsync();
 
         return Ok(collections);

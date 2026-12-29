@@ -157,12 +157,13 @@ public class TracesController : ControllerBase
     // ── Alert rules ─────────────────────────────────────────────────────────
 
     [HttpGet("alerts")]
-    public async Task<ActionResult> GetAlertRules()
+    public async Task<ActionResult> GetAlertRules([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetCurrentUserId();
-        var rules = await _context.TraceAlertRules
+        var rules = await _context.TraceAlertRules.AsNoTracking()
             .Where(r => r.UserId == userId)
             .OrderByDescending(r => r.CreatedAt)
+            .Page(skip, take)
             .ToListAsync();
 
         return Ok(rules.Select(r => new

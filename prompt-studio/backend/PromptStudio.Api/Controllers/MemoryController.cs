@@ -27,13 +27,14 @@ public class MemoryController : ControllerBase
     private string GetUserId() => User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
 
     [HttpGet]
-    public async Task<ActionResult> GetMemories()
+    public async Task<ActionResult> GetMemories([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetUserId();
-        var memories = await _context.UserMemories
+        var memories = await _context.UserMemories.AsNoTracking()
             .Where(m => m.UserId == userId)
             .OrderBy(m => m.Key)
             .Select(m => new { m.Id, m.Key, m.Value, m.UpdatedAt })
+            .Page(skip, take)
             .ToListAsync();
         return Ok(memories);
     }
@@ -121,11 +122,9 @@ public class MemoryController : ControllerBase
             {
                 PromptContent = systemPrompt,
                 UserInput = $"Recent prompt activity:\n{summary}"
-            });
+            }); // saved as memories, so not cancelled when they leave
 
-            var json = response.Result.Trim();
-            // Strip markdown fences if present
-            if (json.StartsWith("```")) json = System.Text.RegularExpressions.Regex.Replace(json, @"```\w*\n?", "").Trim();
+            var json = LlmJson.ExtractJsonBlock(response.Result);
 
             var items = System.Text.Json.JsonSerializer.Deserialize<List<MemoryItem>>(json,
                 new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });

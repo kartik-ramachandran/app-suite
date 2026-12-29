@@ -45,9 +45,8 @@ export default function VariantsModal({ isOpen, onClose, onUseVariant, request }
   ])
   const [copied, setCopied] = useState<number | null>(null)
 
-  const generate = useCallback(async () => {
-    setVariants(VARIANTS.map(() => ({ status: 'loading', text: '' })))
-
+  // Fire the three requests; each fills its own slot as it lands.
+  const requestVariants = useCallback(() => {
     VARIANTS.forEach(async (v, i) => {
       try {
         const body = {
@@ -62,9 +61,17 @@ export default function VariantsModal({ isOpen, onClose, onUseVariant, request }
     })
   }, [request])
 
+  const generate = () => {
+    setVariants(VARIANTS.map(() => ({ status: 'loading', text: '' })))
+    requestVariants()
+  }
+
   useEffect(() => {
-    if (isOpen) generate()
-  }, [isOpen, generate])
+    if (!isOpen) return
+    requestVariants()
+    // Back to the loading placeholders once closed, ready for the next open.
+    return () => setVariants(VARIANTS.map(() => ({ status: 'loading', text: '' })))
+  }, [isOpen, requestVariants])
 
   const handleCopy = async (text: string, idx: number) => {
     await navigator.clipboard.writeText(text)
@@ -78,7 +85,7 @@ export default function VariantsModal({ isOpen, onClose, onUseVariant, request }
     <div className="variants-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="variants-modal">
         <div className="variants-header">
-          <h3><PhosphorIcon className="bi bi-layout-three-columns" style={{ marginRight: '0.5rem', color: '#126f78' }} />AI Prompt Variants</h3>
+          <h3><PhosphorIcon className="bi bi-layout-three-columns" style={{ marginRight: '0.5rem', color: 'var(--color-accent, #126f78)' }} />AI Prompt Variants</h3>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <button type="button" className="feat-btn-secondary" style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem' }} onClick={generate}>
               <PhosphorIcon className="bi bi-arrow-clockwise" style={{ marginRight: '0.3rem' }} />Regenerate

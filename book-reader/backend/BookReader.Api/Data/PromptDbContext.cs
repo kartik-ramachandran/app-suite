@@ -16,10 +16,8 @@ public class PromptDbContext : DbContext
     public DbSet<Prompt> Prompts { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<ModuleJob> ModuleJobs { get; set; }
-    public DbSet<Organization> Organizations { get; set; }
-    public DbSet<OrganizationMember> OrganizationMembers { get; set; }
-    public DbSet<OrganizationInvitation> OrganizationInvitations { get; set; }
-    public DbSet<AppUsage> AppUsages { get; set; }
+    public DbSet<PromptTrace> PromptTraces { get; set; }
+    public DbSet<TraceAlertRule> TraceAlertRules { get; set; }
     public DbSet<Team> Teams { get; set; }
     public DbSet<TeamMember> TeamMembers { get; set; }
     public DbSet<PromptApproval> PromptApprovals { get; set; }
@@ -48,6 +46,23 @@ public class PromptDbContext : DbContext
             e.HasIndex(b => new { b.UserId, b.DeletedAt, b.UploadedAt });
             e.HasMany(b => b.Characters).WithOne(c => c.Book)
                 .HasForeignKey(c => c.BookId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PromptTrace>(e =>
+        {
+            e.HasKey(x => x.Id);
+            // The three shapes the trace view actually queries in.
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            e.HasIndex(x => new { x.PromptId, x.CreatedAt });
+            e.HasIndex(x => new { x.UserId, x.Status, x.CreatedAt });
+            e.Property(x => x.CostUsd).HasPrecision(18, 6);
+            e.HasOne(x => x.Prompt).WithMany().HasForeignKey(x => x.PromptId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<TraceAlertRule>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.UserId, x.IsActive });
         });
 
         modelBuilder.Entity<Team>(e =>
@@ -106,6 +121,10 @@ public class PromptDbContext : DbContext
             entity.Property(e => e.GoogleId).HasMaxLength(255);
             entity.HasIndex(e => e.Email).IsUnique();
             entity.HasIndex(e => e.GoogleId).IsUnique();
+            entity.Property(e => e.MicrosoftSubject).HasMaxLength(255);
+            entity.HasIndex(e => e.MicrosoftSubject).IsUnique();
+            entity.Property(e => e.EmailVerificationTokenHash).HasMaxLength(128);
+            entity.HasIndex(e => e.EmailVerificationTokenHash);
             entity.HasIndex(e => e.ReferralCode).IsUnique();
         });
     }

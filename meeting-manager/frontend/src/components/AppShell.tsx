@@ -1,30 +1,11 @@
-import { createContext, useContext, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import PhosphorIcon from './PhosphorIcon'
 import { isLocalMode } from '../services/localMode'
+import { LayoutContext, type Breadcrumb } from './layoutContext'
 
-export interface Breadcrumb {
-  label: string
-  path?: string
-}
-
-interface LayoutContextValue {
-  setBreadcrumbs: (b: Breadcrumb[]) => void
-  setHeaderActions: (a: ReactNode) => void
-}
-
-export const LayoutContext = createContext<LayoutContextValue>({
-  setBreadcrumbs: () => {},
-  setHeaderActions: () => {},
-})
-
-// Same hook and context shape as the parent app's AuthenticatedLayout, so the
-// copied pages work unchanged.
-export function useLayoutControls() {
-  return useContext(LayoutContext)
-}
-
+// The parent app's layout context (layoutContext.ts), so the copied pages work unchanged.
 export default function AppShell({ children }: { children: ReactNode }) {
   const [breadcrumbs, setBreadcrumbs] = useState<Breadcrumb[]>([])
   const [headerActions, setHeaderActions] = useState<ReactNode>(null)
@@ -66,8 +47,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {user?.name && !isLocalMode() && <span className="tm-user-name">{user.name}</span>}
             {!isLocalMode() && (
               <button className="tm-signout" onClick={signOut} title="Sign out">
-              <PhosphorIcon className="bi bi-box-arrow-right" /> Sign out
-            </button>
+                <PhosphorIcon className="bi bi-box-arrow-right" /> Sign out
+              </button>
             )}
           </div>
         </header>

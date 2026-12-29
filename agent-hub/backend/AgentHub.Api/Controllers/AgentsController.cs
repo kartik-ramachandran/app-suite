@@ -78,11 +78,12 @@ public class AgentsController : ControllerBase
 
     // GET /api/agents
     [HttpGet]
-    public async Task<IActionResult> List()
+    public async Task<IActionResult> List([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
-        var agents = await _db.Agents
+        var agents = await _db.Agents.AsNoTracking()
             .Where(a => a.UserId == UserId)
             .OrderByDescending(a => a.UpdatedAt)
+            .Page(skip, take)
             .ToListAsync();
         return Ok(agents.Select(ToAgentDto));
     }
@@ -366,7 +367,7 @@ public class AgentsController : ControllerBase
             agentRun.FinalOutput = ex.Message;
             agentRun.DurationMs = (int)sw.ElapsedMilliseconds;
             await _db.SaveChangesAsync();
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new { error = ClientErrors.Message(ex, "The agent run failed. Please try again.") });
         }
     }
 
@@ -393,11 +394,11 @@ public class AgentsController : ControllerBase
         }
 
         var steps = new List<object>();
-        void OnStep(AgentRunStep step)
+        Task OnStep(AgentRunStep step)
         {
             var obj = new { type = step.Type, content = step.Content, toolName = step.ToolName, toolInput = step.ToolInput, toolOutput = step.ToolOutput };
             steps.Add(obj);
-            Send(obj).GetAwaiter().GetResult();
+            return Send(obj);
         }
 
         var sw = Stopwatch.StartNew();
@@ -423,7 +424,7 @@ public class AgentsController : ControllerBase
             agentRun.FinalOutput = ex.Message;
             agentRun.DurationMs = (int)sw.ElapsedMilliseconds;
             await _db.SaveChangesAsync(CancellationToken.None);
-            await Send(new { type = "error", content = ex.Message });
+            await Send(new { type = "error", content = ClientErrors.Message(ex, "The agent run failed. Please try again.") });
         }
     }
 }

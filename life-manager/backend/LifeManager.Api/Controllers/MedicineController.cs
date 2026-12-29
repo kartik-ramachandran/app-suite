@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using LifeManager.Api.Data;
+using LifeManager.Api.Data.Repositories;
 using LifeManager.Api.Services;
 using System.Security.Claims;
 using System.Text.Json;
@@ -21,23 +22,37 @@ public class MedicineController : ControllerBase
     private readonly PromptDbContext _db;
     private readonly AzureVisionService _vision;
     private readonly ILogger<MedicineController> _logger;
+    private readonly LifeManager.Api.Services.Security.SignedMediaUrls _media;
     private const int MaxImageChars = 3_000_000;
 
-    public MedicineController(PromptDbContext db, AzureVisionService vision, ILogger<MedicineController> logger)
-    { _db = db; _vision = vision;_logger = logger; }
+    public MedicineController(PromptDbContext db, AzureVisionService vision, ILogger<MedicineController> logger,
+        LifeManager.Api.Services.Security.SignedMediaUrls media)
+    { _media = media; _db = db; _vision = vision;_logger = logger; }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
-    private Task EnsureAsync() => LifestyleTables.EnsureMedicinesAsync(_db, _logger);
-
     [HttpGet]
-    public async Task<IActionResult> List()
+    public async Task<IActionResult> List([FromQuery] bool includeImages = false, [FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
-        await EnsureAsync();
-        var rows = await _db.Database.SqlQuery<MedRow>($@"
-            SELECT ""Id"", ""Name"", ""Form"", ""Strength"", ""Purpose"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt""
-            FROM ""Medicines"" WHERE ""UserId""={UserId} ORDER BY ""Id"" DESC").ToListAsync();
+        (skip, take) = Paging.Clamp(skip, take);
+        var withImages = includeImages ? 1 : 0;
+        var rows = await _db.Database.SqlQuery<MedListRow>($@"
+            SELECT ""Id"", ""Name"", ""Form"", ""Strength"", ""Purpose"", ""ExpiryDate"", ""Notes"", CASE WHEN {withImages} = 1 THEN ""ImageData"" ELSE NULL END AS ""ImageData"", ""CreatedAt"",
+                   CASE WHEN ""ImageData"" IS NULL OR ""ImageData"" = '' THEN 0 ELSE 1 END AS ""HasImage""
+            FROM ""Medicines"" WHERE ""UserId""={UserId} ORDER BY ""Id"" DESC LIMIT {take} OFFSET {skip}").ToListAsync();
+        foreach (var r in rows.Where(r => r.HasImage == 1))
+            r.ImageUrl = _media.Sign($"/api/medicine/{r.Id}/image", "medicine", r.Id, UserId);
         return Ok(rows);
+    }
+
+    /// <summary>One entry's photo: for the signed-in owner, or the holder of the signed <c>imageUrl</c>.</summary>
+    [HttpGet("{id:int}/image")]
+    [AllowAnonymous, LifeManager.Api.Services.Security.SignedUrlAccess]
+    public async Task<IActionResult> GetImage(int id, [FromQuery] long exp, [FromQuery] string? sig)
+    {
+        var row = (await _db.Database.SqlQuery<StoredImageRow>($@"
+            SELECT ""UserId"", ""ImageData"" FROM ""Medicines"" WHERE ""Id""={id}").ToListAsync()).FirstOrDefault();
+        return StoredImages.Serve(this, _media, "medicine", id, row, exp, sig);
     }
 
     [HttpPost]
@@ -47,7 +62,6 @@ public class MedicineController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.ImageData)) return BadRequest(new { message = "Add a photo of the medicine." });
         if (req.ImageData.Length > MaxImageChars) return BadRequest(new { message = "That photo is too large — try again." });
         if (!_vision.IsAvailable) return StatusCode(503, new { message = "Image analysis is not available right now." });
-        await EnsureAsync();
 
         string name = "Medicine", form = "", strength = "", purpose = "", expiry = "", notes = "";
         try
@@ -67,12 +81,10 @@ If not a medicine, return {""error"":""not-medicine""}.",
         catch (Exception ex) { _logger.LogError(ex, "Medicine analysis failed"); return StatusCode(500, new { message = "Could not read that photo." }); }
 
         var now = DateTime.UtcNow.ToString("o");
-        await _db.Database.ExecuteSqlInterpolatedAsync($@"
-            INSERT INTO ""Medicines"" (""UserId"", ""Name"", ""Form"", ""Strength"", ""Purpose"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt"")
-            VALUES ({UserId}, {name}, {form}, {strength}, {purpose}, {expiry}, {notes}, {req.ImageData}, {now})");
         var row = (await _db.Database.SqlQuery<MedRow>($@"
-            SELECT ""Id"", ""Name"", ""Form"", ""Strength"", ""Purpose"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt""
-            FROM ""Medicines"" WHERE ""UserId""={UserId} ORDER BY ""Id"" DESC LIMIT 1").ToListAsync()).FirstOrDefault();
+            INSERT INTO ""Medicines"" (""UserId"", ""Name"", ""Form"", ""Strength"", ""Purpose"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt"")
+            VALUES ({UserId}, {name}, {form}, {strength}, {purpose}, {expiry}, {notes}, {req.ImageData}, {now})
+            RETURNING ""Id"", ""Name"", ""Form"", ""Strength"", ""Purpose"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt""").ToListAsync()).FirstOrDefault();
         return Ok(row);
     }
 
@@ -80,7 +92,6 @@ If not a medicine, return {""error"":""not-medicine""}.",
     [EnableRateLimiting("ai-generation")]
     public async Task<IActionResult> CheckInteractions()
     {
-        await EnsureAsync();
         var meds = await _db.Database.SqlQuery<string>($@"SELECT ""Name"" || ' ' || COALESCE(""Strength"",'') AS ""Value"" FROM ""Medicines"" WHERE ""UserId""={UserId}").ToListAsync();
         if (meds.Count < 2) return Ok(new { advice = "Add at least two medicines to check for interactions." });
         try
@@ -96,7 +107,6 @@ If not a medicine, return {""error"":""not-medicine""}.",
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        await EnsureAsync();
         await _db.Database.ExecuteSqlInterpolatedAsync($@"DELETE FROM ""Medicines"" WHERE ""Id""={id} AND ""UserId""={UserId}");
         return Ok(new { message = "Removed." });
     }
@@ -104,13 +114,18 @@ If not a medicine, return {""error"":""not-medicine""}.",
     private static JsonElement Parse(string raw)
     {
         var j = raw.Trim();
-        if (j.StartsWith("```")) j = string.Join("\n", j.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-        var s = j.IndexOf('{'); var e = j.LastIndexOf('}');
-        if (s >= 0 && e > s) j = j.Substring(s, e - s + 1);
+        j = LlmJson.ExtractJsonBlock(j);
         return JsonDocument.Parse(j).RootElement.Clone();
     }
 
-    public sealed class MedRow
+    /// <summary>A list entry: <c>imageUrl</c> is a signed link to the photo, and ImageData is null unless asked for.</summary>
+    public sealed class MedListRow : MedRow
+    {
+        [System.Text.Json.Serialization.JsonIgnore] public int HasImage { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string? ImageUrl { get; set; }
+    }
+
+    public class MedRow
     {
         public int Id { get; set; }
         public string? Name { get; set; }

@@ -1,0 +1,205 @@
+/* History.tsx */
+
+.hist-block {
+  padding: 24px;
+}
+
+.hist-block-2 {
+  margin-bottom: 20px;
+}
+
+.hist-heading {
+  font-size: 24px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.hist-icon {
+  margin-right: 10px;
+  color: var(--primary);
+}
+
+.hist-text {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.hist-card {
+  padding: 8px 16px;
+  margin-bottom: 12px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 13px;
+}
+
+.hist-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.hist-block-3 {
+  position: relative;
+  flex: 1;
+}
+
+.hist-icon-2 {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+}
+
+.hist-field {
+  padding-left: 32px;
+}
+
+.hist-row-2 {
+  display: flex;
+  gap: 16px;
+}
+
+.hist-block-4 {
+  flex: 1;
+  min-width: 0;
+}
+
+.hist-card-2 {
+  padding: 40px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.hist-icon-3 {
+  font-size: 24px;
+}
+
+.hist-card-3 {
+  padding: 40px;
+  text-align: center;
+}
+
+.hist-icon-4 {
+  font-size: 40px;
+  color: var(--text-secondary);
+}
+
+.hist-text-2 {
+  color: var(--text-secondary);
+  margin-top: 12px;
+}
+
+.hist-link {
+  margin-top: 6px;
+  display: inline-flex;
+}
+
+.hist-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hist-row-3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.hist-text-3 {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hist-row-4 {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.hist-note {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.hist-button {
+  margin-top: 8px;
+}
+
+.hist-card-4 {
+  width: 340px;
+  padding: 16px;
+  align-self: flex-start;
+  position: sticky;
+  top: 80px;
+  flex-shrink: 0;
+}
+
+.hist-row-5 {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.hist-heading-2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+  flex: 1;
+}
+
+.hist-button-2 {
+  font-size: 12px;
+  padding: 2px 6px;
+}
+
+.hist-stack-2 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.hist-note-2 {
+  color: var(--text-secondary);
+}
+
+.hist-text-4 {
+  margin: 2px 0;
+  font-weight: 600;
+}
+
+.hist-text-5 {
+  margin: 2px 0;
+}
+
+.hist-code {
+  font-size: 11px;
+  background: var(--bg-secondary);
+  padding: 8px;
+  border-radius: 4px;
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow: auto;
+  margin-top: 4px;
+}
+
+.hist-note-3 {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.hist-row-6 {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}

@@ -1,6 +1,6 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import { compressImage } from '../utils/imageCompress'
@@ -14,7 +14,7 @@ interface Result { product: string; priceRange?: string; options: Option[]; tip?
 export default function PriceChecker() {
   const { setBreadcrumbs } = useLayoutControls()
   const { stageProps } = useFieldView('price-checker')
-  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Price Checker' }]); return () => setBreadcrumbs([]) }, [])
+  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Price Checker' }]); return () => setBreadcrumbs([]) }, [setBreadcrumbs])
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

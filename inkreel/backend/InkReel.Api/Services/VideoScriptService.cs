@@ -19,7 +19,7 @@ public class VideoScriptService
 
     public async Task<List<VideoScene>> WriteScriptAsync(VideoRequest req, CancellationToken ct = default)
     {
-        if (!_ai.IsAvailable) throw new InvalidOperationException("AI is not configured.");
+        if (!_ai.IsAvailable) throw new UserFacingException("AI is not configured.");
 
         // Scene budget: ~12-20s per scene, clamped 3..14 scenes.
         var sceneCount = Math.Clamp((int)Math.Round(req.TargetSeconds / 16.0), 3, 14);
@@ -56,7 +56,7 @@ public class VideoScriptService
         var raw = await _ai.CompleteTextAsync(system, user, maxTokens: 6000);
         var scenes = Parse(raw, req.Images.Count);
         if (scenes.Count == 0)
-            throw new InvalidOperationException("The script came back unusable — please try again.");
+            throw new UserFacingException("The script came back unusable — please try again.");
         return scenes;
     }
 

@@ -84,11 +84,17 @@ public class TeamsController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest(new { error = "The team needs a name." });
 
+        // The organisation id comes from the body: only its own members may attach a team to it.
+        if (!string.IsNullOrWhiteSpace(request.OrganizationId)
+            && !await _context.OrganizationMembers.AnyAsync(m =>
+                m.OrganizationId == request.OrganizationId && m.UserId == userId && m.Status == "active"))
+            return StatusCode(403, new { error = "You are not a member of that organisation." });
+
         var team = new Team
         {
             Name = request.Name,
             Description = request.Description,
-            OrganizationId = request.OrganizationId,
+            OrganizationId = string.IsNullOrWhiteSpace(request.OrganizationId) ? null : request.OrganizationId,
             OwnerId = userId,
             RequireApproval = request.RequireApproval
         };
@@ -242,13 +248,13 @@ public class TeamsController : ControllerBase
     // ── Team prompts ────────────────────────────────────────────────────────
 
     [HttpGet("{id}/prompts")]
-    public async Task<ActionResult> GetTeamPrompts(string id)
+    public async Task<ActionResult> GetTeamPrompts(string id, [FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetCurrentUserId();
         var role = await _teams.RoleOfAsync(id, userId);
         if (role == null) return Forbid();
 
-        var prompts = await _context.Prompts
+        var prompts = await _context.Prompts.AsNoTracking()
             .Where(p => p.TeamId == id && p.IsActive)
             .OrderByDescending(p => p.UpdatedAt)
             .Select(p => new
@@ -257,6 +263,7 @@ public class TeamsController : ControllerBase
                 p.PreferredModel, p.UpdatedAt, p.UserId,
                 pendingApprovals = _context.PromptApprovals.Count(a => a.PromptId == p.Id && a.Status == "pending")
             })
+            .Page(skip, take)
             .ToListAsync();
 
         return Ok(new { yourRole = role, canEdit = TeamRoles.CanEdit(role), prompts });
@@ -368,8 +375,10 @@ public class TeamsController : ControllerBase
         if (approval.RequestedByUserId == userId)
             return BadRequest(new { error = "You cannot approve your own change." });
 
-        var prompt = await _context.Prompts.FirstOrDefaultAsync(p => p.Id == approval.PromptId);
-        if (prompt == null) return NotFound(new { error = "The prompt no longer exists." });
+        // The prompt must still belong to the approval's team: a request left
+        // over after the prompt moved team (or left it) must not overwrite it.
+        var prompt = await _context.Prompts.FirstOrDefaultAsync(p => p.Id == approval.PromptId && p.TeamId == approval.TeamId);
+        if (prompt == null) return NotFound(new { error = "The prompt no longer exists in this team." });
 
         // Snapshot the version being replaced so the approval is reversible.
         //

@@ -1,7 +1,7 @@
 {
   "name": "standalone-launcher",
   "productName": "Atrium",
-  "version": "1.0.1",
+  "version": "1.3.1",
   "description": "Atrium: every app in the suite in one desktop window — opens and keeps them ready, and gives them AI from Claude (Claude Code sign-in or API key), OpenAI, Azure OpenAI or a free local model through Ollama.",
   "private": true,
   "main": "main.js",
@@ -10,8 +10,10 @@
     "brand:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-branding.ps1",
     "prestart": "node scripts/vendor-icons.js",
     "postinstall": "node scripts/vendor-icons.js",
-    "check": "node --check ai-test.js && node --check mcp.js && node --check main.js && node --check preload.js && node --check apps.js && node --check processes.js && node --check remote.js && node --check tray.js && node --check warmup.js && node --check local-claude.js && node --check scripts/vendor-icons.js && node --check renderer/app.js && node --check renderer/setup-flow.js && node --check capture-picker.js && node --check picker-preload.js && node --check renderer/picker.js",
-    "dist": "node scripts/vendor-icons.js && electron-builder --config electron-builder.config.js --win --publish never"
+    "build-apps": "node scripts/build-apps.mjs",
+    "test": "node --test test/*.test.js",
+    "check": "node --check secrets.js && node --check scripts/build-apps.mjs && node --check ai-test.js && node --check mcp.js && node --check main.js && node --check preload.js && node --check apps.js && node --check apps-pack.js && node --check processes.js && node --check remote.js && node --check tray.js && node --check warmup.js && node --check local-claude.js && node --check scripts/vendor-icons.js && node --check renderer/app.js && node --check renderer/backdrop.js && node --check renderer/setup-flow.js && node --check capture-picker.js && node --check picker-preload.js && node --check renderer/picker.js",
+    "dist": "node scripts/vendor-icons.js && node scripts/build-apps.mjs && node apps-pack.js && node scripts/stage-runtime.mjs && electron-builder --config electron-builder.config.js --win --publish never"
   },
   "devDependencies": {
     "electron": "^45.4.1",
@@ -19,6 +21,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@phosphor-icons/web": "^2.1.2"
+    "@phosphor-icons/web": "^2.1.2",
+    "selfsigned": "^5.5.0"
   }
 }

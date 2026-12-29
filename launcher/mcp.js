@@ -12,7 +12,12 @@
 // • Secrets (environment values, header values) stay in Atrium's settings on
 //   this computer; the window only ever sees that they're set.
 const http = require('http')
-const { randomBytes } = require('crypto')
+const { randomBytes, timingSafeEqual } = require('crypto')
+/** Constant-time comparison of a presented secret with the expected one. */
+const sameSecret = (presented, expected) => {
+  const a = Buffer.from(String(presented || '')), b = Buffer.from(String(expected || ''))
+  return a.length === b.length && b.length > 0 && timingSafeEqual(a, b)
+}
 const { Client } = require('@modelcontextprotocol/sdk/client/index.js')
 const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js')
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js')
@@ -293,7 +298,7 @@ class ExposedServer {
     const url = new URL(req.url, 'http://127.0.0.1')
     if (url.pathname !== '/mcp') { res.writeHead(404); return res.end() }
     const auth = String(req.headers.authorization || '')
-    if (!cfg.enabled || !cfg.key || auth !== `Bearer ${cfg.key}`) {
+    if (!cfg.enabled || !cfg.key || !sameSecret(auth, `Bearer ${cfg.key}`)) {
       res.writeHead(401, { 'Content-Type': 'application/json' })
       return res.end(JSON.stringify({ error: 'Atrium needs the key shown in Settings → Integrations.' }))
     }

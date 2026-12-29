@@ -20,9 +20,11 @@ public class CompanyController : ControllerBase
     private readonly CompanyService _companyService;
     private readonly PromptDbContext _db;
     private readonly ILogger<CompanyController> _logger;
+    private readonly IAIProviderFactory _providers;
 
-    public CompanyController(CompanyService companyService, PromptDbContext db, ILogger<CompanyController> logger)
+    public CompanyController(CompanyService companyService, PromptDbContext db, ILogger<CompanyController> logger, IAIProviderFactory providers)
     {
+        _providers = providers;
         _companyService = companyService;
         _db = db;
         _logger = logger;
@@ -30,28 +32,11 @@ public class CompanyController : ControllerBase
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
 
+    /// <summary>The user's own provider (saved key, or one sent by an older client), else the platform's.</summary>
     private (string? apiKey, string? model, IAIService? serviceOverride) ResolveAI(string? reqApiKey, string? reqModel, UserAiSettings? settings)
     {
-        var apiKey = !string.IsNullOrWhiteSpace(reqApiKey) ? reqApiKey
-            : !string.IsNullOrWhiteSpace(settings?.OpenAiKey) ? settings!.OpenAiKey
-            : null;
         var model = reqModel ?? settings?.ModelId;
-
-        IAIService? serviceOverride = null;
-        if (!string.IsNullOrWhiteSpace(settings?.AzureOpenAiEndpoint) &&
-            !string.IsNullOrWhiteSpace(settings?.AzureOpenAiKey))
-        {
-            var cfg = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["AzureOpenAI:Endpoint"] = settings.AzureOpenAiEndpoint,
-                    ["AzureOpenAI:ApiKey"] = settings.AzureOpenAiKey,
-                    ["AzureOpenAI:DeploymentName"] = settings.AzureOpenAiDeployment ?? model ?? "gpt-4o",
-                }).Build();
-            serviceOverride = new AzureOpenAIService(cfg, NullLogger<AzureOpenAIService>.Instance);
-        }
-
-        return (apiKey, model, serviceOverride);
+        return (null, model, _providers.ForUser(settings, reqApiKey, model));
     }
 
     // POST /api/company/decompose — break goal into per-role tasks
@@ -63,7 +48,7 @@ public class CompanyController : ControllerBase
         if (req.Roles == null || req.Roles.Count == 0)
             return BadRequest(new { message = "At least one role is required" });
 
-        var settings = await _db.UserAiSettings.FirstOrDefaultAsync(s => s.UserId == UserId);
+        var settings = await _providers.GetSettingsAsync(UserId);
         var (apiKey, model, serviceOverride) = ResolveAI(req.UserApiKey, req.ModelId, settings);
 
         try
@@ -71,7 +56,7 @@ public class CompanyController : ControllerBase
             var tasks = await _companyService.DecomposeAsync(
                 req.Goal,
                 req.Roles.Select(r => new CompanyRole(r.Title, r.Description, r.Scope)).ToList(),
-                apiKey, model, serviceOverride);
+                apiKey, model, serviceOverride, ct: HttpContext.RequestAborted);
 
             return Ok(new { tasks });
         }
@@ -103,7 +88,7 @@ public class CompanyController : ControllerBase
             return;
         }
 
-        var settings = await _db.UserAiSettings.FirstOrDefaultAsync(s => s.UserId == UserId, ct);
+        var settings = await _providers.GetSettingsAsync(UserId, ct);
         var (apiKey, model, serviceOverride) = ResolveAI(req.UserApiKey, req.ModelId, settings);
 
         var roleMap = req.Roles.ToDictionary(r => r.Title, r => r);
@@ -121,7 +106,7 @@ public class CompanyController : ControllerBase
 
                 try
                 {
-                    var result = await _companyService.RunAgentAsync(req.Goal, role, task.Task, req.SkillContext, apiKey, model, serviceOverride);
+                    var result = await _companyService.RunAgentAsync(req.Goal, role, task.Task, req.SkillContext, apiKey, model, serviceOverride, ct: HttpContext.RequestAborted);
                     await Send(new { type = "agent_done", roleTitle = task.RoleTitle, output = result.Output });
                 }
                 catch (Exception ex)
@@ -148,7 +133,7 @@ public class CompanyController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.Goal) || req.Outputs == null || req.Outputs.Count == 0)
             return BadRequest(new { message = "Goal and outputs are required" });
 
-        var settings = await _db.UserAiSettings.FirstOrDefaultAsync(s => s.UserId == UserId);
+        var settings = await _providers.GetSettingsAsync(UserId);
         var (apiKey, model, serviceOverride) = ResolveAI(req.UserApiKey, req.ModelId, settings);
 
         try
@@ -156,7 +141,7 @@ public class CompanyController : ControllerBase
             var synthesis = await _companyService.SynthesizeAsync(
                 req.Goal,
                 req.Outputs.Select(o => new AgentOutput(o.RoleTitle, o.Output)).ToList(),
-                apiKey, model, serviceOverride);
+                apiKey, model, serviceOverride, ct: HttpContext.RequestAborted);
 
             return Ok(new { synthesis });
         }

@@ -68,6 +68,7 @@ public class MeetingWorkspaceController : ControllerBase
             var openTasks = await _svc.GetTasksAsync(UserId);
             var taskTitles = openTasks.Where(t => t.Status == "open").Select(t => t.Title).Take(10).ToList();
 
+            // Saved for the user, so leaving the page must not cancel it.
             var prep = await _svc.GeneratePrepPackAsync(
                 workspace.EventTitle, req.Description ?? workspace.EventTitle,
                 attendees, req.PreviousNotes ?? workspace.Notes, taskTitles);
@@ -96,6 +97,7 @@ public class MeetingWorkspaceController : ControllerBase
                 ? new List<AttendeeDto>()
                 : JsonSerializer.Deserialize<List<AttendeeDto>>(workspace.AttendeesJson) ?? new();
 
+            // Saved for the user, so leaving the page must not cancel it.
             var followUp = await _svc.GenerateFollowUpAsync(workspace.EventTitle, req.Notes, attendees);
             await _svc.SaveFollowUpAsync(id, followUp);
             await _svc.SaveNotesAsync(id, req.Notes);
@@ -119,6 +121,7 @@ public class MeetingWorkspaceController : ControllerBase
 
         try
         {
+            // Saved for the user, so leaving the page must not cancel it.
             var tasks = await _svc.ExtractTasksAsync(req.Notes);
             await _svc.SaveTasksAsync(UserId, id, tasks);
             return Ok(new { tasks });

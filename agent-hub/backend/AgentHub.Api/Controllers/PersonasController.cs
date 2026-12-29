@@ -36,10 +36,10 @@ public class PersonasController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Persona>>> GetPersonas()
+    public async Task<ActionResult<IEnumerable<Persona>>> GetPersonas([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetCurrentUserId();
-        return await _context.Personas.Where(p => p.UserId == userId).OrderByDescending(p => p.UpdatedAt).ToListAsync();
+        return await _context.Personas.AsNoTracking().Where(p => p.UserId == userId).OrderByDescending(p => p.UpdatedAt).Page(skip, take).ToListAsync();
     }
 
     [HttpGet("{id}")]
@@ -221,33 +221,33 @@ public class PersonasController : ControllerBase
     {
         try
         {
-            var moderation = await _aiService.ModerateContentAsync(request.Description);
+            var moderation = await _aiService.ModerateContentAsync(request.Description, ct: HttpContext.RequestAborted);
             if (moderation.IsFlagged)
             {
                 return BadRequest(new { error = "content_violation", message = "Sorry, we can't help with that. Your request contains content that violates our usage policy." });
             }
 
-            var result = await _aiService.GeneratePersonaAsync(request.Description);
+            var result = await _aiService.GeneratePersonaAsync(request.Description, ct: HttpContext.RequestAborted);
             return Ok(result);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error generating persona");
-            return StatusCode(500, new { error = "Failed to generate persona", message = ex.Message });
+            return StatusCode(500, new { error = "Failed to generate persona", message = ClientErrors.Message(ex, "Please try again in a moment.") });
         }
     }
 
     // Persona Templates (Pre-built personas)
     [AllowAnonymous]
     [HttpGet("templates")]
-    public async Task<ActionResult<IEnumerable<Persona>>> GetPersonaTemplates([FromQuery] string? type = null)
+    public async Task<ActionResult<IEnumerable<Persona>>> GetPersonaTemplates([FromQuery] string? type = null, [FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
-        var query = _context.Personas.Where(p => p.IsTemplate);
+        var query = _context.Personas.AsNoTracking().Where(p => p.IsTemplate);
         
         if (!string.IsNullOrEmpty(type))
             query = query.Where(p => p.TemplateType == type);
             
-        var templates = await query.OrderBy(p => p.Name).ToListAsync();
+        var templates = await query.OrderBy(p => p.Name).Page(skip, take).ToListAsync();
         return Ok(templates);
     }
 

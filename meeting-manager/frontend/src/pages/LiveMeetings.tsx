@@ -12,19 +12,12 @@
 
 import { useLayoutEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import PhosphorIcon from '../components/PhosphorIcon'
 import MeetingsPanel from '../components/MeetingsPanel'
 import ModuleVoiceChat from '../components/ModuleVoiceChat'
 import './LiveMeetings.css'
 
-const API = import.meta.env.VITE_API_URL
-  ?? (window.location.hostname === 'localhost' ? 'http://localhost:5152' : window.location.origin)
-
-const authHeaders = (): Record<string, string> => {
-  const token = localStorage.getItem('authToken')
-  return token ? { Authorization: `Bearer ${token}` } : {}
-}
 
 export default function LiveMeetings() {
   const { setBreadcrumbs } = useLayoutControls()
@@ -33,7 +26,7 @@ export default function LiveMeetings() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Live Meetings' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   return (
     <div className="lm-page">
@@ -55,8 +48,6 @@ export default function LiveMeetings() {
 
       <div className="lm-body">
         <MeetingsPanel
-          api={API}
-          authHeaders={authHeaders}
           variant="page"
           onOpenSession={id => navigate(`/interaction-intelligence?session=${encodeURIComponent(id)}`)}
         />

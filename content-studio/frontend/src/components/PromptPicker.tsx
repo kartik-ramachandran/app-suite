@@ -19,15 +19,15 @@ export default function PromptPicker({ onSelect, label = 'My Prompts' }: Props) 
   const btnRef = useRef<HTMLButtonElement>(null)
   const ref = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!open) return
+  // Opening loads the list fresh and positions the dropdown against the button.
+  const openPicker = () => {
     setLoading(true)
     api.get<PromptPickerPrompt[]>('/prompts')
       .then(r => setPrompts(r.data))
       .catch(() => {})
       .finally(() => setLoading(false))
 
-    // Position dropdown relative to button using fixed coords so it never causes scroll
+    // Fixed coordinates relative to the button, so the dropdown never causes scroll
     if (btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
@@ -38,7 +38,8 @@ export default function PromptPicker({ onSelect, label = 'My Prompts' }: Props) 
         setDropdownStyle({ bottom: window.innerHeight - rect.top + 4, left: rect.right - 320 })
       }
     }
-  }, [open])
+    setOpen(true)
+  }
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -69,7 +70,7 @@ export default function PromptPicker({ onSelect, label = 'My Prompts' }: Props) 
       <button
         ref={btnRef}
         type="button"
-        onClick={e => { e.preventDefault(); setOpen(o => !o) }}
+        onClick={e => { e.preventDefault(); if (open) setOpen(false); else openPicker() }}
         style={{
           display: 'flex', alignItems: 'center', gap: 5,
           background: 'var(--input-bg)', border: '1px solid var(--border-color)',

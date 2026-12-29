@@ -21,7 +21,7 @@ public class PdfFormService
     public List<FormFieldInfo> ListFields(byte[] pdfBytes)
     {
         using var stream = new MemoryStream(pdfBytes);
-        using var document = PdfReader.Open(stream, PdfDocumentOpenMode.ReadOnly);
+        using var document = PdfReader.Open(stream, PdfDocumentOpenMode.Import);
         var result = new List<FormFieldInfo>();
         // PdfSharp 6.1's AcroForm getter THROWS on documents without a form.
         if (!document.Internals.Catalog.Elements.ContainsKey("/AcroForm")) return result;

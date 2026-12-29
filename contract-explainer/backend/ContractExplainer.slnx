@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ContractExplainer.Api.Tests/ContractExplainer.Api.Tests.csproj" />
+  <Project Path="ContractExplainer.Api/ContractExplainer.Api.csproj" />
+</Solution>

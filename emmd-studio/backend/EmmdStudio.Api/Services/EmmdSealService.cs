@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using EmmdStudio.Api.Licensing;
 using EmmdStudio.Api.Models;
 
 namespace EmmdStudio.Api.Services;
@@ -17,7 +16,7 @@ namespace EmmdStudio.Api.Services;
 /// sign. The seal is transported inside the .emmd file as an &lt;!--emmd:seal--&gt;
 /// comment, so a sealed document still opens as ordinary Markdown.
 ///
-/// Key resolution (mirrors OnPremLicenceService):
+/// Key resolution:
 ///   Emmd:SealPrivateKeyPem / Emmd:SealPublicKeyPem   provide a fixed keypair
 ///   Emmd:SealKeyPath                                 file to load/persist the keypair
 /// If none is configured, a keypair is generated once and persisted next to the
@@ -60,7 +59,13 @@ public class EmmdSealService
         // remain verifiable across restarts in dev/self-host deployments.
         var keyPath = config["Emmd:SealKeyPath"];
         if (string.IsNullOrWhiteSpace(keyPath))
-            keyPath = Path.Combine(AppData.Root(env), "emmd-seal-key.pem");
+        {
+            // Data directory (next to the database), never wwwroot. Older builds
+            // wrote it into the content root; keep using that one if present.
+            keyPath = Path.Combine(DataPaths.DataDirectory(config, env), "emmd-seal-key.pem");
+            var legacy = Path.Combine(AppData.Root(env), "emmd-seal-key.pem");
+            if (!File.Exists(keyPath) && File.Exists(legacy)) keyPath = legacy;
+        }
 
         try
         {
@@ -79,7 +84,12 @@ public class EmmdSealService
             _logger.LogWarning(ex, "EMMD seal: could not load key at {Path}; generating a new one.", keyPath);
         }
 
-        var (priv, pub) = LicenceCrypto.GenerateKeyPair();
+        string priv, pub;
+        using (var fresh = ECDsa.Create(ECCurve.NamedCurves.nistP256))
+        {
+            priv = fresh.ExportPkcs8PrivateKeyPem();
+            pub = fresh.ExportSubjectPublicKeyInfoPem();
+        }
         _privateKeyPem = priv;
         PublicKeyPem = pub;
         try
@@ -146,7 +156,7 @@ public class EmmdSealService
         ecdsa.ImportFromPem(_privateKeyPem);
         var json = JsonSerializer.SerializeToUtf8Bytes(payload, JsonOptions);
         var signature = ecdsa.SignData(json, HashAlgorithmName.SHA256);
-        var token = $"{TokenPrefix}.{Base64Url.Encode(json)}.{Base64Url.Encode(signature)}";
+        var token = $"{TokenPrefix}.{System.Buffers.Text.Base64Url.EncodeToString(json)}.{System.Buffers.Text.Base64Url.EncodeToString(signature)}";
 
         return (token, hash, sealer, sealedAt);
     }
@@ -174,8 +184,8 @@ public class EmmdSealService
         byte[] json, signature;
         try
         {
-            json = Base64Url.Decode(parts[1]);
-            signature = Base64Url.Decode(parts[2]);
+            json = System.Buffers.Text.Base64Url.DecodeFromChars(parts[1]);
+            signature = System.Buffers.Text.Base64Url.DecodeFromChars(parts[2]);
         }
         catch
         {

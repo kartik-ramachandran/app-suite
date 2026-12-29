@@ -1,12 +1,11 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using UglyToad.PdfPig;
 
 namespace PdfAI.API.Services;
 
 public sealed class ToolNotAvailableException(string tool, Exception inner)
-    : InvalidOperationException($"{tool} is not installed or could not be started.", inner);
+    : UserFacingException($"{Path.GetFileNameWithoutExtension(tool)} is not installed or could not be started.", inner);
 
 public readonly record struct ToolResult(int ExitCode, string Output, string Error);
 
@@ -34,53 +33,21 @@ public class PdfToolRunner
         IReadOnlyDictionary<string, string>? environment = null,
         CancellationToken cancellationToken = default)
     {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = executable,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false
-        };
-        foreach (var argument in arguments)
-            startInfo.ArgumentList.Add(argument);
-        if (environment is not null)
-        {
-            foreach (var (key, value) in environment)
-                startInfo.Environment[key] = value;
-        }
-
-        Process process;
+        var limit = timeout ?? DefaultTimeout;
+        ProcessResult result;
         try
         {
-            process = Process.Start(startInfo) ?? throw new InvalidOperationException($"Could not start {executable}.");
+            result = await ProcessRunner.RunAsync(executable, arguments, limit, cancellationToken,
+                environment: environment?.ToDictionary(entry => entry.Key, entry => (string?)entry.Value));
         }
         catch (Win32Exception ex)
         {
             throw new ToolNotAvailableException(executable, ex);
         }
 
-        using (process)
-        {
-            using var timeoutSource = new CancellationTokenSource(timeout ?? DefaultTimeout);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutSource.Token);
-
-            // Both streams are drained concurrently so a chatty tool can't block on a full pipe.
-            var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
-            var error = process.StandardError.ReadToEndAsync(CancellationToken.None);
-
-            try
-            {
-                await process.WaitForExitAsync(linked.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                process.Kill(entireProcessTree: true);
-                cancellationToken.ThrowIfCancellationRequested();
-                throw new TimeoutException($"{Path.GetFileName(executable)} did not finish within {(timeout ?? DefaultTimeout).TotalSeconds:0} seconds.");
-            }
-
-            return new ToolResult(process.ExitCode, await output, await error);
-        }
+        if (result.TimedOut)
+            throw new TimeoutException($"{Path.GetFileName(executable)} did not finish within {limit.TotalSeconds:0} seconds.");
+        return new ToolResult(result.ExitCode, result.StdOut, result.StdErr);
     }
 
     public async Task RunCheckedAsync(

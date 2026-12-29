@@ -53,7 +53,7 @@ export const EMMD_THEMES: EmmdTheme[] = [
 .emmd-doc.emmd-theme-proposal h2 { color:#fff; padding:.4em .7em; border-radius:10px; background:linear-gradient(135deg,#0f172a 0%,#42115f 58%,#126f78 100%); }
 .emmd-doc.emmd-theme-proposal h3 { color:#42115f; }
 .emmd-doc.emmd-theme-proposal th { background:linear-gradient(135deg,#0f172a,#42115f); color:#fff; border-color:#42115f; }
-.emmd-doc.emmd-theme-proposal blockquote { border-left-color:#126f78; background:rgba(18, 111, 120,.06); color:#42115f; }
+.emmd-doc.emmd-theme-proposal blockquote { border-left-color:#126f78; background:rgba(26, 120, 132,.06); color:#42115f; }
 .emmd-doc.emmd-theme-proposal a { color:#126f78; }
 `,
   },
@@ -145,29 +145,69 @@ export function allThemeCss(): string {
 
 const FORBIDDEN_VALUE = /(expression\s*\(|javascript\s*:|behaviou?r\s*:|-moz-binding|@import|@charset|<\/?\s*style)/i
 
+/** Could close the surrounding <style> element or open a tag in exported HTML. */
+const HTML_TAG_LIKE = /<\s*[/!a-z]/i
+
 function stripComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, '')
 }
 
-/** url(...) is only allowed when it is a data: URI (self-contained, no network). */
+/** Resolve CSS escapes ("\75rl(" → "url(") so checks see what the browser sees. */
+function decodeEscapes(css: string): string {
+  return css
+    .replace(/\\([0-9a-f]{1,6})[ \t\n\r\f]?/gi, (_, hex: string) => {
+      const code = parseInt(hex, 16)
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '\ufffd'
+    })
+    .replace(/\\([^\n\r\f0-9a-f])/gi, '$1')
+}
+
+/**
+ * Nothing in a value may load from the network: url(...) only as a data: URI,
+ * and not the functions that take a bare string URL (image-set(), src()…).
+ */
 function urlIsSafe(value: string): boolean {
-  const urls = value.match(/url\(\s*([^)]*)\)/gi)
+  if (/(?:^|[^a-z-])(?:-webkit-)?(?:image-set|cross-fade|image|src)\s*\(/i.test(value)) return false
+  const urls = value.match(/url\(\s*['"]?[^'")]*/gi)
   if (!urls) return true
-  return urls.every(u => /url\(\s*['"]?\s*data:/i.test(u))
+  return urls.every(u => /^url\(\s*['"]?\s*data:/i.test(u))
+}
+
+/** Split on ';' outside quotes and parentheses (data: URIs contain both). */
+function splitDeclarations(body: string): string[] {
+  const out: string[] = []
+  let current = ''
+  let quote = ''
+  let depth = 0
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i]
+    if (c === '\\') { current += c + (body[++i] ?? ''); continue }
+    if (quote) { if (c === quote) quote = '' }
+    else if (c === '"' || c === "'") quote = c
+    else if (c === '(') depth++
+    else if (c === ')') depth = Math.max(0, depth - 1)
+    else if (c === ';' && depth === 0) { out.push(current); current = ''; continue }
+    current += c
+  }
+  // An unclosed quote or parenthesis would swallow the rules after it.
+  if (!quote && depth === 0) out.push(current)
+  return out
 }
 
 function sanitizeDeclarations(body: string): string {
   const out: string[] = []
-  for (const decl of body.split(';')) {
+  for (const decl of splitDeclarations(body)) {
     const d = decl.trim()
     if (!d) continue
     const colon = d.indexOf(':')
     if (colon < 0) continue
     const prop = d.slice(0, colon).trim().toLowerCase()
     const value = d.slice(colon + 1).trim()
-    if (FORBIDDEN_VALUE.test(d) || !urlIsSafe(value)) continue
+    const decoded = decodeEscapes(value)
+    if (FORBIDDEN_VALUE.test(d) || FORBIDDEN_VALUE.test(decoded)) continue
+    if (HTML_TAG_LIKE.test(value) || !urlIsSafe(decoded)) continue
     // Block viewport-escaping positioning from untrusted CSS.
-    if (prop === 'position' && /\b(fixed|sticky)\b/i.test(value)) continue
+    if (prop === 'position' && /\b(fixed|sticky)\b/i.test(decoded)) continue
     if (/^-?[a-z][a-z-]*$/i.test(prop)) out.push(`${prop}: ${value}`)
   }
   return out.join('; ')
@@ -232,6 +272,8 @@ export function sanitizeCss(input: string, scope = '.emmd-doc'): string {
     // Top-level block-less statements (@import / @charset / @namespace / junk)
     // are always dropped — none are needed and @import would fetch remotely.
     if (statement) continue
+    // An at-rule prelude is copied through, so it must not be able to close <style>.
+    if (HTML_TAG_LIKE.test(prelude)) continue
 
     if (prelude.startsWith('@')) {
       const at = (/^@([a-z-]+)/i.exec(prelude)?.[1] || '').toLowerCase()
@@ -244,7 +286,7 @@ export function sanitizeCss(input: string, scope = '.emmd-doc'): string {
         if (inner) out.push(`${prelude} {\n${inner}\n}`)
       } else if (at === 'keyframes' || at === '-webkit-keyframes') {
         const inner = splitTopLevel(body)
-          .map(b => b.prelude ? `${b.prelude} { ${sanitizeDeclarations(b.body)} }` : '')
+          .map(b => b.prelude && !HTML_TAG_LIKE.test(b.prelude) ? `${b.prelude} { ${sanitizeDeclarations(b.body)} }` : '')
           .filter(Boolean)
           .join(' ')
         if (inner) out.push(`${prelude} { ${inner} }`)

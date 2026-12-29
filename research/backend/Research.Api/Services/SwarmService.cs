@@ -9,6 +9,7 @@ public enum SwarmOutputMode { Prompt, Analysis }
 
 public class SwarmService
 {
+    private readonly IAIProviderFactory _providers;
     private readonly IAIService _aiService;
     private readonly WebSearchService _webSearch;
     private readonly ILogger<SwarmService> _logger;
@@ -23,8 +24,9 @@ public class SwarmService
         "Risk & Edge-case Aware — anticipate failure modes, constraints, and guard-rails"
     };
 
-    public SwarmService(IAIService aiService, WebSearchService webSearch, ILogger<SwarmService> logger, IConfiguration config)
+    public SwarmService(IAIService aiService, WebSearchService webSearch, ILogger<SwarmService> logger, IConfiguration config, IAIProviderFactory providers)
     {
+        _providers = providers;
         _aiService = aiService;
         _webSearch = webSearch;
         _logger = logger;
@@ -42,7 +44,7 @@ public class SwarmService
         IAIService? serviceOverride = null,
         List<string>? customPerspectives = null,
         string? fileContext = null,
-        SwarmOutputMode outputMode = SwarmOutputMode.Prompt)
+        SwarmOutputMode outputMode = SwarmOutputMode.Prompt, CancellationToken ct = default)
     {
         agentCount = Math.Clamp(agentCount, 2, 8);
         var perspectives = (customPerspectives != null && customPerspectives.Count > 0)
@@ -58,7 +60,7 @@ public class SwarmService
         }
 
         var agentTasks = perspectives.Select(perspective =>
-            GenerateFromPerspectiveAsync(intent, selectedGoals, additionalContext, perspective, userApiKey, userModel, searchContext, serviceOverride, fileContext, outputMode)
+            GenerateFromPerspectiveAsync(intent, selectedGoals, additionalContext, perspective, userApiKey, userModel, searchContext, serviceOverride, fileContext, outputMode, ct: ct)
         ).ToArray();
 
         var results = await Task.WhenAll(agentTasks);
@@ -68,7 +70,7 @@ public class SwarmService
         if (validResults.Count == 0)
             throw new InvalidOperationException("All swarm agents failed to generate prompts.");
 
-        var consensus = await SynthesiseConsensusAsync(intent, validResults, userApiKey, userModel, serviceOverride, outputMode);
+        var consensus = await SynthesiseConsensusAsync(intent, validResults, userApiKey, userModel, serviceOverride, outputMode, ct: ct);
 
         return new SwarmGenerationResult(
             validResults,
@@ -80,7 +82,7 @@ public class SwarmService
     private async Task<SwarmAgentResult?> GenerateFromPerspectiveAsync(
         string intent, List<string> goals, string? context,
         string perspective, string? userApiKey, string? userModel, string? searchContext = null, IAIService? serviceOverride = null, string? fileContext = null,
-        SwarmOutputMode outputMode = SwarmOutputMode.Prompt)
+        SwarmOutputMode outputMode = SwarmOutputMode.Prompt, CancellationToken ct = default)
     {
         try
         {
@@ -109,7 +111,7 @@ public class SwarmService
             {
                 PromptContent = systemPrompt,
                 UserInput = userMsg
-            });
+            }, ct);
 
             var text = response.Result.Trim();
             var confidenceLine = text.Split('\n').LastOrDefault(l => l.StartsWith("CONFIDENCE:"));
@@ -133,7 +135,7 @@ public class SwarmService
     private async Task<string> SynthesiseConsensusAsync(
         string intent, List<SwarmAgentResult> agents,
         string? userApiKey, string? userModel, IAIService? serviceOverride = null,
-        SwarmOutputMode outputMode = SwarmOutputMode.Prompt)
+        SwarmOutputMode outputMode = SwarmOutputMode.Prompt, CancellationToken ct = default)
     {
         var service = GetService(userApiKey, userModel, serviceOverride);
 
@@ -156,7 +158,7 @@ public class SwarmService
         {
             PromptContent = systemPrompt,
             UserInput = userMsg
-        });
+        }, ct);
 
         return response.Result.Trim();
     }
@@ -164,16 +166,7 @@ public class SwarmService
     private IAIService GetService(string? userApiKey, string? userModel, IAIService? serviceOverride = null)
     {
         if (serviceOverride != null) return serviceOverride;
-        if (!string.IsNullOrWhiteSpace(userApiKey))
-        {
-            var cfg = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["OpenAI:ApiKey"] = userApiKey,
-                    ["OpenAI:DefaultModel"] = userModel ?? "gpt-4o"
-                }).Build();
-            return new OpenAIService(cfg, Microsoft.Extensions.Logging.Abstractions.NullLogger<OpenAIService>.Instance);
-        }
-        return _aiService;
+        // A key sent with the request: that user's own OpenAI account (see IAIProviderFactory).
+        return string.IsNullOrWhiteSpace(userApiKey) ? _aiService : _providers.ForUser(null, userApiKey, userModel);
     }
 }

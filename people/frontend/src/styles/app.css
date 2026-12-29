@@ -1,0 +1,67 @@
+/* The page tokens this app's screens use, mapped onto the suite design system
+   (./tokens), with a dark set under body.dark-mode. Screens use only these. */
+:root {
+  --color-text: var(--ds-colors-text-primary);
+  --color-text-muted: var(--ds-colors-text-secondary);
+  --color-surface: var(--ds-colors-background-default);
+  --color-surface-2: var(--ds-colors-background-neutral-default);
+  --color-page: var(--ds-colors-background-page);
+  --color-border: var(--ds-colors-border-default);
+  --color-accent: var(--ds-colors-action-primary-default);
+  --color-accent-strong: var(--ds-colors-action-primary-hover);
+  --color-accent-soft: var(--ds-colors-background-brand-bg);
+  --color-on-accent: var(--ds-colors-action-primary-on);
+  --color-danger: var(--ds-colors-background-danger-on-danger);
+  --color-warning: var(--ds-colors-background-warning-on);
+  --color-success: var(--ds-colors-background-success-on);
+  --color-info: var(--ds-colors-background-info-on);
+}
+
+html body.dark-mode {
+  --color-text: #ececec;
+  --color-text-muted: #a8adb4;
+  --color-surface: #1a1c20;
+  --color-surface-2: #23262b;
+  --color-page: #111316;
+  --color-border: #2e3238;
+  --color-accent: #3fb6bd;
+  --color-accent-strong: #6ccfd4;
+  --color-accent-soft: rgba(63, 182, 189, 0.16);
+  --color-on-accent: #0b1f21;
+  --color-danger: #f87171;
+  --color-warning: #facc15;
+  --color-success: #4ade80;
+  --color-info: #60a5fa;
+  --ds-colors-text-primary: #ececec;
+  --ds-colors-text-secondary: #a8adb4;
+  --ds-colors-text-link: #6ccfd4;
+  --ds-colors-icon-brand: #3fb6bd;
+  --ds-colors-background-page: #111316;
+  --ds-colors-background-default: #1a1c20;
+  --ds-colors-background-neutral-default: #23262b;
+  --ds-colors-background-brand-bg: rgba(63, 182, 189, 0.16);
+  --ds-colors-action-primary-default: #3fb6bd;
+  --ds-colors-action-neutral-default: #1a1c20;
+  --ds-colors-action-neutral-on: #ececec;
+  --ds-colors-action-neutral-border: #3a3f46;
+  --ds-colors-border-default: #2e3238;
+  background: #111316;
+  color: #ececec;
+}
+body.dark-mode .si-card, body.dark-mode .si-field input, body.dark-mode .si-tab-active { background: var(--color-surface); color: var(--color-text); }
+body.dark-mode h1, body.dark-mode h2, body.dark-mode h3 { color: var(--color-text); }
+
+.tm-theme {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: var(--ds-radius-md, 8px);
+  border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-muted);
+}
+.tm-theme:hover { color: var(--color-text); border-color: var(--color-accent); }
+.tm-brand svg { color: var(--ds-colors-icon-brand); }
+.tm-user { margin-left: auto; }
+.tm-nav:empty { display: none; }
+
+@media (max-width: 768px) {
+  .tm-header { flex-wrap: wrap; gap: 12px; padding: 10px 14px; }
+  .tm-main { padding: 14px 12px 48px; }
+}

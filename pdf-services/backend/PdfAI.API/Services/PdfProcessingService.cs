@@ -91,7 +91,7 @@ public class PdfProcessingService
         {
             if (pageNumber < 1 || pageNumber > inputDocument.PageCount)
             {
-                throw new ArgumentOutOfRangeException(nameof(pageNumbers), $"Page {pageNumber} is outside the PDF page range.");
+                throw new ArgumentException($"Page {pageNumber} is outside the PDF page range.");
             }
 
             outputDocument.AddPage(inputDocument.Pages[pageNumber - 1]);
@@ -151,9 +151,9 @@ public class PdfProcessingService
         return _conversionService.ConvertPdfToMarkdown(pdfBytes);
     }
 
-    public byte[] ConvertPdfToText(byte[] pdfBytes)
+    public Task<byte[]> ConvertPdfToText(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        return _conversionService.ConvertPdfToText(pdfBytes);
+        return _conversionService.ConvertPdfToText(pdfBytes, cancellationToken);
     }
 
     public Task<byte[]> ConvertWordToPdf(byte[] docxBytes, string extension = ".docx", CancellationToken cancellationToken = default)
@@ -181,8 +181,8 @@ public class PdfProcessingService
             ".docx" or ".doc" => await ConvertWordToPdf(bytes, extension, cancellationToken),
             ".xlsx" or ".xls" => await ConvertExcelToPdf(bytes, extension, cancellationToken),
             ".pptx" or ".ppt" => await ConvertPowerPointToPdf(bytes, extension, cancellationToken),
-            ".html" or ".htm" => ConvertHtmlToPdf(bytes),
-            ".md" or ".markdown" => ConvertMarkdownToPdf(bytes),
+            ".html" or ".htm" => await ConvertHtmlToPdf(bytes, cancellationToken),
+            ".md" or ".markdown" => await ConvertMarkdownToPdf(bytes, cancellationToken),
             ".txt" => ConvertTextToPdf(bytes),
             ".png" or ".jpg" or ".jpeg" => ConvertImagesToPdf([bytes]),
             _ => throw new ArgumentException($"Unsupported file type '{extension}'. Use pdf, docx, doc, xlsx, xls, pptx, ppt, html, md, txt, png or jpg.")
@@ -201,14 +201,14 @@ public class PdfProcessingService
         return DocumentJsonMapper.ToJson(pages, includeImages);
     }
 
-    public byte[] ConvertHtmlToPdf(byte[] htmlBytes)
+    public Task<byte[]> ConvertHtmlToPdf(byte[] htmlBytes, CancellationToken cancellationToken = default)
     {
-        return _conversionService.ConvertHtmlToPdf(htmlBytes);
+        return _conversionService.ConvertHtmlToPdf(htmlBytes, cancellationToken);
     }
 
-    public byte[] ConvertMarkdownToPdf(byte[] markdownBytes)
+    public Task<byte[]> ConvertMarkdownToPdf(byte[] markdownBytes, CancellationToken cancellationToken = default)
     {
-        return _conversionService.ConvertMarkdownToPdf(markdownBytes);
+        return _conversionService.ConvertMarkdownToPdf(markdownBytes, cancellationToken);
     }
 
     public byte[] ConvertTextToPdf(byte[] textBytes)
@@ -349,7 +349,7 @@ public class PdfProcessingService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error unlocking PDF");
-            throw new InvalidOperationException("Could not unlock PDF. Password may be incorrect.", ex);
+            throw new UserFacingException("Could not unlock PDF. Password may be incorrect.", ex);
         }
     }
 

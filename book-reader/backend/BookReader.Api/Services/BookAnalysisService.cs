@@ -330,7 +330,7 @@ public class BookAnalysisService
                 {
                     PromptContent = system,
                     UserInput = prompt,
-                });
+                }, ct);
                 return res.Result;
             }
             catch (Exception ex)
@@ -761,7 +761,7 @@ public class BookAnalysisService
         {
             PromptContent = instruction,
             UserInput = passage,
-        });
+        }, ct);
         return response.Result ?? "{}";
     }
 

@@ -4,10 +4,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using InteractionIntel.Api.Data;
 using InteractionIntel.Api.Models;
 using InteractionIntel.Api.Services;
+using InteractionIntel.Api.Services.Security;
 
 namespace InteractionIntel.Api.Controllers;
 
@@ -16,8 +18,9 @@ namespace InteractionIntel.Api.Controllers;
 /// with a timestamped transcript, an AI read-out (title, summary, chapters,
 /// action items), questions, comments, a non-destructive trim, and exports
 /// (MP4, a self-contained share page, the original file).
-/// Media URLs accept ?access_token= because &lt;video&gt; and download links
-/// can't send an Authorization header (see Program.cs).
+/// &lt;video&gt;, &lt;img&gt; and download links can't send an Authorization header, so
+/// each recording comes with signed URLs: every one opens a single part of a
+/// single recording and expires (see <see cref="SignedMediaUrls"/>).
 /// </summary>
 [ApiController]
 [Route("api/recordings")]
@@ -32,17 +35,39 @@ public class RecordingsController : ControllerBase
     private readonly MediaTools _media;
     private readonly SpeechTranscriber _stt;
     private readonly JobLogService _jobs;
+    private readonly SignedMediaUrls _urls;
     private readonly ILogger<RecordingsController> _logger;
 
-    public RecordingsController(PromptDbContext db, RecordingService svc, MediaTools media, SpeechTranscriber stt, JobLogService jobs, ILogger<RecordingsController> logger)
+    public RecordingsController(PromptDbContext db, RecordingService svc, MediaTools media, SpeechTranscriber stt, JobLogService jobs, SignedMediaUrls urls, ILogger<RecordingsController> logger)
     {
-        _db = db; _svc = svc; _media = media; _stt = stt; _jobs = jobs; _logger = logger;
+        _db = db; _svc = svc; _media = media; _stt = stt; _jobs = jobs; _urls = urls; _logger = logger;
     }
 
     private string UserId => User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
 
     private Task<Recording?> FindAsync(string id) =>
         _db.Recordings.FirstOrDefaultAsync(r => r.Id == id && r.UserId == UserId);
+
+    /// <summary>Long enough to watch a recording with the page left open.</summary>
+    private static readonly TimeSpan LinkLifetime = TimeSpan.FromHours(12);
+
+    private string Link(Recording r, string part) =>
+        _urls.Sign($"/api/recordings/{r.Id}/{part}", $"recording:{r.Id}:{part}", 0, r.UserId, LinkLifetime);
+
+    /// <summary>The recording, for its signed-in owner or the holder of a signed link to this part of it.</summary>
+    private async Task<Recording?> FindForLinkAsync(string id, string part, long exp, string? sig)
+    {
+        var r = await _db.Recordings.FirstOrDefaultAsync(x => x.Id == id);
+        if (r is null) return null;
+        var isOwner = User.Identity?.IsAuthenticated == true && UserId == r.UserId;
+        return isOwner || _urls.Verify($"recording:{r.Id}:{part}", 0, r.UserId, exp, sig) ? r : null;
+    }
+
+    /// <summary>The stored type came from the client: only pictures, video and audio a browser
+    /// can't run as a page are shown inline (an SVG or HTML file could hold script).</summary>
+    private static string InlineType(string type) =>
+        type is "image/png" or "image/jpeg" or "image/gif" or "image/webp" || type.StartsWith("video/") || type.StartsWith("audio/")
+            ? type : "application/octet-stream";
 
     /// <summary>What this computer can do, in plain words, so the page can say what's missing.</summary>
     [HttpGet("capabilities")]
@@ -161,27 +186,30 @@ public class RecordingsController : ControllerBase
 
     // ── Media ───────────────────────────────────────────────────────────────
     [HttpGet("{id}/media")]
-    public async Task<IActionResult> Media(string id)
+    [AllowAnonymous, SignedUrlAccess]
+    public async Task<IActionResult> Media(string id, [FromQuery] long exp, [FromQuery] string? sig)
     {
-        var r = await FindAsync(id);
+        var r = await FindForLinkAsync(id, "media", exp, sig);
         if (r is null || !System.IO.File.Exists(_svc.PathOf(r.FileName))) return NotFound();
-        return PhysicalFile(_svc.PathOf(r.FileName), r.ContentType, enableRangeProcessing: true);
+        return PhysicalFile(_svc.PathOf(r.FileName), InlineType(r.ContentType), enableRangeProcessing: true);
     }
 
     [HttpGet("{id}/poster")]
-    public async Task<IActionResult> Poster(string id)
+    [AllowAnonymous, SignedUrlAccess]
+    public async Task<IActionResult> Poster(string id, [FromQuery] long exp, [FromQuery] string? sig)
     {
-        var r = await FindAsync(id);
+        var r = await FindForLinkAsync(id, "poster", exp, sig);
         if (r is null) return NotFound();
-        if (r.Kind == "screenshot") return PhysicalFile(_svc.PathOf(r.FileName), r.ContentType);
+        if (r.Kind == "screenshot") return PhysicalFile(_svc.PathOf(r.FileName), InlineType(r.ContentType));
         if (string.IsNullOrEmpty(r.PosterFileName) || !System.IO.File.Exists(_svc.PathOf(r.PosterFileName))) return NotFound();
         return PhysicalFile(_svc.PathOf(r.PosterFileName), "image/jpeg");
     }
 
     [HttpGet("{id}/download")]
-    public async Task<IActionResult> Download(string id)
+    [AllowAnonymous, SignedUrlAccess]
+    public async Task<IActionResult> Download(string id, [FromQuery] long exp, [FromQuery] string? sig)
     {
-        var r = await FindAsync(id);
+        var r = await FindForLinkAsync(id, "download", exp, sig);
         if (r is null || !System.IO.File.Exists(_svc.PathOf(r.FileName))) return NotFound();
         return PhysicalFile(_svc.PathOf(r.FileName), r.ContentType, SafeName(r.Title) + Path.GetExtension(r.FileName), enableRangeProcessing: true);
     }
@@ -198,6 +226,7 @@ public class RecordingsController : ControllerBase
 
     // ── Transcript + AI ─────────────────────────────────────────────────────
     [HttpPost("{id}/transcribe")]
+    [EnableRateLimiting("ai-generation")]
     public async Task<IActionResult> Transcribe(string id)
     {
         var r = await FindAsync(id);
@@ -237,6 +266,7 @@ public class RecordingsController : ControllerBase
     }
 
     [HttpPost("{id}/insights")]
+    [EnableRateLimiting("ai-generation")]
     public async Task<IActionResult> Insights(string id)
     {
         var r = await FindAsync(id);
@@ -265,6 +295,7 @@ public class RecordingsController : ControllerBase
     public record AskRequest(string? Question);
 
     [HttpPost("{id}/ask")]
+    [EnableRateLimiting("ai-generation")]
     public async Task<IActionResult> Ask(string id, [FromBody] AskRequest body)
     {
         var r = await FindAsync(id);
@@ -351,9 +382,10 @@ public class RecordingsController : ControllerBase
     }
 
     [HttpGet("{id}/export/mp4")]
-    public async Task<IActionResult> GetMp4(string id)
+    [AllowAnonymous, SignedUrlAccess]
+    public async Task<IActionResult> GetMp4(string id, [FromQuery] long exp, [FromQuery] string? sig)
     {
-        var r = await FindAsync(id);
+        var r = await FindForLinkAsync(id, "export/mp4", exp, sig);
         if (r is null) return NotFound();
         var path = Mp4Path(r);
         if (!System.IO.File.Exists(path)) path = await EnsureMp4Async(r);
@@ -363,9 +395,10 @@ public class RecordingsController : ControllerBase
 
     /// <summary>One HTML file with the video, summary, chapters, transcript and comments inside.</summary>
     [HttpGet("{id}/export/page")]
-    public async Task<IActionResult> SharePage(string id)
+    [AllowAnonymous, SignedUrlAccess]
+    public async Task<IActionResult> SharePage(string id, [FromQuery] long exp, [FromQuery] string? sig)
     {
-        var r = await FindAsync(id);
+        var r = await FindForLinkAsync(id, "export/page", exp, sig);
         if (r is null) return NotFound();
         string media = _svc.PathOf(r.FileName), type = r.ContentType;
         if (r.Kind == "video" && _media.Available && await EnsureMp4Async(r) is { } mp4) { media = mp4; type = "video/mp4"; }
@@ -389,7 +422,7 @@ public class RecordingsController : ControllerBase
         if (System.IO.File.Exists(path)) return path;
         Directory.CreateDirectory(_svc.ExportsDir);
         foreach (var old in Directory.GetFiles(_svc.ExportsDir, $"{r.Id}-*.mp4")) TryDelete(old);
-        var job = await _jobs.StartAsync(UserId, ModuleName, "recording:mp4", $"MP4: {r.Title}");
+        var job = await _jobs.StartAsync(r.UserId, ModuleName, "recording:mp4", $"MP4: {r.Title}");
         var probe = await _media.ProbeAsync(_svc.PathOf(r.FileName));
         var tmp = path + ".part.mp4";
         var ok = await _media.ToMp4Async(_svc.PathOf(r.FileName), tmp, r.TrimStart, r.TrimEnd, probe?.HasAudio ?? true);
@@ -423,6 +456,11 @@ public class RecordingsController : ControllerBase
         comments = full ? JsonNode.Parse(string.IsNullOrWhiteSpace(r.CommentsJson) ? "[]" : r.CommentsJson) : null,
         commentCount = (JsonNode.Parse(string.IsNullOrWhiteSpace(r.CommentsJson) ? "[]" : r.CommentsJson) as JsonArray)?.Count ?? 0,
         views = r.Views,
+        urls = new Dictionary<string, string>
+        {
+            ["media"] = Link(r, "media"), ["poster"] = Link(r, "poster"), ["download"] = Link(r, "download"),
+            ["export/mp4"] = Link(r, "export/mp4"), ["export/page"] = Link(r, "export/page"),
+        },
         createdAt = DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc),
         updatedAt = DateTime.SpecifyKind(r.UpdatedAt, DateTimeKind.Utc),
     };

@@ -38,8 +38,7 @@ public class TaskExtractController : ControllerBase
 Resolve relative dates against today. If nothing actionable, return empty arrays.",
                 "Extract the tasks and events.", 1200);
             var j = raw.Trim();
-            if (j.StartsWith("```")) j = string.Join("\n", j.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-            var s = j.IndexOf('{'); var e = j.LastIndexOf('}'); if (s >= 0 && e > s) j = j.Substring(s, e - s + 1);
+            j = LlmJson.ExtractJsonBlock(j);
             using var doc = JsonDocument.Parse(j);
             var r = doc.RootElement;
             string Str(string p) => r.TryGetProperty(p, out var el) && el.ValueKind == JsonValueKind.String ? el.GetString() ?? "" : "";

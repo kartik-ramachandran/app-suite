@@ -151,7 +151,7 @@ public class IngredientNormaliser
             {
                 PromptContent = prompt,
                 UserInput = string.Join("\n", names),
-            });
+            }, ct);
 
             using var doc = JsonDocument.Parse(response.Result ?? "{}");
             if (!doc.RootElement.TryGetProperty("map", out var map) || map.ValueKind != JsonValueKind.Object)

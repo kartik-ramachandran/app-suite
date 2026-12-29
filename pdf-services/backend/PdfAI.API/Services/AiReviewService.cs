@@ -32,7 +32,7 @@ public class AiReviewService
     {
         if (_client is null)
         {
-            throw new InvalidOperationException("Azure OpenAI is not configured. Set AzureOpenAI:Endpoint and AzureOpenAI:ApiKey in appsettings.");
+            throw new UserFacingException("Azure OpenAI is not configured. Set AzureOpenAI:Endpoint and AzureOpenAI:ApiKey in appsettings.");
         }
 
         var textSnippet = string.IsNullOrWhiteSpace(request.ExtractedText)

@@ -1,6 +1,6 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, bubble } from '../gamefield'
 import type { FieldModel } from '../gamefield'
 import ExportButtons from '../components/ExportButtons'
@@ -28,7 +28,7 @@ export default function SocialPack() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Social Pack' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const [source, setSource] = useState('')
   const [tone, setTone] = useState('professional')
@@ -79,11 +79,11 @@ export default function SocialPack() {
         subject = first.slice(8).trim()
         body = lines.slice(1).join('\n').trim()
       }
-      window.open(`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener')
+      window.open(`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener,noreferrer')
       return
     }
     const url = p.intent ? p.open + encodeURIComponent(text) : p.open
-    window.open(url, '_blank', 'noopener')
+    window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   const scheduleDaily = async () => {

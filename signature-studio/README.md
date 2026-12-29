@@ -34,10 +34,26 @@ often as you want.
 
 | Part | What it is |
 |---|---|
-| `backend/SignatureStudio.Api/` | .NET 8 API (shortlist in its own SQLite database, `app.db` in the app's data folder): `POST /api/signatures/generate`, `POST /api/cards/generate` (SVG cards, cleaned of anything but drawing), `GET/POST/DELETE /api/shortlist`, `GET /api/status`. Both generators take an optional `reference` picture to copy. |
+| `backend/SignatureStudio.Api/` | .NET 10 API (shortlist in its own SQLite database, `app.db` in the app's data folder): `POST /api/signatures/generate`, `POST /api/cards/generate` (SVG cards, cleaned of anything but drawing), `GET/POST/DELETE /api/shortlist`, `GET /api/status`. Both generators take an optional `reference` picture to copy. |
 | `frontend/` | React + Vite screens (Create, Saved), styled with the suite's design tokens. |
 
 Atrium starts the API on 5354 and the screens on 5304 (Vite proxies `/api`).
+
+## This computer only
+
+There is no sign-in, so `backend/SignatureStudio.Api/Middleware/LocalMode.cs`
+keeps the API to this computer **by default** (`LocalMode:Enabled` is `true`
+unless set): it refuses to start on anything but a localhost address, and
+refuses (403) any request that isn't from this machine, whose `Host` isn't
+`localhost` / `127.0.0.1` / `[::1]` with its own port, that carries proxy
+headers (`X-Forwarded-*`, `Forwarded`, `X-Real-IP`, `Via`, …), or whose
+`Origin` isn't its own screens (port 5304 or its own port) — so a website you
+visit can't spend your AI quota or read your shortlist. To run it on a server,
+put it behind your own authentication and set `LocalMode__Enabled=false`.
+
+Settings: copy `backend/SignatureStudio.Api/appsettings.example.json` to
+`appsettings.json` (ignored by git), or use environment variables
+(`Anthropic__ApiKey`, `OpenAI__ApiKey`, …). Atrium passes them for you.
 Images embedded as data URLs paste fine into Outlook and Apple Mail; Gmail
 needs images hosted online, so for Gmail use a logo URL in your details or
 upload the image in Gmail's signature editor after pasting.

@@ -26,7 +26,7 @@ public class ReminderSweepService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Give the app (and lazy table creation) a moment on cold start.
+        // Give the app a moment on cold start.
         try { await Task.Delay(TimeSpan.FromMinutes(2), stoppingToken); }
         catch (OperationCanceledException) { return; }
 
@@ -36,6 +36,7 @@ public class ReminderSweepService : BackgroundService
             {
                 await SweepAsync(stoppingToken);
             }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Reminder sweep failed");
@@ -51,12 +52,6 @@ public class ReminderSweepService : BackgroundService
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PromptDbContext>();
         var jobLog = scope.ServiceProvider.GetRequiredService<JobLogService>();
-
-        // These tables are created on demand by their controllers, so on a
-        // database where nobody has opened the page yet they simply do not
-        // exist. Create them up front: the reads below then succeed (returning
-        // nothing) instead of throwing a logged exception every sweep.
-        await LifestyleTables.EnsureRemindableAsync(db, _logger);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var due = new List<ReminderItem>();
@@ -85,8 +80,8 @@ public class ReminderSweepService : BackgroundService
     }
 
     // ── Sources ──────────────────────────────────────────────────────────────
-    // These tables hold raw rows rather than EF entities; LifestyleTables owns
-    // their DDL and callers create them before reading. The try/catch in each
+    // These tables hold raw rows rather than EF entities (created at startup,
+    // see SchemaStatements). The try/catch in each
     // source stays as a backstop, and all date filtering happens in memory to
     // stay SQLite/Postgres agnostic.
 

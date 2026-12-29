@@ -56,7 +56,7 @@ public class AssistController : ControllerBase
             var screenContext = string.Empty;
             if (!string.IsNullOrWhiteSpace(req.Screenshot))
             {
-                screenContext = await _aiService.DescribeScreenAsync(req.Screenshot);
+                screenContext = await _aiService.DescribeScreenAsync(req.Screenshot, ct: HttpContext.RequestAborted);
                 _logger.LogDebug("Screen described: {Chars} chars", screenContext.Length);
             }
 
@@ -69,7 +69,7 @@ public class AssistController : ControllerBase
             var enhancedIntent = string.Join("\n\n", intentParts);
 
             // 3. Generate goal suggestions — seeded by agent instructions if present
-            var suggestions = await _aiService.GenerateGoalSuggestionsAsync(enhancedIntent, "intent");
+            var suggestions = await _aiService.GenerateGoalSuggestionsAsync(enhancedIntent, "intent", ct: HttpContext.RequestAborted);
             var selectedGoals = suggestions.Goals.Take(3).ToList();
 
             // 4. Additional context: agent instructions + screen description
@@ -82,8 +82,8 @@ public class AssistController : ControllerBase
 
             // 5. Generate the optimized prompt with agent persona baked in
             var prompt = string.IsNullOrWhiteSpace(agentInstructions)
-                ? await _aiService.GeneratePromptFromGoalsAsync(enhancedIntent, selectedGoals, additionalContext)
-                : await _aiService.GeneratePromptWithPersonaAsync(enhancedIntent, selectedGoals, additionalContext, agentInstructions);
+                ? await _aiService.GeneratePromptFromGoalsAsync(enhancedIntent, selectedGoals, additionalContext, ct: HttpContext.RequestAborted)
+                : await _aiService.GeneratePromptWithPersonaAsync(enhancedIntent, selectedGoals, additionalContext, agentInstructions, ct: HttpContext.RequestAborted);
 
             return Ok(new AssistGenerateResponse
             {

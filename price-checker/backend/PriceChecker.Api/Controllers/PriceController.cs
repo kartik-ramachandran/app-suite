@@ -53,8 +53,7 @@ public class PriceController : ControllerBase
 Only use retailers/prices supported by the search results; don't invent prices.",
                 $"Product: {product}\n\nSearch results:\n{web}", 800);
             var j = summary.Trim();
-            if (j.StartsWith("```")) j = string.Join("\n", j.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-            var s = j.IndexOf('{'); var e = j.LastIndexOf('}'); if (s >= 0 && e > s) j = j.Substring(s, e - s + 1);
+            j = LlmJson.ExtractJsonBlock(j);
             using var doc = JsonDocument.Parse(j);
             return Ok(new { identified = product, result = doc.RootElement.Clone() });
         }

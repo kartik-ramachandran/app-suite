@@ -4,9 +4,11 @@ import { GoogleOAuthProvider } from '@react-oauth/google'
 
 // Parent app's global styles first (the copied pages rely on them), then the
 // standalone shell + palette last so its tokens win.
+import './styles/tokens.css'
 import './styles/base.css'
-import './styles/App.css'
 import './styles/features.css'
+import './styles/App.css'
+import './styles/LegalPages.css'
 import './styles/SuiteTheme.css'
 import './index.css'
 import App from './App.tsx'

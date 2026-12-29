@@ -28,7 +28,7 @@ public class PdfGenerateController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting Word to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -45,7 +45,7 @@ public class PdfGenerateController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting Excel to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -62,7 +62,7 @@ public class PdfGenerateController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting PowerPoint to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -73,13 +73,13 @@ public class PdfGenerateController : PdfBaseController
         try
         {
             var result = await ConvertFilesToPdf(files,
-                async f => _pdfService.ConvertHtmlToPdf(await ReadBytes(f)));
+                async f => await _pdfService.ConvertHtmlToPdf(await ReadBytes(f), HttpContext.RequestAborted));
             return File(result, "application/pdf", CombinedName(files));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting HTML to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -90,13 +90,13 @@ public class PdfGenerateController : PdfBaseController
         try
         {
             var result = await ConvertFilesToPdf(files,
-                async f => _pdfService.ConvertMarkdownToPdf(await ReadBytes(f)));
+                async f => await _pdfService.ConvertMarkdownToPdf(await ReadBytes(f), HttpContext.RequestAborted));
             return File(result, "application/pdf", CombinedName(files));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting Markdown to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -113,7 +113,7 @@ public class PdfGenerateController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting text to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -133,7 +133,7 @@ public class PdfGenerateController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting images to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 

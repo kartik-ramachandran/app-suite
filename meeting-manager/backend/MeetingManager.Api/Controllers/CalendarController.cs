@@ -55,7 +55,7 @@ public class CalendarController : ControllerBase
         if (string.IsNullOrWhiteSpace(clientId))
             return BadRequest(new { message = "Google Calendar sync isn't available right now — please try again later." });
 
-        var redirectUri = _config["GoogleCalendar:RedirectUri"] ?? "http://localhost:5173/calendar/callback/google";
+        var redirectUri = _config["GoogleCalendar:RedirectUri"] ?? "http://localhost:5289/calendar/callback/google";
         var authUrl = _sync.BuildGoogleAuthUrl(UserId, redirectUri);
         return Ok(new { authUrl });
     }
@@ -72,14 +72,14 @@ public class CalendarController : ControllerBase
 
         try
         {
-            var redirectUri = _config["GoogleCalendar:RedirectUri"] ?? "http://localhost:5173/calendar/callback/google";
+            var redirectUri = _config["GoogleCalendar:RedirectUri"] ?? "http://localhost:5289/calendar/callback/google";
             var connectionId = await _sync.HandleGoogleCallbackAsync(req.Code, UserId, redirectUri);
             return Ok(new { connectionId, message = "Google Calendar connected successfully" });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Google Calendar OAuth callback failed");
-            return BadRequest(new { message = $"Connection failed: {ex.Message}" });
+            return BadRequest(new { message = $"Connection failed: {ClientErrors.Message(ex, "the provider rejected the request. Please try again.")}" });
         }
     }
 
@@ -92,7 +92,7 @@ public class CalendarController : ControllerBase
         if (string.IsNullOrWhiteSpace(clientId))
             return BadRequest(new { message = "Outlook calendar sync isn't available right now — please try again later." });
 
-        var redirectUri = _config["MicrosoftGraph:RedirectUri"] ?? "http://localhost:5173/calendar/callback/microsoft";
+        var redirectUri = _config["MicrosoftGraph:RedirectUri"] ?? "http://localhost:5289/calendar/callback/microsoft";
         var authUrl = _sync.BuildMicrosoftAuthUrl(UserId, redirectUri);
         return Ok(new { authUrl });
     }
@@ -109,14 +109,14 @@ public class CalendarController : ControllerBase
 
         try
         {
-            var redirectUri = _config["MicrosoftGraph:RedirectUri"] ?? "http://localhost:5173/calendar/callback/microsoft";
+            var redirectUri = _config["MicrosoftGraph:RedirectUri"] ?? "http://localhost:5289/calendar/callback/microsoft";
             var connectionId = await _sync.HandleMicrosoftCallbackAsync(req.Code, UserId, redirectUri);
             return Ok(new { connectionId, message = "Microsoft Calendar connected successfully" });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Microsoft Calendar OAuth callback failed");
-            return BadRequest(new { message = $"Connection failed: {ex.Message}" });
+            return BadRequest(new { message = $"Connection failed: {ClientErrors.Message(ex, "the provider rejected the request. Please try again.")}" });
         }
     }
 
@@ -153,7 +153,7 @@ public class CalendarController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ClientErrors.Message(ex, "Please try again in a moment.") });
         }
     }
 
@@ -211,9 +211,7 @@ Resolve relative dates (""tomorrow"", ""next Tuesday"", ""Fri"") using TODAY. If
                 $"Today is {today}. Extract every event you can see.", 1200);
 
             var json = raw.Trim();
-            if (json.StartsWith("```")) json = string.Join("\n", json.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-            var s = json.IndexOf('{'); var e = json.LastIndexOf('}');
-            if (s >= 0 && e > s) json = json.Substring(s, e - s + 1);
+            json = LlmJson.ExtractJsonBlock(json);
             using var doc = System.Text.Json.JsonDocument.Parse(json);
             var events = doc.RootElement.TryGetProperty("events", out var evEl) ? evEl.Clone() : (System.Text.Json.JsonElement?)null;
             return Ok(new { events });

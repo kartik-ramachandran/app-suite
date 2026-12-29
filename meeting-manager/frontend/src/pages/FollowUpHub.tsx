@@ -1,9 +1,12 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useState, useLayoutEffect, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import api from '../services/api'
 import '../App.css'
+import { responseField } from '../utils/errors'
+import { tint } from '../utils/color'
+import './FollowUpHub.css'
 
 interface FollowUp {
   id: number
@@ -30,7 +33,7 @@ const STATUS_LABEL: Record<string, string> = {
 }
 
 const STATUS_COLOR: Record<string, string> = {
-  open: '#0f565e',
+  open: 'var(--color-accent-2, #0f565e)',
   in_progress: '#f59e0b',
   done: '#22c55e',
 }
@@ -42,7 +45,7 @@ export default function FollowUpHub() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Calendar', path: '/calendar' }, { label: 'Follow-up Hub' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const [filter, setFilter] = useState<'all' | 'open' | 'overdue' | 'done'>('open')
   const [followUps, setFollowUps] = useState<FollowUp[]>([])
@@ -60,8 +63,8 @@ export default function FollowUpHub() {
     try {
       const res = await api.get('/meetings/follow-ups')
       setFollowUps(res.data)
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? 'Failed to load follow-ups')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? 'Failed to load follow-ups')
     } finally {
       setLoading(false)
     }
@@ -100,39 +103,39 @@ export default function FollowUpHub() {
   const doneCount = followUps.filter(f => f.status === 'done').length
 
   return (
-    <div style={{ padding: '24px', maxWidth: 860, margin: '0 auto' }}>
+    <div className="fup-block">
 
       {/* Header */}
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <PhosphorIcon className="bi bi-arrow-repeat" style={{ color: 'var(--primary)' }} />Follow-up Hub
+      <div className="fup-block-2">
+        <h1 className="fup-heading">
+          <PhosphorIcon className="bi bi-arrow-repeat fup-icon" />Follow-up Hub
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0 }}>
+        <p className="fup-text">
           Track action items and follow-ups across all your meetings.
         </p>
       </div>
 
       {/* Stats row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 20 }}>
+      <div className="fup-grid">
         {[
-          { label: 'Open', value: openCount, color: '#0f565e', icon: 'bi-circle' },
+          { label: 'Open', value: openCount, color: 'var(--color-accent-2, #0f565e)', icon: 'bi-circle' },
           { label: 'Overdue', value: overdueCount, color: '#ef4444', icon: 'bi-exclamation-circle' },
           { label: 'Completed', value: doneCount, color: '#22c55e', icon: 'bi-check-circle' },
         ].map(stat => (
-          <div key={stat.label} className="card" style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 36, height: 36, borderRadius: 10, background: `${stat.color}15`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div key={stat.label} className="card fup-card">
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: tint(stat.color, 8), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <PhosphorIcon className={`bi ${stat.icon}`} style={{ color: stat.color, fontSize: 16 }} />
             </div>
             <div>
-              <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1 }}>{stat.value}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{stat.label}</div>
+              <div className="fup-note">{stat.value}</div>
+              <div className="fup-note-2">{stat.label}</div>
             </div>
           </div>
         ))}
       </div>
 
       {/* Filter tabs */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 20, background: 'var(--bg-secondary)', borderRadius: 10, padding: 4, width: 'fit-content' }}>
+      <div className="fup-row">
         {(['open', 'overdue', 'done', 'all'] as const).map(f => (
           <button key={f} onClick={() => setFilter(f)} style={{
             padding: '7px 16px', fontSize: 12, fontWeight: 600, borderRadius: 7, border: 'none', cursor: 'pointer',
@@ -143,49 +146,49 @@ export default function FollowUpHub() {
           }}>
             {f}
             {f === 'overdue' && overdueCount > 0 && (
-              <span style={{ marginLeft: 5, background: '#ef4444', color: '#fff', borderRadius: 10, padding: '0 5px', fontSize: 10, fontWeight: 700 }}>{overdueCount}</span>
+              <span className="fup-chip">{overdueCount}</span>
             )}
           </button>
         ))}
       </div>
 
       {error && (
-        <div style={{ padding: '8px 12px', background: '#ef444410', border: '1px solid #ef444430', borderRadius: 8, color: '#ef4444', fontSize: 13, marginBottom: 16 }}>
-          <PhosphorIcon className="bi bi-exclamation-circle" style={{ marginRight: 6 }} />{error}
+        <div className="fup-note-3">
+          <PhosphorIcon className="bi bi-exclamation-circle fup-icon-2" />{error}
         </div>
       )}
 
       {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text-muted)', padding: '40px 0', justifyContent: 'center' }}>
+        <div className="fup-row-2">
           <div className="spinner" />Loading follow-ups…
         </div>
       ) : filtered.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--text-muted)' }}>
-          <PhosphorIcon className="bi bi-check2-all" style={{ fontSize: 36, display: 'block', marginBottom: 12, color: 'var(--primary)' }} />
-          <div style={{ fontWeight: 600, marginBottom: 4 }}>
+        <div className="fup-note-4">
+          <PhosphorIcon className="bi bi-check2-all fup-icon-3" />
+          <div className="fup-block-3">
             {filter === 'done' ? 'No completed follow-ups yet' : filter === 'overdue' ? 'Nothing overdue' : 'All caught up!'}
           </div>
-          <div style={{ fontSize: 13 }}>
+          <div className="fup-note-5">
             {filter === 'open' ? 'Follow-ups from meetings will appear here.' : 'Switch filter to see other items.'}
           </div>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div className="fup-stack">
           {Object.entries(grouped).map(([meetingTitle, items]) => (
             <div key={meetingTitle}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.8, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <PhosphorIcon className="bi bi-camera-video" style={{ fontSize: 12 }} />
+              <div className="fup-row-3">
+                <PhosphorIcon className="bi bi-camera-video fup-icon-4" />
                 {meetingTitle.toUpperCase()}
                 {items[0]?.workspaceId && (
                   <button
                     onClick={() => navigate(`/calendar/meeting/${items[0].workspaceId}`)}
-                    style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 600, color: 'var(--primary)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                    className="fup-button"
                   >
                     Open workspace <PhosphorIcon className="bi bi-arrow-right" />
                   </button>
                 )}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="fup-stack-2">
                 {items.map(item => <FollowUpCard key={item.id} item={item} updatingId={updatingId} onStatusChange={updateStatus} />)}
               </div>
             </div>
@@ -224,16 +227,16 @@ function FollowUpCard({ item, updatingId, onStatusChange }: {
           display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 2,
         }}
       >
-        {isDone && <PhosphorIcon className="bi bi-check" style={{ color: '#fff', fontSize: 11 }} />}
-        {updatingId === item.id && <div className="spinner" style={{ width: 10, height: 10, borderWidth: 1 }} />}
+        {isDone && <PhosphorIcon className="bi bi-check fup-icon-5" />}
+        {updatingId === item.id && <div className="spinner fup-block-4" />}
       </button>
 
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div className="fup-block-5">
         <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4, textDecoration: isDone ? 'line-through' : 'none', color: isDone ? 'var(--text-muted)' : 'var(--text-primary)' }}>
           {item.description}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div className="fup-row-4">
           {/* Priority badge */}
           <span style={{ fontSize: 10, fontWeight: 700, color: PRIORITY_COLOR[item.priority], background: `${PRIORITY_COLOR[item.priority]}15`, borderRadius: 4, padding: '1px 6px' }}>
             {item.priority.toUpperCase()}
@@ -246,15 +249,15 @@ function FollowUpCard({ item, updatingId, onStatusChange }: {
 
           {/* Assignee */}
           {item.assignedTo && (
-            <span style={{ fontSize: 11, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 3 }}>
-              <PhosphorIcon className="bi bi-person" style={{ fontSize: 10 }} />{item.assignedTo}
+            <span className="fup-row-5">
+              <PhosphorIcon className="bi bi-person fup-icon-6" />{item.assignedTo}
             </span>
           )}
 
           {/* Due date */}
           {item.dueDate && (
             <span style={{ fontSize: 11, color: isOverdue ? '#ef4444' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 3, fontWeight: isOverdue ? 600 : 400 }}>
-              <PhosphorIcon className="bi bi-calendar3" style={{ fontSize: 10 }} />
+              <PhosphorIcon className="bi bi-calendar3 fup-icon-6" />
               {isOverdue ? 'Overdue · ' : ''}
               {new Date(item.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
             </span>

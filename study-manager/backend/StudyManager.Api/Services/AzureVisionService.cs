@@ -1,82 +1,45 @@
-using Azure;
-using Azure.AI.OpenAI;
-using OpenAI.Chat;
-
 namespace StudyManager.Api.Services;
 
 /// <summary>
-/// Shared AI helper for the platform's vision + text features (Wardrobe, Kitchen, etc.).
-/// Runs on Claude or Azure OpenAI (or the OpenAI API) as chosen by AiChatClients /
-/// AI:PreferredProvider. Images are analyzed in-memory and never persisted here.
+/// Vision + text helper for the snap-tools (Wardrobe, Kitchen, Bills, Study…).
+///
+/// Despite the historical name it is no longer Azure-only: it goes through the
+/// platform's provider failover, so any configured provider that can read
+/// images (Azure OpenAI, OpenAI, Bedrock/Claude, an Ollama vision model)
+/// serves image requests, and any provider serves text. Images are analysed in
+/// memory and never persisted here.
 /// </summary>
 public class AzureVisionService
 {
-    private readonly string? _azureEndpoint;
-    private readonly string? _azureKey;
-    private readonly string _azureDeployment;
-    private readonly string? _openAiKey;
-    private readonly ILogger<AzureVisionService> _logger;
-    private readonly IConfiguration _configuration;
+    private readonly IAIService _ai;
 
-    public AzureVisionService(IConfiguration configuration, ILogger<AzureVisionService> logger)
-    {
-        _azureEndpoint = configuration["AzureOpenAI:Endpoint"];
-        _azureKey = configuration["AzureOpenAI:ApiKey"];
-        _azureDeployment = configuration["AzureOpenAI:DeploymentName"] ?? "gpt-4o";
-        _openAiKey = configuration["OpenAI:ApiKey"];
-        _logger = logger;
-        _configuration = configuration;
-    }
+    public AzureVisionService(IAIService ai) => _ai = ai;
 
-    private bool AzureConfigured => !string.IsNullOrWhiteSpace(_azureEndpoint) && !string.IsNullOrWhiteSpace(_azureKey);
+    /// <summary>True when some configured provider can read images.</summary>
+    public bool IsAvailable => _ai.SupportsVision;
 
-    public bool IsAvailable => AiChatClients.IsConfigured(_configuration);
-
-    /// <summary>Claude, Azure OpenAI or OpenAI — whichever AiChatClients selects.</summary>
-    private ChatClient CreateClient() => AiChatClients.Create(_configuration, _azureDeployment, openAiModel: "gpt-4o-mini");
+    /// <summary>True when some configured provider can do text completion.</summary>
+    public bool IsTextAvailable => _ai.IsAvailable;
 
     /// <summary>Run a vision prompt over a single image (data-URI or raw base64). Returns the model's text.</summary>
-    public async Task<string> AnalyzeAsync(string base64Image, string systemPrompt, string userPrompt, int maxTokens = 600)
+    public async Task<string> AnalyzeAsync(string base64Image, string systemPrompt, string userPrompt, int maxTokens = 600, CancellationToken ct = default)
     {
-        if (!IsAvailable) throw new InvalidOperationException("Vision analysis is not configured.");
+        if (!AiChatText.TryDecodeDataUri(base64Image, out var bytes, out var mime))
+            throw new UserFacingException("That image could not be read — please try again.");
 
-        var comma = base64Image.IndexOf(',');
-        var mime = "image/jpeg";
-        if (base64Image.StartsWith("data:") && comma > 5)
+        var result = await _ai.CompleteChatAsync(new[]
         {
-            var header = base64Image[5..comma];
-            var semi = header.IndexOf(';');
-            if (semi > 0) mime = header[..semi];
-        }
-        var data = comma >= 0 ? base64Image[(comma + 1)..] : base64Image;
-        var bytes = Convert.FromBase64String(data);
-
-        var client = CreateClient();
-        var messages = new List<ChatMessage>
-        {
-            new SystemChatMessage(systemPrompt),
-            new UserChatMessage(new[]
-            {
-                ChatMessageContentPart.CreateTextPart(userPrompt),
-                ChatMessageContentPart.CreateImagePart(new BinaryData(bytes), mime)
-            })
-        };
-
-        var result = await client.CompleteChatAsync(messages, AzureChatOptions.For((AiChatClients.Active(_configuration) == "Azure" ? _azureDeployment : null), maxOutputTokens: maxTokens));
-        return result.Value.Content[0].Text ?? string.Empty;
+            AiMessage.System(systemPrompt),
+            AiMessage.User(new[] { AiPart.FromText(userPrompt), AiPart.Image(bytes, mime) }),
+        }, new AiChatOptions(MaxOutputTokens: maxTokens), ct);
+        return result.Text;
     }
 
-    /// <summary>Text-only completion on the same (Azure-first) client.</summary>
-    public async Task<string> CompleteTextAsync(string systemPrompt, string userPrompt, int maxTokens = 1600)
+    /// <summary>Text-only completion.</summary>
+    public async Task<string> CompleteTextAsync(string systemPrompt, string userPrompt, int maxTokens = 1600, CancellationToken ct = default)
     {
-        if (!IsAvailable) throw new InvalidOperationException("AI completion is not configured.");
-        var client = CreateClient();
-        var messages = new List<ChatMessage>
-        {
-            new SystemChatMessage(systemPrompt),
-            new UserChatMessage(userPrompt)
-        };
-        var result = await client.CompleteChatAsync(messages, AzureChatOptions.For((AiChatClients.Active(_configuration) == "Azure" ? _azureDeployment : null), maxOutputTokens: maxTokens));
-        return result.Value.Content[0].Text ?? string.Empty;
+        var result = await _ai.CompleteChatAsync(new[] { AiMessage.System(systemPrompt), AiMessage.User(userPrompt) },
+            new AiChatOptions(MaxOutputTokens: maxTokens), ct);
+        return result.Text;
     }
 }

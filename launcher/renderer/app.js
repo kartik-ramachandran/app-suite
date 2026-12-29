@@ -267,7 +267,13 @@
         ic('warning-circle', 'fill'),
         el('div', {},
           el('b', {}, 'Couldn’t start. '), a.problem.text,
-          a.problem.fix && desktop ? el('div', {}, el('button', { type: 'button', class: 'link-btn', onclick: guard(() => call('openUrl', a.problem.fix.url)) }, ic('download-simple'), a.problem.fix.label)) : null))
+          a.problem.fix && desktop ? el('div', {}, el('button', { type: 'button', class: 'link-btn', onclick: guard(() => call('openUrl', a.problem.fix.url)) }, ic('download-simple'), a.problem.fix.label)) : null,
+          // Another program holds the app's port: Atrium never stops it by itself.
+          // Only here, on the computer, and only after confirming.
+          a.problem.portBusy && desktop ? el('div', {}, el('button', { type: 'button', class: 'link-btn', onclick: guard(async () => {
+            const r = await call('freePort', a.slug)
+            if (r?.stopped || r?.gone) { toast(r.gone ? 'It has already stopped.' : 'Stopped it. Starting the app…'); launch(a) }
+          }) }, ic('stop-circle'), a.problem.portBusy.holders?.length === 1 ? `Stop ${a.problem.portBusy.holders[0].name.replace(/\.exe$/i, '')}` : 'Stop that program')) : null))
     }
 
     const more = el('button', { class: 'mini more', type: 'button', title: 'More', 'aria-label': `More for ${a.title}`, 'aria-haspopup': 'menu', 'data-slug': a.slug })
@@ -280,8 +286,9 @@
         // Restart is always offered: for a running app, one with a problem, or one that's off.
         desktop && !missing ? { icon: 'arrow-clockwise', label: 'Restart', run: guard(() => act(a, 'restart', `Restarting ${a.title}…`)) } : null,
         // With apps kept ready, Restart already says it all; otherwise offer Close.
-        (isLive(a) || a.problem) && !alwaysOn ? { icon: 'power', label: 'Close app', danger: true, run: guard(() => act(a, 'stop', `${a.title} closed.`)) } : null,
-        isLive(a) || a.problem ? '-' : null,
+        // Stopping is for the computer only; a phone can start apps, never stop them.
+        desktop && (isLive(a) || a.problem) && !alwaysOn ? { icon: 'power', label: 'Close app', danger: true, run: guard(() => act(a, 'stop', `${a.title} closed.`)) } : null,
+        desktop && (isLive(a) || a.problem) ? '-' : null,
         { icon: 'push-pin', label: a.pinned ? 'Unpin' : 'Pin to the top', run: guard(async () => { await call('pin', a.slug, !a.pinned); a.pinned = !a.pinned; renderApps() }) },
         { icon: 'lifebuoy', label: 'Troubleshooting details', run: () => showLogs(a) },
       ])
@@ -534,6 +541,9 @@
     if (!s) return
     document.querySelectorAll('input[name="aiProvider"]').forEach(input => { input.checked = input.value === s.ai.preferred })
     showProvider()
+    // A model saved before (or typed by hand) that the list doesn't have still shows, and stays chosen.
+    const model = s.ai.anthropicModel || '', pick = $('#anthropicModel')
+    if (model && ![...pick.options].some(o => o.value === model)) pick.append(el('option', { value: model }, model))
     for (const f of ['anthropicModel', 'azureEndpoint', 'azureDeployment', 'openaiModel', 'ollamaUrl', 'ollamaModel']) $(`#${f}`).value = s.ai[f] || ''
     $('#ollamaEnabled').checked = !!s.ai.ollamaEnabled
     for (const [f, has] of keyFields) {
@@ -736,7 +746,7 @@
     if (isReady(a)) {
       if (holder.querySelector('iframe')) return
       const src = desktop
-        ? `http://localhost:${a.fePort}/cosmos?embed=1`
+        ? `http://localhost:${a.uiPort || a.fePort}/cosmos?embed=1`
         : `${location.protocol}//${location.hostname}:${a.phonePort}/cosmos?embed=1`
       holder.replaceChildren(el('iframe', { src, title: 'Your knowledge graph', allow: 'microphone; clipboard-write' }))
       return
@@ -964,28 +974,55 @@
     const body = $('#phoneBody')
     if (!st) { body.replaceChildren(); return }
     if (!desktop) {
-      body.replaceChildren(el('p', { class: 'pill live' }, ic('check-circle', 'fill'), 'This phone is paired.'))
+      body.replaceChildren(el('div', { class: 'row' },
+        el('p', { class: 'pill live' }, ic('check-circle', 'fill'), 'This phone is paired.'),
+        btn('sign-out', 'Unpair this phone', 'ghost', guard(async () => {
+          await fetch('/unpair', { method: 'POST', credentials: 'same-origin' })
+          location.reload()
+        }))))
       return
     }
+    const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+    const devices = (st.devices || []).length
+      ? el('div', { class: 'devices' },
+          el('div', { class: 'muted small' }, 'Paired devices'),
+          ...st.devices.map(d => el('div', { class: 'link' },
+            el('span', {}, el('b', {}, d.name), ` — paired ${when(d.createdAt)}, last used ${when(d.lastSeen)}, until ${when(d.expiresAt)}`),
+            btn('x-circle', 'Revoke', 'ghost', guard(async () => { await call('phoneRevoke', d.id); toast(`${d.name} can no longer connect.`); renderPhone() })))))
+      : el('p', { class: 'muted small' }, 'No devices paired yet.')
     if (!st.on) {
-      body.replaceChildren(el('div', { class: 'row' },
-        btn('wifi-high', 'Turn on phone access', 'hot', guard(async () => { await call('phoneStart'); renderPhone() })),
-        st.addresses.length ? null : el('span', { class: 'missing' }, ic('wifi-slash'), 'No Wi-Fi network found on this computer.'),
-      ))
+      // Off by default. On, it listens on ONE network address — the one chosen here.
+      const pick = el('select', { id: 'phoneAddress', 'aria-label': 'Network to use' },
+        ...st.interfaces.map(i => el('option', { value: i.address }, `${i.address} (${i.name})`)))
+      body.replaceChildren(
+        el('div', { class: 'row' },
+          st.interfaces.length > 1 ? pick : null,
+          btn('wifi-high', 'Turn on phone access', 'hot', guard(async () => { await call('phoneStart', st.interfaces.length > 1 ? pick.value : st.interfaces[0]?.address); renderPhone() }), { disabled: !st.interfaces.length }),
+          st.interfaces.length ? null : el('span', { class: 'missing' }, ic('wifi-slash'), 'No Wi-Fi network found on this computer.'),
+        ),
+        el('p', { class: 'muted small' }, 'Phone access is off until you turn it on here. It uses HTTPS with a certificate Atrium makes for this computer; your phone will warn that it doesn’t recognise it — check the fingerprint shown here before you accept.'),
+        devices,
+      )
       return
     }
     body.replaceChildren(
       el('div', { class: 'pair' },
-        el('div', { class: 'muted small' }, 'Pairing code'),
-        el('div', { class: 'code' }, st.code),
-        el('div', { class: 'muted small' }, 'Open this link on your phone (same Wi-Fi):'),
-        ...st.links.map(l => el('div', { class: 'link' },
-          el('span', {}, l),
-          btn('copy', '', 'ghost', guard(async () => { await navigator.clipboard.writeText(l); toast('Link copied.') }), { title: 'Copy link' }))),
+        el('div', { class: 'muted small' }, 'On your phone (same Wi-Fi), open:'),
+        el('div', { class: 'link' },
+          el('span', {}, st.url),
+          btn('copy', '', 'ghost', guard(async () => { await navigator.clipboard.writeText(st.pairLink || st.url); toast('Link copied.') }), { title: 'Copy link (with the pairing code)' })),
+        st.code
+          ? [el('div', { class: 'muted small' }, `Pairing code — works once, until ${new Date(st.codeExpiresAt).toLocaleTimeString([], { timeStyle: 'short' })}`),
+             el('div', { class: 'code' }, st.code)]
+          : el('div', { class: 'muted small' }, 'No pairing code right now (it was used, expired, or too many wrong codes were tried).'),
+        btn('arrows-clockwise', st.code ? 'New code' : 'Make a pairing code', 'ghost', guard(async () => { await call('phoneNewCode'); renderPhone() })),
+        el('div', { class: 'muted small' }, 'Certificate fingerprint (SHA-256) — the phone’s certificate details must show exactly this:'),
+        el('div', { class: 'fingerprint', style: { fontFamily: 'ui-monospace, monospace', fontSize: '12px', wordBreak: 'break-all' } }, st.fingerprint || ''),
       ),
+      devices,
       el('div', { class: 'row' },
         btn('wifi-slash', 'Turn off phone access', 'stop', guard(async () => { await call('phoneStop'); renderPhone() })),
-        el('span', { class: 'muted small' }, 'Turning it off and on again makes a new link, so old ones stop working.'),
+        el('span', { class: 'muted small' }, `Listening on ${st.address} only.`),
       ),
     )
   }
@@ -994,6 +1031,7 @@
   let pending = null
   onEvent(msg => {
     if (msg.type === 'apps') { clearTimeout(pending); pending = setTimeout(refresh, 150) }
+    if (msg.type === 'phone' && desktop) renderPhone()
     if (msg.type === 'tabs') { tabState = { active: msg.active, tabs: msg.tabs }; renderAppTabs(); requestAnimationFrame(reportStage) }
     if (msg.type === 'showLogs') {
       const a = apps.find(x => x.slug === msg.slug)

@@ -1,0 +1,38 @@
+/* Chain builder: rules for markup that used to be inline styles. */
+
+.cb-peek-info-icon {
+  color: var(--ig-purple);
+  font-size: 0.75rem;
+}
+
+.cb-modal-node-name {
+  font-weight: 600;
+}
+
+.cb-code-input {
+  font-family: monospace;
+  font-size: 0.85rem;
+}
+
+.cb-code-input.cb-code-input-sm {
+  font-size: 0.82rem;
+}
+
+.btn-spinner.cb-spinner-14 {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+
+.btn-spinner.cb-spinner-12 {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+}
+
+.cb-edges-svg.cb-edges-svg-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}

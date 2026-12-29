@@ -113,11 +113,12 @@ public class McpController : ControllerBase
     }
 
     [HttpGet("connections")]
-    public async Task<ActionResult> Connections()
+    public async Task<ActionResult> Connections([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
-        var connections = await _db.McpConnections
+        var connections = await _db.McpConnections.AsNoTracking()
             .Where(c => c.UserId == UserId)
             .OrderBy(c => c.Label)
+            .Page(skip, take)
             .ToListAsync();
 
         var ids = connections.Select(c => c.Id).ToList();

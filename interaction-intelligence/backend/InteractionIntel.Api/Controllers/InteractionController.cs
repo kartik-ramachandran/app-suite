@@ -13,8 +13,7 @@ namespace InteractionIntel.Api.Controllers;
 /// Interaction Intelligence API — turns any recorded interaction (support call,
 /// patient consult, advisory meeting, sales call, interview …) into a transcript
 /// plus structured insight across 8 tools. Industry-agnostic by design.
-/// Metered as a sellable API by PdfApiKeyMiddleware; gated for self-hosted
-/// installs by OnPremLicenceMiddleware.
+/// Also reachable with an org API key (metered by PdfApiKeyMiddleware).
 /// </summary>
 [ApiController]
 [Route("api/interaction")]
@@ -84,11 +83,33 @@ public class InteractionController : ControllerBase
                     return BadRequest(new { error = "Provide a valid http(s) link to an audio or video file." });
                 }
 
-                var http = _httpClientFactory.CreateClient();
+                // Guarded client: the link is user-supplied, so it must not reach
+                // loopback, the LAN or cloud metadata. Size-capped while streaming.
+                const long maxRemoteBytes = 500L * 1024 * 1024;
+                var http = _httpClientFactory.CreateClient(InteractionIntel.Api.Services.Security.OutboundHttp.ClientName);
                 http.Timeout = TimeSpan.FromMinutes(10);
-                await using var remote = await http.GetStreamAsync(uri);
+                using var resp = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, HttpContext.RequestAborted);
+                resp.EnsureSuccessStatusCode();
+                if (resp.Content.Headers.ContentLength > maxRemoteBytes)
+                {
+                    await _jobLog.FailAsync(job, "Remote file is too large.");
+                    return BadRequest(new { error = "That recording is larger than 500 MB." });
+                }
+                await using var remote = await resp.Content.ReadAsStreamAsync(HttpContext.RequestAborted);
                 await using var fs = System.IO.File.Create(inputPath);
-                await remote.CopyToAsync(fs);
+                var buffer = new byte[81920];
+                long total = 0;
+                int read;
+                while ((read = await remote.ReadAsync(buffer, HttpContext.RequestAborted)) > 0)
+                {
+                    total += read;
+                    if (total > maxRemoteBytes)
+                    {
+                        await _jobLog.FailAsync(job, "Remote file is too large.");
+                        return BadRequest(new { error = "That recording is larger than 500 MB." });
+                    }
+                    await fs.WriteAsync(buffer.AsMemory(0, read), HttpContext.RequestAborted);
+                }
             }
 
             var transcript = await _service.TranscribeAsync(inputPath);
@@ -125,8 +146,9 @@ public class InteractionController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error transcribing interaction");
-            await _jobLog.FailAsync(job, ex.Message);
-            return BadRequest(new { error = ex.Message });
+            var msg = ClientErrors.Message(ex, "Transcription failed. Please try again.");
+            await _jobLog.FailAsync(job, msg);
+            return BadRequest(new { error = msg });
         }
         finally
         {
@@ -232,6 +254,8 @@ public class InteractionController : ControllerBase
             var job = await _jobLog.StartAsync(GetUserId(), ModuleName, $"analyse:{tool}", $"{ToolLabel(tool)} analysis");
             try
             {
+                // Saved to the session and the job log (which notifies), so not cancelled
+                // when the user leaves the page.
                 var analysis = await _service.AnalyseAsync(request.Transcript, tool, intent);
                 await _jobLog.CompleteAsync(job, analysis.Headline);
                 await SaveAnalysisToSessionAsync(request.SessionId, tool, analysis, intent);
@@ -246,7 +270,7 @@ public class InteractionController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error analysing interaction");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Analysis failed. Please try again.") });
         }
     }
 
@@ -260,13 +284,13 @@ public class InteractionController : ControllerBase
     {
         try
         {
-            var goals = await _service.SuggestGoalsAsync(request?.Transcript, request?.Seed, request?.Existing, 20);
+            var goals = await _service.SuggestGoalsAsync(request?.Transcript, request?.Seed, request?.Existing, 20, ct: HttpContext.RequestAborted);
             return Ok(new { goals });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error suggesting goals");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Could not suggest goals. Please try again.") });
         }
     }
 

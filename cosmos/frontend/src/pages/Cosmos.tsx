@@ -4,11 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import api from '../services/api'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { setCosmosHandoff } from '../utils/cosmosHandoff'
 import ModuleVoiceChat from '../components/ModuleVoiceChat'
 import './Cosmos.css'
 import FlatGraph, { type FlatGraphHandle } from './FlatGraph'
+import { formatFileSize } from '../utils/format'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -81,12 +82,6 @@ const TEXT_FILE_EXTENSIONS = new Set([
 
 function fileExtension(fileName: string): string {
   return fileName.split('.').pop()?.toLowerCase() ?? ''
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 function fileIcon(fileName: string): string {

@@ -1,0 +1,51 @@
+/* Local Models page. Colours are suite tokens, which flip in dark mode (index.css). */
+
+.lm-hero { margin-bottom: 18px; }
+.lm-hero h1 { margin: 0 0 6px; font-size: var(--ds-typography-size-display-xs, 1.5rem); display: flex; align-items: center; gap: 10px; color: var(--ds-colors-text-primary); }
+.lm-hero h1 svg { color: var(--ds-colors-icon-brand); }
+.lm-hero p { margin: 0; color: var(--ds-colors-text-secondary); max-width: 700px; line-height: 1.6; }
+
+.lm-accent { border-color: var(--ds-colors-border-brand); }
+.lm-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+.lm-facts div { padding: 10px 12px; border-radius: var(--ds-radius-md); background: var(--ds-colors-background-neutral-default); }
+.lm-facts dt { font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ds-colors-text-tertiary); }
+.lm-facts dd { margin: 2px 0 0; font-size: .92rem; color: var(--ds-colors-text-primary); }
+
+.lm-form-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.lm-form-row .ui-input { flex: 1; min-width: 0; }
+.lm-form-col { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+
+.lm-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lm-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--ds-colors-border-default); background: var(--ds-colors-background-neutral-default); color: var(--ds-colors-text-primary); font: inherit; font-size: .84rem; font-weight: 600; }
+.lm-chip:hover:not(:disabled) { border-color: var(--ds-colors-border-brand); }
+.lm-chip:disabled { opacity: .55; cursor: default; }
+.lm-chip-note { font-weight: 400; color: var(--ds-colors-text-tertiary); }
+
+.lm-progress { margin-top: 14px; }
+.lm-progress-head { display: flex; justify-content: space-between; font-size: .86rem; margin-bottom: 6px; color: var(--ds-colors-text-primary); }
+.lm-bar { height: 8px; border-radius: 4px; background: var(--ds-colors-border-default); overflow: hidden; }
+.lm-bar span { display: block; height: 100%; background: var(--ds-colors-action-primary-default); transition: width .3s ease; }
+@media (prefers-reduced-motion: reduce) { .lm-bar span { transition: none; } }
+.lm-error-text { color: var(--ds-colors-text-danger); font-size: .86rem; margin: 8px 0 0; }
+.lm-ok-text { color: var(--ds-colors-background-success-on); font-size: .86rem; margin: 8px 0 0; display: flex; align-items: center; gap: 6px; }
+
+.lm-table td { white-space: nowrap; }
+.lm-tag { margin-left: 8px; }
+.lm-row-actions { text-align: right; }
+.lm-row-actions .ui-btn + .ui-btn { margin-left: 4px; }
+.lm-confirm { display: inline-flex; align-items: center; gap: 6px; font-size: .86rem; }
+
+.lm-reply { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--ds-colors-border-default); border-radius: var(--ds-radius-md); background: var(--ds-colors-background-neutral-default); }
+.lm-reply p { margin: 0 0 8px; white-space: pre-wrap; line-height: 1.55; color: var(--ds-colors-text-primary); }
+.lm-stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: .86rem; color: var(--ds-colors-text-secondary); }
+.lm-stats strong { color: var(--ds-colors-text-primary); }
+
+@media (max-width: 768px) {
+  .lm-facts { grid-template-columns: 1fr; }
+  .lm-form-row { flex-direction: column; align-items: stretch; }
+  .lm-table thead { display: none; }
+  .lm-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--ds-colors-border-default); }
+  .lm-table td { display: block; border: none; padding: 3px 0; white-space: normal; }
+  .lm-table td[data-label]:not([data-label='Model'])::before { content: attr(data-label) ': '; color: var(--ds-colors-text-tertiary); font-size: .8rem; }
+  .lm-row-actions { text-align: left; }
+}

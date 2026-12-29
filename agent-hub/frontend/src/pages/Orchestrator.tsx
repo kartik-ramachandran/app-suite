@@ -1,6 +1,7 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { responseField } from '../utils/errors'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, toStatus, bubble } from '../gamefield'
 import type { FieldModel } from '../gamefield'
 import api from '../services/api'
@@ -124,20 +125,20 @@ export default function Orchestrator() {
       await loadRuns()
       await loadRun(data.id)
     } catch (e: unknown) {
-      setError((e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Could not start that run.')
+      setError(responseField(e, 'message') || 'Could not start that run.')
     } finally {
       setStarting(false)
     }
   }
 
-  const decide = async (task: RunTask, approve: boolean) => {
+  const decide = useCallback(async (task: RunTask, approve: boolean) => {
     try {
       await api.post(`/orchestrator/tasks/${task.id}/${approve ? 'approve' : 'decline'}`)
       if (run) loadRun(run.id)
     } catch {
       setError('Could not record that decision.')
     }
-  }
+  }, [run, loadRun])
 
   const cancel = async () => {
     if (!run || !window.confirm('Cancel this run? Steps that have not started are skipped.')) return

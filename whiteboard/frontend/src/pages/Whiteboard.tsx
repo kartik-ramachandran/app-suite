@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import ContentHandoff from '../components/ContentHandoff'
 import remarkGfm from 'remark-gfm'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import { compressImage } from '../utils/imageCompress'
@@ -29,7 +29,7 @@ export default function Whiteboard() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Whiteboard Digitizer' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

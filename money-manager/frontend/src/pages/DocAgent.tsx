@@ -7,11 +7,10 @@ import remarkGfm from 'remark-gfm'
 import ExpenseTracker from '../components/ExpenseTracker'
 import ModuleVoiceChat from '../components/ModuleVoiceChat'
 import { takeHandoff } from '../utils/fileHandoff'
+import { apiFetch } from '../services/api'
 import './DocAgent.css'
-
-// Same origin: the app's own server forwards /api to its backend (Vite proxy in
-// development, the backend itself in a build), on this computer or a paired phone.
-const API = import.meta.env.VITE_API_URL ?? ''
+import { errorMessage } from '../utils/errors'
+import { formatFileSize } from '../utils/format'
 
 const ANALYSIS_TYPES = [
   { value: 'receipts',  label: 'Receipts & Expenses', icon: 'bi-receipt',       desc: 'Itemise and categorise receipts' },
@@ -19,11 +18,6 @@ const ANALYSIS_TYPES = [
   { value: 'invoices',  label: 'Invoices',            icon: 'bi-file-earmark-text', desc: 'Extract totals, due dates & actions' },
   { value: 'general',   label: 'General Docs',        icon: 'bi-file-earmark',   desc: 'Analyse any document or scan' },
 ]
-
-const formatFileSize = (bytes: number) => {
-  if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`
-}
 
 const normaliseReportTables = (markdown: string) => {
   const lines = markdown.split('\n')
@@ -103,6 +97,15 @@ interface UploadedFile {
   preview?: string
 }
 
+const ALLOWED_TYPES = [
+  'image/jpeg','image/png','image/webp','image/gif',
+  'application/pdf',
+  'text/plain',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/msword',
+]
+const MAX_FILES = 10
+
 export default function DocAgent() {
   const { stageProps } = useFieldView('doc-agent')
 
@@ -121,14 +124,6 @@ export default function DocAgent() {
   const selectedAnalysis = ANALYSIS_TYPES.find(t => t.value === analysisType) ?? ANALYSIS_TYPES[0]
   const formattedResult = normaliseReportTables(result)
 
-  const ALLOWED_TYPES = [
-    'image/jpeg','image/png','image/webp','image/gif',
-    'application/pdf',
-    'text/plain',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/msword',
-  ]
-
   // A file arriving from the free PDF tools ("Track as expense"): load it,
   // pre-select the receipts analysis, and let the user press Analyse. The
   // upload is not auto-run — an AI call the user did not ask for is a cost
@@ -141,27 +136,27 @@ export default function DocAgent() {
       id: crypto.randomUUID(),
       file: new File([h.blob], h.name, { type: h.blob.type || 'application/pdf' }),
     }])
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const addFiles = (incoming: FileList | File[]) => {
+  const addFiles = useCallback((incoming: FileList | File[]) => {
     const arr = Array.from(incoming)
     const valid = arr.filter(f => ALLOWED_TYPES.includes(f.type) && f.size <= 104_857_600)
     const invalid = arr.length - valid.length
     if (invalid > 0) setError(`${invalid} file(s) skipped — only images and PDFs are supported.`)
-    const next: UploadedFile[] = valid.slice(0, 10 - files.length).map(f => ({
+    const next: UploadedFile[] = valid.slice(0, MAX_FILES).map(f => ({
       id: crypto.randomUUID(),
       file: f,
       preview: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined,
     }))
-    setFiles(prev => [...prev, ...next].slice(0, 10))
-  }
+    // Read the current list in the updater so a drop never works from a stale count.
+    setFiles(prev => [...prev, ...next].slice(0, MAX_FILES))
+  }, [])
 
   const onDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault()
     setDragging(false)
     addFiles(e.dataTransfer.files)
-  }, [files])
+  }, [addFiles])
 
   const removeFile = (id: string) => {
     setFiles(prev => {
@@ -178,16 +173,14 @@ export default function DocAgent() {
     setResult('')
     setError('')
 
-    const token = localStorage.getItem('authToken')
     const form = new FormData()
     form.append('analysisType', analysisType)
     files.forEach(f => form.append('files', f.file))
     if (cloudUrl.trim()) form.append('cloudUrl', cloudUrl.trim())
 
     try {
-      const res = await fetch(`${API}/api/docagent/analyse`, {
+      const res = await apiFetch('/docagent/analyse', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
         body: form,
       })
 
@@ -219,8 +212,8 @@ export default function DocAgent() {
           } catch { /* malformed line */ }
         }
       }
-    } catch (err: any) {
-      setError(err.message ?? 'Analysis failed.')
+    } catch (err) {
+      setError(errorMessage(err, 'Analysis failed.'))
     } finally {
       setRunning(false)
     }
@@ -254,9 +247,9 @@ export default function DocAgent() {
     th { padding: 9px 12px; background: linear-gradient(135deg, #0f172a 0%, #42115f 58%, #126f78 100%); color: #fff; text-align: left; }
     td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
     tr:nth-child(even) td { background: #fafbfc; }
-    code { padding: 2px 6px; border-radius: 5px; background: rgba(18, 111, 120,0.08); color: #126f78; }
+    code { padding: 2px 6px; border-radius: 5px; background: rgba(26, 120, 132,0.08); color: #126f78; }
     pre { overflow-x: auto; padding: 16px; border-radius: 12px; background: #0f172a; color: #fff; }
-    blockquote { margin: 14px 0; padding: 10px 14px; border-left: 3px solid #126f78; background: rgba(18, 111, 120,0.06); }
+    blockquote { margin: 14px 0; padding: 10px 14px; border-left: 3px solid #126f78; background: rgba(26, 120, 132,0.06); }
     @media print {
       body { padding: 0; background: #fff; }
       main { max-width: none; border: none; border-radius: 0; }

@@ -1,17 +1,86 @@
-import axios from 'axios'
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { isLocalMode, startLocalSession } from './localMode'
 
 // In local mode there is no sign-in page: renew the owner session instead.
-function goToSignIn() {
+function goToSignIn(target: string = '/signin') {
   if (isLocalMode()) {
     void startLocalSession().then(ok => { if (ok) window.location.reload() })
     return
   }
-  window.location.href = '/signin'
+  window.location.href = target
+}
+
+/** Request config plus the one-shot retry flags the response interceptor sets. */
+type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean; _csrfRetried?: boolean }
+
+// ── Base URL ────────────────────────────────────────────────────────────────
+//
+// One env var: VITE_API_BASE_URL, the API root *including* /api
+// (e.g. http://localhost:5220/api). VITE_API_URL — the older name, which held
+// the server origin *without* /api — is still accepted here so an existing
+// .env keeps working. Neither set: same-origin /api (the Vite dev server
+// proxies it to the backend on :5220).
+function resolveApiBase(): string {
+  const base = import.meta.env.VITE_API_BASE_URL as string | undefined
+  if (base) return base.replace(/\/+$/, '')
+  const legacyOrigin = import.meta.env.VITE_API_URL as string | undefined
+  if (legacyOrigin) return `${legacyOrigin.replace(/\/+$/, '')}/api`
+  return '/api'
+}
+
+/** API root including the `/api` segment, without a trailing slash. */
+export const apiBase = resolveApiBase()
+
+/**
+ * Server origin without `/api` — absolute when the API lives elsewhere,
+ * otherwise the page's own origin. For the few things that need an absolute
+ * URL (copyable webhook/embed snippets, the meeting-bot install command).
+ */
+export const apiOrigin = /^https?:\/\//.test(apiBase)
+  ? apiBase.replace(/\/api$/, '')
+  : (typeof window !== 'undefined' ? window.location.origin : '')
+
+// ── Session token ───────────────────────────────────────────────────────────
+
+const TOKEN_KEY = 'authToken'
+const USER_KEY = 'user'
+
+/** The signed-in user's JWT, or null. The only place that reads it. */
+export function getAuthToken(): string | null {
+  try { return localStorage.getItem(TOKEN_KEY) } catch { return null }
+}
+
+export function isSignedIn(): boolean {
+  return !!getAuthToken()
+}
+
+export function setAuthSession(token: string, user?: unknown): void {
+  localStorage.setItem(TOKEN_KEY, token)
+  if (user !== undefined) localStorage.setItem(USER_KEY, JSON.stringify(user))
+}
+
+export function clearAuthSession(): void {
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(USER_KEY)
+}
+
+/** Clear the session and send the visitor to sign-in, returning them here afterwards. */
+export function signOutAndRedirect(): void {
+  clearAuthSession()
+  if (typeof window === 'undefined') return
+  const here = window.location.pathname + window.location.search
+  if (window.location.pathname.startsWith('/signin')) return
+  goToSignIn(`/signin?next=${encodeURIComponent(here)}`)
+}
+
+/** `Authorization` header for the current session (empty when signed out). */
+export function authHeaders(extra?: Record<string, string>): Record<string, string> {
+  const token = getAuthToken()
+  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(extra ?? {}) }
 }
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  baseURL: apiBase,
   headers: {
     'Content-Type': 'application/json'
   }
@@ -24,7 +93,7 @@ let csrfFetchPromise: Promise<string | null> | null = null
 async function fetchCsrfToken(): Promise<string | null> {
   try {
     const response = await axios.get(
-      `${import.meta.env.VITE_API_BASE_URL || '/api'}/auth/csrf-token`
+      `${apiBase}/auth/csrf-token`
     )
     csrfToken = response.data.token
     return csrfToken
@@ -75,7 +144,38 @@ function shouldRefreshToken(token: string): boolean {
   return timeUntilExpiry < sevenDaysInMs
 }
 
-let isRefreshing = false
+// ── Token refresh (shared by the axios interceptors and apiFetch) ───────────
+//
+// One in-flight refresh at a time: concurrent 401s (or a burst of requests on
+// a near-expiry token) all await the same promise instead of each minting a
+// token. A failed proactive refresh backs off for a minute so a backend that
+// refuses refreshes is not hammered on every request.
+let refreshPromise: Promise<string | null> | null = null
+let lastRefreshFailure = 0
+
+/** Exchange the current token for a fresh one. Resolves null when that fails. */
+export function refreshAuthToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise
+  const current = getAuthToken()
+  if (!current) return Promise.resolve(null)
+  refreshPromise = axios
+    .post(`${apiBase}/auth/refresh-token`, {}, { headers: { Authorization: `Bearer ${current}` } })
+    .then(response => {
+      const newToken: string | undefined = response.data?.token
+      if (!newToken) { lastRefreshFailure = Date.now(); return null }
+      setAuthSession(newToken, response.data.user ?? undefined)
+      return newToken
+    })
+    .catch(() => { lastRefreshFailure = Date.now(); return null })
+    .finally(() => { refreshPromise = null })
+  return refreshPromise
+}
+
+function isAuthEndpoint(url: string | undefined): boolean {
+  return !!url && (url.includes('/auth/login') || url.includes('/auth/register') ||
+    url.includes('/auth/refresh-token') || url.includes('/auth/exchange-code') ||
+    url.includes('/auth/google-login'))
+}
 
 // Add token to requests if available
 api.interceptors.request.use(async (config) => {
@@ -87,29 +187,14 @@ api.interceptors.request.use(async (config) => {
     }
   }
 
-  const authToken = localStorage.getItem('authToken')
+  let authToken = getAuthToken()
   if (authToken) {
-    config.headers.Authorization = `Bearer ${authToken}`
-
     // Proactively refresh token if it's close to expiring
-    if (shouldRefreshToken(authToken) && !isRefreshing && !config.url?.includes('/auth/refresh-token')) {
-      isRefreshing = true
-      try {
-        const response = await axios.post(
-          `${config.baseURL}/auth/refresh-token`,
-          {},
-          { headers: { Authorization: `Bearer ${authToken}` } }
-        )
-        const newToken = response.data.token
-        localStorage.setItem('authToken', newToken)
-        localStorage.setItem('user', JSON.stringify(response.data.user))
-        config.headers.Authorization = `Bearer ${newToken}`
-      } catch {
-        // If refresh fails, continue with existing token
-      } finally {
-        isRefreshing = false
-      }
+    if (shouldRefreshToken(authToken) && !config.url?.includes('/auth/refresh-token')
+        && Date.now() - lastRefreshFailure > 60_000) {
+      authToken = (await refreshAuthToken()) ?? authToken
     }
+    config.headers.Authorization = `Bearer ${authToken}`
   }
   // FormData must not carry the instance's default JSON content type: the
   // browser has to set multipart/form-data itself so it can add the boundary.
@@ -125,62 +210,39 @@ api.interceptors.request.use(async (config) => {
 // Handle 401 and 403 responses
 api.interceptors.response.use(
   (response) => response,
-  async (error) => {
-    const originalRequest = error.config
+  async (error: AxiosError) => {
+    const originalRequest = error.config as RetryableConfig | undefined
 
     // Handle 401 Unauthorized - try to refresh token first
-    if (error.response?.status === 401 && !(originalRequest as any)._retry) {
-      (originalRequest as any)._retry = true
+    if (originalRequest && error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true
 
       // Don't try to refresh if the 401 came from auth endpoints themselves
-      if (originalRequest.url?.includes('/auth/login') || 
-          originalRequest.url?.includes('/auth/register') ||
-          originalRequest.url?.includes('/auth/refresh-token')) {
+      if (isAuthEndpoint(originalRequest.url)) {
         return Promise.reject(error)
       }
 
       // Try to refresh the token
-      const authToken = localStorage.getItem('authToken')
-      if (authToken) {
-        try {
-          const response = await axios.post(
-            `${originalRequest.baseURL}/auth/refresh-token`,
-            {},
-            { 
-              headers: { Authorization: `Bearer ${authToken}` },
-              ...(({ _retry: true } as any))
-            }
-          )
-          
-          const newToken = response.data.token
-          localStorage.setItem('authToken', newToken)
-          localStorage.setItem('user', JSON.stringify(response.data.user))
-          
+      if (getAuthToken()) {
+        const newToken = await refreshAuthToken()
+        if (newToken) {
           // Retry the original request with new token
           originalRequest.headers.Authorization = `Bearer ${newToken}`
           return api.request(originalRequest)
-        } catch (refreshError) {
-          // Refresh failed - now we logout
-          localStorage.removeItem('authToken')
-          localStorage.removeItem('user')
-          goToSignIn()
-          return Promise.reject(refreshError)
         }
-      } else {
-        // No token to refresh - logout
-        localStorage.removeItem('authToken')
-        localStorage.removeItem('user')
-        goToSignIn()
       }
+      // No token, or the refresh failed — the session is over.
+      signOutAndRedirect()
+      return Promise.reject(error)
     }
 
     // If CSRF token expired, refresh it and retry
-    if (error.response?.status === 403 && error.config && !(error.config as any)._csrfRetried) {
-      (error.config as any)._csrfRetried = true
+    if (error.response?.status === 403 && originalRequest && !originalRequest._csrfRetried) {
+      originalRequest._csrfRetried = true
       const newToken = await refreshCsrfToken()
       if (newToken) {
-        error.config.headers['X-CSRF-Token'] = newToken
-        return api.request(error.config)
+        originalRequest.headers['X-CSRF-Token'] = newToken
+        return api.request(originalRequest)
       }
     }
 
@@ -195,36 +257,199 @@ ensureCsrfToken()
 // so the 30-day expiry window resets on every visit. Any user who opens the app
 // at least once within (token lifetime + grace) never gets logged out. Failures
 // are non-fatal — the response interceptor signs out only a token beyond grace.
+//
+// Once a day is enough: refreshing on every page load is wasted work.
+const SLID_AT_KEY = 'sessionSlidAt'
 async function slideSessionOnLoad(): Promise<void> {
-  const authToken = localStorage.getItem('authToken')
-  if (!authToken || isRefreshing) return
-  isRefreshing = true
-  try {
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
-    const response = await axios.post(
-      `${baseUrl}/auth/refresh-token`,
-      {},
-      { headers: { Authorization: `Bearer ${authToken}` } }
-    )
-    if (response.data?.token) {
-      localStorage.setItem('authToken', response.data.token)
-      if (response.data.user) localStorage.setItem('user', JSON.stringify(response.data.user))
-    }
-  } catch {
-    // Keep the existing token; a truly-expired (beyond-grace) one is handled by
-    // the 401 response interceptor on the next request.
-  } finally {
-    isRefreshing = false
-  }
+  // Keeps the existing token on failure; a truly-expired (beyond-grace) one is
+  // handled by the 401 response interceptor on the next request.
+  const token = getAuthToken()
+  if (!token) return
+  const slidRecently = Date.now() - Number(localStorage.getItem(SLID_AT_KEY) ?? 0) < 86_400_000
+  if (slidRecently && !shouldRefreshToken(token)) return
+  if (await refreshAuthToken()) localStorage.setItem(SLID_AT_KEY, String(Date.now()))
 }
 slideSessionOnLoad()
+
+// ── fetch wrapper ───────────────────────────────────────────────────────────
+//
+// For the cases axios handles badly: streamed (SSE / chunked) responses and
+// some blob downloads. Same behaviour as the axios instance — base URL, bearer,
+// CSRF header, refresh-on-401-then-retry-once, sign-out when that fails.
+
+function resolveUrl(path: string): string {
+  if (/^https?:\/\//.test(path)) return path
+  // Tolerate callers that still include the /api prefix.
+  const rel = path.startsWith('/api/') ? path.slice(4) : path
+  return `${apiBase}${rel.startsWith('/') ? '' : '/'}${rel}`
+}
+
+async function buildHeaders(url: string, init: RequestInit, token: string | null): Promise<Headers> {
+  const headers = new Headers(init.headers)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  else headers.delete('Authorization')
+  if (!url.includes('/auth/')) {
+    const csrf = await ensureCsrfToken()
+    if (csrf) headers.set('X-CSRF-Token', csrf)
+  }
+  if (typeof init.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+  return headers
+}
+
+export interface ApiFetchInit extends RequestInit {
+  /** Don't redirect to sign-in on an unrecoverable 401 (for public pages). */
+  noSignOut?: boolean
+}
+
+/**
+ * `fetch` against the API. `path` is relative to {@link apiBase}
+ * (`/prism/run`); an `/api/...` prefix or an absolute URL is also accepted.
+ */
+export async function apiFetch(path: string, init: ApiFetchInit = {}): Promise<Response> {
+  const { noSignOut, ...rest } = init
+  const url = resolveUrl(path)
+  let token = getAuthToken()
+  if (token && shouldRefreshToken(token) && Date.now() - lastRefreshFailure > 60_000) {
+    token = (await refreshAuthToken()) ?? token
+  }
+
+  let response = await fetch(url, { ...rest, headers: await buildHeaders(url, rest, token) })
+
+  // A stream body can't be replayed; everything else (string, FormData, Blob) can.
+  const replayable = !(typeof ReadableStream !== 'undefined' && rest.body instanceof ReadableStream)
+
+  if (response.status === 401 && !isAuthEndpoint(url) && replayable) {
+    const fresh = token ? await refreshAuthToken() : null
+    if (fresh) {
+      response = await fetch(url, { ...rest, headers: await buildHeaders(url, rest, fresh) })
+    }
+    if (response.status === 401 && !noSignOut) signOutAndRedirect()
+  } else if (response.status === 403 && replayable && !url.includes('/auth/')) {
+    // Possibly a stale CSRF token — refresh it once and retry, as axios does.
+    const refreshed = await refreshCsrfToken()
+    if (refreshed) {
+      response = await fetch(url, { ...rest, headers: await buildHeaders(url, rest, getAuthToken()) })
+    }
+  }
+  return response
+}
+
+// ── Server-sent events ──────────────────────────────────────────────────────
+//
+// EventSource can't send headers, so streams authenticate with a single-use,
+// short-lived ticket in the query string instead of the JWT itself.
+
+/** Mint a single-use (60 s) ticket for one EventSource connection. */
+export async function getStreamTicket(): Promise<string> {
+  const res = await api.post<{ ticket: string }>('/auth/stream-ticket')
+  return res.data.ticket
+}
+
+export interface AuthedEventSourceOptions {
+  onOpen?: () => void
+  onMessage: (ev: MessageEvent) => void
+  /** Named events (`event: foo`) to listen for in addition to `message`. */
+  events?: Record<string, (ev: MessageEvent) => void>
+  /** Called each time the connection drops (before a reconnect is scheduled). */
+  onDisconnect?: () => void
+  /** Max reconnect delay in ms (exponential backoff from 2 s). */
+  maxDelayMs?: number
+}
+
+/**
+ * Open an authenticated EventSource on `path` (relative to {@link apiBase})
+ * and keep it open: on every drop it fetches a *fresh* ticket and reconnects
+ * with backoff, because tickets are single-use and the browser's built-in
+ * auto-reconnect would replay a spent one. Returns a function that closes it.
+ *
+ * The connection is dropped while the page is hidden and reopened when it is
+ * shown again. Browsers allow six HTTP/1.1 connections per site across all
+ * tabs, and pages kept in the back/forward cache hold theirs open: without
+ * this, six page loads (or six tabs) leave no connection for anything else and
+ * the site hangs. Callers resync in `onOpen`.
+ */
+export function openAuthedEventSource(path: string, opts: AuthedEventSourceOptions): () => void {
+  let es: EventSource | null = null
+  let closed = false
+  let attempt = 0
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const maxDelay = opts.maxDelayMs ?? 60_000
+
+  const schedule = () => {
+    if (closed) return
+    const delay = Math.min(maxDelay, 2000 * 2 ** Math.min(attempt, 5))
+    attempt++
+    timer = setTimeout(connect, delay)
+  }
+
+  let paused = document.visibilityState === 'hidden'
+  let run = 0 // bumped on pause/resume so a ticket fetched before it is dropped
+
+  const connect = async () => {
+    if (closed || paused || !getAuthToken()) return
+    const mine = run
+    let ticket: string
+    try {
+      ticket = await getStreamTicket()
+    } catch {
+      if (mine === run) schedule()
+      return
+    }
+    if (closed || mine !== run) return
+    const sep = path.includes('?') ? '&' : '?'
+    es = new EventSource(`${resolveUrl(path)}${sep}ticket=${encodeURIComponent(ticket)}`)
+    es.onopen = () => { attempt = 0; opts.onOpen?.() }
+    es.onmessage = opts.onMessage
+    for (const [name, handler] of Object.entries(opts.events ?? {})) {
+      es.addEventListener(name, handler as EventListener)
+    }
+    es.onerror = () => {
+      // Take reconnection away from the browser — its retry would reuse the spent ticket.
+      es?.close()
+      es = null
+      opts.onDisconnect?.()
+      schedule()
+    }
+  }
+
+  const disconnect = () => {
+    run++
+    if (timer) clearTimeout(timer)
+    timer = null
+    es?.close()
+    es = null
+  }
+  const pause = () => { paused = true; disconnect() }
+  const resume = () => {
+    if (closed || !paused) return
+    paused = false
+    attempt = 0
+    run++
+    void connect()
+  }
+  const onVisibility = () => (document.visibilityState === 'hidden' ? pause() : resume())
+  document.addEventListener('visibilitychange', onVisibility)
+  window.addEventListener('pagehide', pause)
+  window.addEventListener('pageshow', resume)
+
+  void connect()
+  return () => {
+    closed = true
+    document.removeEventListener('visibilitychange', onVisibility)
+    window.removeEventListener('pagehide', pause)
+    window.removeEventListener('pageshow', resume)
+    disconnect()
+  }
+}
 
 // --- Execution API helpers ---
 
 export interface StreamExecutionParams {
   systemPrompt: string
   messages: { role: string; content: string }[]
-  model: string
+  model?: string
   userApiKey?: string
   language?: string
 }
@@ -235,24 +460,18 @@ export async function streamExecution(
   onDone: (tokensUsed: number) => void,
   onError: (error: string) => void
 ): Promise<void> {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
-  const authToken = localStorage.getItem('authToken')
-
-  const response = await fetch(`${baseUrl}/executions/stream`, {
+  const response = await apiFetch('/executions/stream', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params)
   })
 
-  if (!response.ok) {
+  if (!response.ok || !response.body) {
     onError('Failed to connect to execution service.')
     return
   }
 
-  const reader = response.body!.getReader()
+  const reader = response.body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
 
@@ -477,8 +696,7 @@ export const getLifeGuidance = (question?: string) =>
 /** Auto-save generated content to the Prompts module. Returns the saved prompt ID or null. */
 export async function saveGeneratedPrompt(content: string, title: string): Promise<string | null> {
   try {
-    const token = localStorage.getItem('authToken')
-    if (!token || !content?.trim()) return null
+    if (!getAuthToken() || !content?.trim()) return null
     const res = await api.post<{ id: string }>('/prompts', {
       name: title.slice(0, 80),
       content: content.trim(),

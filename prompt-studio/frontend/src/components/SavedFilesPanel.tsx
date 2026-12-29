@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import PhosphorIcon from './PhosphorIcon'
+import api, { apiBase, isSignedIn } from '../services/api'
 
 /**
  * The files a user chose to keep — today that means converted PDFs saved via
@@ -26,27 +27,21 @@ function prettySize(bytes: number): string {
 
 export default function SavedFilesPanel() {
   const [files, setFiles] = useState<SavedFile[]>([])
-  const token = localStorage.getItem('authToken')
+  const signedIn = isSignedIn()
 
   useEffect(() => {
-    if (!token) return
-    fetch('/api/files?entityType=vault&entityId=converted', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(r => (r.ok ? r.json() : []))
-      .then(d => setFiles(Array.isArray(d) ? d : []))
+    if (!signedIn) return
+    api.get('/files', { params: { entityType: 'vault', entityId: 'converted' } })
+      .then(r => setFiles(Array.isArray(r.data) ? r.data : []))
       .catch(() => { /* an empty panel is the correct failure mode here */ })
-  }, [token])
+  }, [signedIn])
 
   const remove = async (id: number) => {
     // Optimistic: the row disappears immediately, and a failed delete brings
     // it back on the next load rather than blocking the click.
     setFiles(prev => prev.filter(f => f.id !== id))
     try {
-      await fetch(`/api/files/${id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      })
+      await api.delete(`/files/${id}`)
     } catch { /* see above */ }
   }
 
@@ -71,16 +66,15 @@ export default function SavedFilesPanel() {
             </span>
             <span style={{ opacity: 0.6, fontSize: '0.8rem' }}>{prettySize(f.fileSize)}</span>
             <a
-              href={`/api/files/${f.id}/download`}
+              href={`${apiBase}/files/${f.id}/download`}
               onClick={async e => {
                 // The download endpoint needs the bearer token, so a plain
                 // href will 401 — fetch it and hand the browser a blob instead.
                 e.preventDefault()
-                const res = await fetch(`/api/files/${f.id}/download`, {
-                  headers: { Authorization: `Bearer ${token}` },
-                })
-                if (!res.ok) return
-                const blob = await res.blob()
+                let blob: Blob
+                try {
+                  blob = (await api.get<Blob>(`/files/${f.id}/download`, { responseType: 'blob' })).data
+                } catch { return }
                 const url = URL.createObjectURL(blob)
                 const a = document.createElement('a')
                 a.href = url

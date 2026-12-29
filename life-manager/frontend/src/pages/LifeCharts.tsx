@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import * as d3 from 'd3'
+import { AREA_COLORS } from '../data/lifeAreas'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface LifeGoal {
@@ -167,18 +168,8 @@ export function RadialAreaChart({ areas }: { areas: AreaScore[] }) {
 }
 
 // ── Bubble Chart — Goals by Area ──────────────────────────────────────────────
-// Matches LifeBalanceWheel's palette so an area is the same colour wherever it
-// appears on the page. Muted and warm to sit with the editorial paper, and one
-// hue per area — Work and Growth previously shared a purple, which made two
-// different parts of someone's life look identical.
-export const AREA_COLORS: Record<string, string> = {
-  Health: '#6f9440',
-  Work: '#4d6f8a',
-  Relationships: '#126f78',
-  Money: '#c99433',
-  Growth: '#a05c8a',
-  Home: '#8a6244',
-}
+// AREA_COLORS (data/lifeAreas.ts) is shared with LifeTracker's goal dots.
+type GoalNode = LifeGoal & d3.SimulationNodeDatum & { r: number; color: string }
 
 export function GoalBubbleChart({ goals }: { goals: LifeGoal[] }) {
   const ref = useRef<SVGSVGElement>(null)
@@ -195,7 +186,7 @@ export function GoalBubbleChart({ goals }: { goals: LifeGoal[] }) {
 
     const rScale = d3.scaleSqrt().domain([0, 100]).range([16, 54])
 
-    const nodes = goals.map(g => ({
+    const nodes: GoalNode[] = goals.map(g => ({
       ...g,
       r: rScale(Math.max(5, g.progress)),
       color: AREA_COLORS[g.area] ?? '#777269',
@@ -203,10 +194,10 @@ export function GoalBubbleChart({ goals }: { goals: LifeGoal[] }) {
       y: H / 2 + (Math.random() - 0.5) * 40,
     }))
 
-    const sim = d3.forceSimulation(nodes as any)
+    const sim = d3.forceSimulation(nodes)
       .force('charge', d3.forceManyBody().strength(8))
       .force('center', d3.forceCenter(W / 2, H / 2 - 16))
-      .force('collision', d3.forceCollide().radius((d: any) => d.r + 5))
+      .force('collision', d3.forceCollide<GoalNode>().radius(d => d.r + 5))
       .stop()
     for (let i = 0; i < 200; i++) sim.tick()
 
@@ -219,7 +210,7 @@ export function GoalBubbleChart({ goals }: { goals: LifeGoal[] }) {
 
     const grp = svg.append('g')
 
-    nodes.forEach((node: any) => {
+    nodes.forEach(node => {
       const ng = grp.append('g').attr('transform', `translate(${node.x},${node.y})`)
       const dim = node.status === 'done'
 
@@ -322,11 +313,11 @@ export function RelationshipNetwork({ relationships }: { relationships: LifeRela
     ]
 
     const sim = d3.forceSimulation(nodes)
-      .force('link', d3.forceLink(links).id((d: any) => d.id)
-        .distance((l: any) => (l.target as NetworkNode).type === 'hub' ? 85 : 60).strength(0.6))
+      .force('link', d3.forceLink<NetworkNode, NetworkLink>(links).id(d => d.id)
+        .distance(l => (l.target as NetworkNode).type === 'hub' ? 85 : 60).strength(0.6))
       .force('charge', d3.forceManyBody().strength(-130))
       .force('center', d3.forceCenter(W / 2, H / 2 - 14))
-      .force('collision', d3.forceCollide().radius((d: any) => (d as NetworkNode).r + 7))
+      .force('collision', d3.forceCollide<NetworkNode>().radius(d => d.r + 7))
 
     const linkSel = svg.append('g').selectAll('line').data(links).join('line')
       .attr('stroke', d => d.color).attr('stroke-opacity', 0.22).attr('stroke-width', 1.5)

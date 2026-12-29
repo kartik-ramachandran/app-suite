@@ -49,11 +49,11 @@ public sealed class SidecarOcrEngine : IOcrEngine
         }
         catch (HttpRequestException ex)
         {
-            throw new OcrEngineUnavailableException(EngineName, $"the OCR service at {_baseAddress} can't be reached.", ex);
+            throw new OcrEngineUnavailableException(EngineName, "the OCR service can't be reached.", ex);
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new OcrEngineUnavailableException(EngineName, $"the OCR service at {_baseAddress} didn't answer in time.", ex);
+            throw new OcrEngineUnavailableException(EngineName, "the OCR service didn't answer in time.", ex);
         }
 
         using (response)
@@ -63,7 +63,7 @@ public sealed class SidecarOcrEngine : IOcrEngine
                 var detail = await ReadErrorAsync(response, cancellationToken);
                 // 503 means the service is up but can't run this model, such as PaddleOCR-VL without a GPU.
                 if (response.StatusCode is System.Net.HttpStatusCode.ServiceUnavailable or System.Net.HttpStatusCode.NotImplemented)
-                    throw new OcrEngineUnavailableException(EngineName, detail);
+                    throw new OcrEngineUnavailableException(EngineName, "the OCR service can't run that model on this server.", new HttpRequestException(detail));
                 throw new InvalidOperationException($"The OCR service failed ({(int)response.StatusCode}). {detail}".Trim());
             }
 

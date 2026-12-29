@@ -50,7 +50,7 @@ public class InteractionService
         var language = _configuration["AzureSpeech:SttLanguage"] ?? "en-US";
 
         if (string.IsNullOrWhiteSpace(key))
-            throw new InvalidOperationException(
+            throw new UserFacingException(
                 "Transcription isn't available right now — you can paste or upload an existing transcript instead.");
 
         var ffmpeg = _configuration["Tools:Ffmpeg:Path"] ?? "ffmpeg";
@@ -61,10 +61,11 @@ public class InteractionService
         {
             // Extract audio (-vn), mono (-ac 1), 16 kHz (-ar 16000), low bitrate (-b:a 32k).
             // A 1-hour recording compresses to ~14 MB regardless of the source container.
-            await RunProcessAsync(ffmpeg, $"-i \"{inputPath}\" -vn -ac 1 -ar 16000 -b:a 32k \"{audioPath}\"");
+            // -protocol_whitelist keeps a crafted playlist-style upload from making ffmpeg fetch URLs.
+            await RunProcessAsync(ffmpeg, new[] { "-nostdin", "-y", "-protocol_whitelist", "file,pipe", "-i", inputPath, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", audioPath });
 
             if (!File.Exists(audioPath) || new FileInfo(audioPath).Length == 0)
-                throw new InvalidOperationException("No audio could be extracted from this file.");
+                throw new UserFacingException("No audio could be extracted from this file.");
 
             return await AzureFastTranscribeAsync(audioPath, key, region, language);
         }
@@ -110,7 +111,7 @@ public class InteractionService
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogWarning("Azure Speech transcription failed ({Status}): {Body}", (int)response.StatusCode, body);
-            throw new InvalidOperationException(
+            throw new UserFacingException(
                 $"Azure Speech transcription failed ({(int)response.StatusCode}). Check the AzureSpeech key/region.");
         }
 
@@ -198,13 +199,13 @@ public class InteractionService
             ".vtt" or ".srt" => CleanCaptions(await File.ReadAllTextAsync(path)),
             ".pdf" => ExtractPdfText(await File.ReadAllBytesAsync(path)),
             ".docx" => ExtractDocxText(await File.ReadAllBytesAsync(path)),
-            ".doc" => throw new InvalidOperationException(
+            ".doc" => throw new UserFacingException(
                 "Legacy .doc files aren't supported — save it as .docx, .txt, or PDF and upload again."),
             _ => NormalizeWhitespace(await File.ReadAllTextAsync(path)),
         };
 
         if (string.IsNullOrWhiteSpace(transcript))
-            throw new InvalidOperationException("No readable transcript text was found in that file.");
+            throw new UserFacingException("No readable transcript text was found in that file.");
         return transcript;
     }
 
@@ -300,7 +301,7 @@ public class InteractionService
     /// Run a tool-specific analysis over a transcript. Returns a generic,
     /// render-able structure so one frontend renderer can present all tools.
     /// </summary>
-    public async Task<InteractionAnalysis> AnalyseAsync(string transcript, string tool, string? intent = null)
+    public async Task<InteractionAnalysis> AnalyseAsync(string transcript, string tool, string? intent = null, CancellationToken ct = default)
     {
         // Use TestPromptAsync (system prompt + user content), NOT QuickRefineAsync —
         // the latter frames input as "a prompt to refine" which both fights the
@@ -309,7 +310,7 @@ public class InteractionService
         {
             PromptContent = BuildInstruction(tool, intent),
             UserInput = transcript
-        });
+        }, ct: ct);
         return ParseAnalysis(response.Result);
     }
 
@@ -318,7 +319,7 @@ public class InteractionService
     /// transcript when one is available, otherwise broadly useful. Pass already-shown
     /// goals in <paramref name="existing"/> to get a fresh batch (the "show more" path).
     /// </summary>
-    public async Task<List<string>> SuggestGoalsAsync(string? transcript, string? seed, IReadOnlyCollection<string>? existing, int count = 20)
+    public async Task<List<string>> SuggestGoalsAsync(string? transcript, string? seed, IReadOnlyCollection<string>? existing, int count = 20, CancellationToken ct = default)
     {
         var instruction = BuildGoalSuggestionInstruction(existing, count);
 
@@ -339,7 +340,7 @@ public class InteractionService
         {
             PromptContent = instruction,
             UserInput = sb.ToString()
-        });
+        }, ct: ct);
         return ParseGoals(response.Result, existing, count);
     }
 
@@ -372,7 +373,7 @@ public class InteractionService
         var result = new List<string>();
         try
         {
-            using var doc = JsonDocument.Parse(ExtractJson(raw));
+            using var doc = JsonDocument.Parse(LlmJson.ExtractJsonOrEmptyObject(raw));
             if (doc.RootElement.TryGetProperty("goals", out var arr) && arr.ValueKind == JsonValueKind.Array)
             {
                 foreach (var g in arr.EnumerateArray())
@@ -570,7 +571,7 @@ public class InteractionService
 
     private static InteractionAnalysis ParseAnalysis(string raw)
     {
-        var json = ExtractJson(raw);
+        var json = LlmJson.ExtractJsonOrEmptyObject(raw);
         var sanitized = SanitizeJson(json);
         foreach (var candidate in new[] { json, RepairJson(json), sanitized, RepairJson(sanitized) })
         {
@@ -714,14 +715,6 @@ public class InteractionService
         return sb.ToString();
     }
 
-    private static string ExtractJson(string raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw)) return "{}";
-        var start = raw.IndexOf('{');
-        var end = raw.LastIndexOf('}');
-        return start >= 0 && end > start ? raw.Substring(start, end - start + 1) : raw;
-    }
-
     private static string GetString(JsonElement el, string name, string fallback = "") =>
         el.ValueKind == JsonValueKind.Object && el.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
             ? v.GetString() ?? fallback
@@ -744,41 +737,32 @@ public class InteractionService
         return list;
     }
 
-    private async Task RunProcessAsync(string fileName, string arguments)
+    private async Task RunProcessAsync(string fileName, IEnumerable<string> arguments)
     {
-        var psi = new ProcessStartInfo
-        {
-            FileName = fileName,
-            Arguments = arguments,
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-        };
-
-        Process process;
+        ProcessResult result;
         try
         {
-            process = Process.Start(psi) ?? throw new InvalidOperationException($"Could not start {fileName}.");
+            result = await ProcessRunner.RunAsync(fileName, arguments, TimeSpan.FromMinutes(15));
         }
-        catch (Exception ex)
+        catch (System.ComponentModel.Win32Exception ex)
         {
-            throw new InvalidOperationException(
+            throw new UserFacingException(
                 $"Audio processing tool '{fileName}' is not available. Install ffmpeg or set Tools:Ffmpeg:Path.", ex);
         }
 
-        using (process)
+        if (result.TimedOut)
         {
-            var error = await process.StandardError.ReadToEndAsync();
-            await process.WaitForExitAsync();
-            if (process.ExitCode != 0)
-            {
-                _logger.LogWarning("ffmpeg failed ({Code}): {Error}", process.ExitCode, error);
-                throw new InvalidOperationException("Could not process this recording. It may be corrupt or in an unsupported format.");
-            }
+            _logger.LogWarning("ffmpeg timed out after 15 minutes");
+            throw new UserFacingException("Processing this recording took too long. Try a shorter file.");
+        }
+        if (result.ExitCode != 0)
+        {
+            _logger.LogWarning("ffmpeg failed ({Code}): {Error}", result.ExitCode,
+                result.StdErr.Length > 2000 ? result.StdErr[^2000..] : result.StdErr);
+            throw new UserFacingException("Could not process this recording. It may be corrupt or in an unsupported format.");
         }
     }
 }
-
 public class InteractionAnalysis
 {
     public string Headline { get; set; } = string.Empty;

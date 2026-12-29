@@ -1,0 +1,156 @@
+/* Skills.tsx */
+
+.skills-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 24px 8px;
+}
+
+.skills-block {
+  width: 280px;
+}
+
+.skills-icon {
+  font-size: 2rem;
+  opacity: 0.3;
+}
+
+.skills-row-2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.skills-block-2 {
+  justify-content: center;
+  align-items: center;
+}
+
+.skills-block-3 {
+  max-width: 500px;
+  height: auto;
+  max-height: 90vh;
+  border-radius: 12px;
+}
+
+.skills-block-4 {
+  border-radius: 12px 12px 0 0;
+}
+
+.skills-heading {
+  color: white;
+  margin: 0 0 0.2rem;
+}
+
+.skills-text {
+  margin: 0;
+}
+
+.skills-stack {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.skills-row-3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.skills-icon-2 {
+  color: var(--color-accent);
+}
+
+.skills-text-2 {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.skills-icon-3 {
+  color: var(--color-accent-2);
+}
+
+.skills-code {
+  background: var(--bg-secondary);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.skills-row-4 {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #f9731618;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.skills-icon-4 {
+  color: #f97316;
+}
+
+.skills-row-5 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.skills-label {
+  margin: 0;
+}
+
+.skills-block-5 {
+  flex: 1;
+}
+
+.skills-block-6 {
+  width: 180px;
+}
+
+.skills-block-7 {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 1.5rem 2rem;
+}
+
+.skills-panel {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.5rem 2rem;
+}
+
+.skills-heading-2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+  color: #0f172a;
+}
+
+.skills-text-3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+  line-height: 1.7;
+  color: #475569;
+}
+
+.skills-text-4 {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.7;
+  color: #475569;
+}
+
+.skills-code-2 {
+  background: #e2e8f0;
+  padding: 1px 5px;
+  border-radius: 4px;
+}

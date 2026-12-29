@@ -3,7 +3,7 @@ import { useState, useEffect, useLayoutEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../services/api'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView } from '../gamefield'
 import type { FieldModel } from '../gamefield'
 import '../App.css'
@@ -39,7 +39,7 @@ function Chains() {
       { label: t('chains.title') }
     ])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs, t])
 
   const showToast = (message: string) => {
     setToast({ message, visible: true })
@@ -92,9 +92,6 @@ function Chains() {
     return date.toLocaleDateString()
   }
 
-  if (loading) return (
-    <div className="app-container"><div className="chains-loading"><div className="btn-spinner"></div> {t('common.loading')}</div></div>
-  )
 
   // Gamefield: the chain library as a bullpen — one desk per saved chain.
   const field = useMemo<FieldModel>(() => ({
@@ -123,6 +120,9 @@ function Chains() {
     events: error ? [{ id: 'err', text: error, tone: 'bad' as const }] : [],
   }), [chains, loading, error])
 
+  if (loading) return (
+    <div className="app-container"><div className="chains-loading"><div className="btn-spinner"></div> {t('common.loading')}</div></div>
+  )
   return (
     <>
     <div className="app-container chains-page">

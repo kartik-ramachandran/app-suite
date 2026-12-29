@@ -1,13 +1,14 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import CharacterAvatar from '../components/CharacterAvatar'
 import FigureImage from '../components/FigureImage'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import { StudyRenderer, type StudyDoc } from '../components/StudyRender'
 import api from '../services/api'
 import './BookReader.css'
+import { errorStatus, responseField } from '../utils/errors'
 
 /**
  * Upload a book, let AI cast its characters, then listen with a different
@@ -165,7 +166,6 @@ export default function BookReader() {
   const [quota, setQuota] = useState<{ used: number; remaining: number | null; limit: number; unlimited: boolean } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [upgrade, setUpgrade] = useState('')
 
   // Upload
   const [uploading, setUploading] = useState(false)
@@ -280,21 +280,16 @@ export default function BookReader() {
   // ── Upload ────────────────────────────────────────────────────────────────
 
   const upload = async (file: File) => {
-    setUploading(true); setError(''); setUpgrade('')
+    setUploading(true); setError('')
     try {
       const form = new FormData()
       form.append('file', file)
       form.append('title', file.name.replace(/\.[^.]+$/, ''))
       await api.post('/book-reader/books', form)
       await loadLibrary()
-    } catch (e: any) {
-      // 402 is the free-limit answer, and it deserves an upgrade prompt rather
-      // than a red error — the user did nothing wrong.
-      if (e?.response?.status === 402) {
-        setUpgrade(e.response.data?.detail || 'Upgrade to add more books.')
-      } else {
-        setError(e?.response?.data?.error || 'That upload did not work.')
-      }
+    } catch (e) {
+      // A library limit (if this server sets one) comes back as 402 with a detail.
+      setError(responseField(e, 'detail') || responseField(e, 'error') || 'That upload did not work.')
     } finally {
       setUploading(false)
       if (fileRef.current) fileRef.current.value = ''
@@ -307,15 +302,14 @@ export default function BookReader() {
     try {
       await api.post(`/book-reader/books/${bookId}/reanalyse`)
       await loadLibrary()
-    } catch (e: any) {
+    } catch (e) {
       // 429 is the daily re-analysis cap. It is not an error the user caused,
       // so it explains the limit instead of just refusing.
-      if (e?.response?.status === 429) {
-        const d = e.response.data
-        setError(`${d?.error ?? 'Daily limit reached.'} ${d?.detail ?? ''}`.trim())
+      if (errorStatus(e) === 429) {
+        setError(`${responseField(e, 'error') ?? 'Daily limit reached.'} ${responseField(e, 'detail') ?? ''}`.trim())
         return
       }
-      setError(e?.response?.data?.error || 'Could not re-read that book.')
+      setError(responseField(e, 'error') || 'Could not re-read that book.')
     }
   }
 
@@ -333,8 +327,8 @@ export default function BookReader() {
       const res = await api.post('/book-reader/snap', { imageData: dataUrl })
       if (!res.data.added) setError(res.data.message || 'No books could be read from that photo.')
       await loadLibrary()
-    } catch (e: any) {
-      setError(e?.response?.data?.error || 'Could not read that photo.')
+    } catch (e) {
+      setError(responseField(e, 'error') || 'Could not read that photo.')
     } finally {
       setSnapping(false)
       if (shelfRef.current) shelfRef.current.value = ''
@@ -360,13 +354,12 @@ export default function BookReader() {
     // Deleting frees storage, not allowance — saying otherwise would be a lie
     // the user only discovers after they have lost the book.
     const warn = quota && !quota.unlimited
-      ? 'Delete this book? This will not give you another free upload.'
+      ? 'Delete this book? This will not give you another upload.'
       : 'Delete this book?'
     if (!confirm(warn)) return
     try {
       await api.delete(`/book-reader/books/${bookId}`)
       setBooks(prev => prev.filter(b => b.id !== bookId))
-      setUpgrade('')
     } catch {
       setError('Could not delete that book.')
     }
@@ -416,8 +409,8 @@ export default function BookReader() {
       const res = await api.post(`${endpoint}/${book.id}${query}`)
       setImported({ count: res.data.imported ?? 0, titles: res.data.titles ?? [] })
       setBook(b => b && ({ ...b, importedCount: res.data.imported ?? 0, importedAt: new Date().toISOString() }))
-    } catch (e: any) {
-      setError(e?.response?.data?.error || 'Could not import from this book.')
+    } catch (e) {
+      setError(responseField(e, 'error') || 'Could not import from this book.')
     } finally {
       setImporting(false)
     }
@@ -556,7 +549,8 @@ export default function BookReader() {
   useEffect(() => {
     if (mode !== 'book' || leaves.length === 0) return
     const i = leaves.findIndex(p => p.some(l => l.lineIndex === current))
-    if (i >= 0 && i !== leaf) setLeaf(i)
+    // Setting the same index is a no-op, so no need to read `leaf` here.
+    if (i >= 0) setLeaf(i)
   }, [current, leaves, mode])
 
   const turn = useCallback((dir: 'next' | 'prev') => {
@@ -593,7 +587,7 @@ export default function BookReader() {
     } finally {
       setLoadingMore(false)
     }
-  }, [book, lines.length, loadingMore])
+  }, [book, lines.length, loadingMore, loadBook])
 
   const chooseMode = (next: 'scroll' | 'book') => {
     setMode(next)
@@ -931,7 +925,7 @@ export default function BookReader() {
           <p className="br-muted">
             Upload a book to hear it read aloud, or photograph a shelf to catalogue what you own.
             {quota && !quota.unlimited && (
-              <> <strong>{quota.remaining} of {quota.limit} free uploads left.</strong></>
+              <> <strong>{quota.remaining} of {quota.limit} uploads left.</strong></>
             )}
           </p>
         </div>
@@ -991,26 +985,13 @@ export default function BookReader() {
           letting the upload button fail on click. */}
       {uploadsOff && <p className="br-error">{uploadsOff}</p>}
 
-      {upgrade && (
-        <div className="br-upgrade">
-          <PhosphorIcon className="bi bi-stars" />
-          <div>
-            <strong>{upgrade}</strong>
-            {/* Payment is arranged by hand for now, so this points at contact
-                rather than a pricing page that cannot take money yet. */}
-            <p>Accounts get {quota?.limit ?? 3} books in total. Get in touch and we'll sort out a larger library.</p>
-          </div>
-          <button onClick={() => navigate('/contact')}>Contact us</button>
-        </div>
-      )}
-
       {loading && <p className="br-muted">Loading…</p>}
 
       {!loading && books.length === 0 && (
         <div className="br-empty">
           <PhosphorIcon className="bi bi-book" />
           <h2>No books yet</h2>
-          <p>PDF, EPUB, Word, or plain text — up to 100 MB. Your first {quota?.limit ?? 3} books are free.</p>
+          <p>PDF, EPUB, Word, or plain text — up to 100 MB.</p>
           <button onClick={() => fileRef.current?.click()}>Upload your first book</button>
         </div>
       )}

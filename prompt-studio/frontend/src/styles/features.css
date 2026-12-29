@@ -91,56 +91,11 @@
 .ai-btn:hover::after { opacity: 1; }
 .ai-btn.md::after,
 .ai-btn.lg::after { display: none; }
-
-
-
-
-
-
-
-
-
-
-/* Card footer layout — used in PublicLibrary */
-.card-actions-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.85rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid #f0f2f5;
-  flex-wrap: wrap;
-  overflow: hidden;
-}
 .card-actions-primary {
   flex-shrink: 0;
   border-right: 1px solid #e5e7eb;
   padding-right: 0.5rem;
   margin-right: 0.2rem;
-}
-.card-actions-right {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.card-ai-divider {
-  width: 1px;
-  height: 18px;
-  background: #e5e7eb;
-  margin: 0 0.1rem;
-}
-
-
-
-
-.card-actions-row .btn {
-  padding: 0.28rem 0.75rem;
-  font-size: 0.78rem;
-  font-weight: 500;
-  border-radius: 6px;
 }
 
 /* ── Variants Modal ─────────────────────────────────────── */
@@ -162,7 +117,6 @@
   box-shadow: 0 24px 64px rgba(0,0,0,.18);
 }
 
-
 .variants-header {
   display: flex; align-items: center; justify-content: space-between;
   padding: 1.1rem 1.4rem;
@@ -171,14 +125,6 @@
 }
 
 .variants-header h3 { font-size: 1rem; font-weight: 600; margin: 0; color: #111827; }
-
-.variants-header-close {
-  background: none; border: none; cursor: pointer;
-  color: #6b7280; font-size: 1.2rem; padding: 0.25rem;
-  border-radius: 6px; transition: all .15s;
-}
-.variants-header-close:hover { background: #f3f4f6; color: #111827; }
-
 
 .variants-body {
   display: grid;
@@ -199,7 +145,6 @@
   overflow: hidden;
 }
 
-
 .variant-card-header {
   padding: 0.6rem 0.85rem;
   background: #f9fafb;
@@ -212,7 +157,7 @@
   font-size: 0.68rem; padding: 0.1rem 0.45rem;
   border-radius: 99px; font-weight: 600;
 }
-.badge-standard  { background: #f9c5dc; color: #126f78; }
+.badge-standard  { background: #f9c5dc; color: var(--ig-magenta); }
 .badge-detailed  { background: #dcfce7; color: #15803d; }
 .badge-concise   { background: #fef3c7; color: #b45309; }
 
@@ -226,7 +171,6 @@
   overflow-y: auto;
   max-height: 320px;
 }
-
 
 .variant-card-loading {
   padding: 2rem;
@@ -252,7 +196,7 @@
 .btn-use-variant {
   flex: 1;
   padding: 0.4rem 0.75rem;
-  background: #126f78;
+  background: var(--ig-pink);
   color: #fff;
   border: none;
   border-radius: 7px;
@@ -261,7 +205,7 @@
   cursor: pointer;
   transition: background .15s;
 }
-.btn-use-variant:hover { background: #126f78; }
+.btn-use-variant:hover { background: var(--ig-magenta); }
 .btn-copy-variant {
   padding: 0.4rem 0.65rem;
   background: #f3f4f6;
@@ -273,28 +217,6 @@
   transition: all .15s;
 }
 .btn-copy-variant:hover { background: #e5e7eb; }
-
-
-
-/* ── Upvote Button ──────────────────────────────────────── */
-.upvote-btn {
-  display: inline-flex; align-items: center; gap: 0.3rem;
-  background: none; border: 1px solid #e5e7eb;
-  border-radius: 99px;
-  padding: 0.25rem 0.6rem;
-  font-size: 0.78rem; font-weight: 500;
-  color: #6b7280;
-  cursor: pointer;
-  transition: all .15s;
-}
-.upvote-btn:hover { border-color: #f43f5e; color: #f43f5e; }
-.upvote-btn.liked  { background: #fff1f2; border-color: #f43f5e; color: #f43f5e; }
-.upvote-btn-guest { opacity: 0.5; cursor: pointer; }
-.upvote-btn-guest:hover { border-color: #94a3b8 !important; color: #64748b !important; opacity: 0.75; }
-.upvote-btn i { font-size: 0.9rem; }
-
-
-
 
 /* ── Variable Fill Modal ────────────────────────────────── */
 .varfill-overlay {
@@ -315,7 +237,6 @@
   box-shadow: 0 20px 60px rgba(0,0,0,.15);
 }
 
-
 .varfill-header {
   padding: 1rem 1.25rem;
   border-bottom: 1px solid #e5e7eb;
@@ -324,7 +245,6 @@
 }
 
 .varfill-header h3 { margin: 0; font-size: 0.95rem; font-weight: 600; color: #111827; }
-
 
 .varfill-body { padding: 1.1rem 1.25rem; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 1rem; }
 
@@ -342,9 +262,7 @@
   outline: none; box-sizing: border-box;
   transition: border-color .15s;
 }
-.varfill-field input:focus { border-color: #126f78; background: #fff; }
-
-
+.varfill-field input:focus { border-color: var(--ig-pink); background: #fff; }
 
 .varfill-preview-label {
   font-size: 0.75rem; font-weight: 600; color: #6b7280;
@@ -358,14 +276,12 @@
 
 .varfill-preview mark { background: #fef08a; color: #713f12; border-radius: 3px; padding: 0 2px; }
 
-
 .varfill-footer {
   padding: 0.85rem 1.25rem;
   border-top: 1px solid #e5e7eb;
   display: flex; gap: 0.6rem; justify-content: flex-end;
   flex-shrink: 0;
 }
-
 
 /* ── Share Prompt Modal ─────────────────────────────────── */
 .share-overlay {
@@ -392,7 +308,6 @@
 
 .share-modal-header h3 { margin: 0; font-size: 0.95rem; font-weight: 600; color: #111827; }
 
-
 .share-modal-body { padding: 1.2rem; display: flex; flex-direction: column; gap: 1rem; }
 
 .share-preview-card {
@@ -401,7 +316,7 @@
 }
 
 .share-preview-card-top {
-  background: linear-gradient(135deg, #126f78 0%, #10a37f 100%);
+  background: linear-gradient(135deg, var(--ig-pink) 0%, #10a37f 100%);
   padding: 0.75rem 1rem;
   display: flex; align-items: center; gap: 0.5rem;
 }
@@ -422,7 +337,6 @@
   background: linear-gradient(transparent, #f9fafb);
 }
 
-
 .share-url-row {
   display: flex; gap: 0.5rem; align-items: center;
 }
@@ -433,7 +347,6 @@
   outline: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   box-sizing: border-box;
 }
-
 
 .share-platforms { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .btn-share-platform {
@@ -448,46 +361,6 @@
 .btn-share-linkedin { background: #0077b5; color: #fff; border-color: #0077b5; }
 .btn-share-linkedin:hover { background: #005885; }
 
-/* ── Share View Page ────────────────────────────────────── */
-.share-view {
-  min-height: 100vh;
-  background: #f0f2f5;
-  display: flex; align-items: flex-start; justify-content: center;
-  padding: 3rem 1rem;
-}
-
-.share-view-card {
-  background: #fff;
-  border-radius: 16px;
-  width: 100%; max-width: 680px;
-  box-shadow: 0 8px 40px rgba(0,0,0,.1);
-  overflow: hidden;
-}
-
-.share-view-card-top {
-  background: linear-gradient(135deg, #126f78, #10a37f);
-  padding: 1.25rem 1.5rem;
-  display: flex; align-items: center; gap: 0.6rem;
-}
-.share-view-card-top h1 { margin: 0; font-size: 1.05rem; font-weight: 700; color: #fff; }
-.share-view-card-content {
-  padding: 1.5rem;
-  font-size: 0.88rem; line-height: 1.75;
-  color: #374151; white-space: pre-wrap;
-}
-
-.share-view-card-actions {
-  padding: 1rem 1.5rem;
-  border-top: 1px solid #e5e7eb;
-  display: flex; gap: 0.65rem; flex-wrap: wrap;
-}
-
-.share-view-footer {
-  text-align: center; margin-top: 1.5rem;
-  font-size: 0.78rem; color: #9ca3af;
-}
-.share-view-footer a { color: #126f78; font-weight: 600; }
-
 /* ── Common small utilities ─────────────────────────────── */
 .feat-btn-close {
   background: none; border: none; cursor: pointer;
@@ -498,20 +371,18 @@
 }
 .feat-btn-close:hover { background: #f3f4f6; color: #374151; }
 
-
 .feat-btn-primary {
-  padding: 0.5rem 1rem; background: #126f78; color: #fff;
+  padding: 0.5rem 1rem; background: var(--ig-pink); color: #fff;
   border: none; border-radius: 8px; font-size: 0.82rem; font-weight: 600;
   cursor: pointer; transition: background .15s;
 }
-.feat-btn-primary:hover { background: #126f78; }
+.feat-btn-primary:hover { background: var(--ig-magenta); }
 .feat-btn-secondary {
   padding: 0.5rem 1rem; background: #f3f4f6; color: #374151;
   border: 1px solid #e5e7eb; border-radius: 8px; font-size: 0.82rem;
   cursor: pointer; transition: all .15s;
 }
 .feat-btn-secondary:hover { background: #e5e7eb; }
-
 
 .feat-btn-copy {
   padding: 0.5rem 0.85rem; background: #f0fdf4; color: #15803d;
@@ -521,7 +392,6 @@
 }
 .feat-btn-copy:hover { background: #dcfce7; }
 .feat-btn-copy.copied { background: #dcfce7; color: #166534; }
-
 
 /* ── Open-in-AI toast ───────────────────────────────────── */
 .ai-open-toast {

@@ -32,7 +32,7 @@ public interface IOcrEngine
 
 /// <summary>Thrown when a configured engine can't be reached or isn't installed.</summary>
 public sealed class OcrEngineUnavailableException(string engine, string reason, Exception? inner = null)
-    : InvalidOperationException($"The {engine} OCR engine is unavailable: {reason}", inner)
+    : UserFacingException($"The {engine} OCR engine is unavailable: {reason}", inner)
 {
     public string Engine { get; } = engine;
 }

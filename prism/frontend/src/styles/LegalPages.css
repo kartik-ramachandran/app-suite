@@ -1,0 +1,21 @@
+
+
+.back-link {
+  display: inline-block;
+  color: var(--ig-pink);
+  text-decoration: none;
+  margin-bottom: 2rem;
+  font-weight: 500;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.back-to-top {
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 2px solid #dddfe2;
+  text-align: center;
+}
+

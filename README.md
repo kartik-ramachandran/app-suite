@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/screenshots/atrium-logo.png" alt="Atrium" width="420"></p>
 
-# Atrium — 30 AI apps on your own computer
+# Atrium — 43 AI apps on your own computer
 
-**Atrium** is a desktop app that holds a suite of 30 AI apps in one window: PDF
+**Atrium** is a desktop app that holds a suite of 43 AI apps in one window: PDF
 tools with OCR, email signatures, a pantry and recipe manager, a plant doctor,
 study tools, a research lab and more. It opens them, keeps them ready, and gives
 them AI from the service you choose — **Claude** (your Claude Code sign-in, or an
@@ -17,18 +17,14 @@ ask the AI service you picked (nothing at all with Ollama).
 
 ## Download
 
-**[Download Atrium for Windows](https://github.com/kartik-ramachandran/app-suite/releases/latest)** — run `Atrium-Setup-1.0.1.exe`.
+**[Download Atrium for Windows](https://github.com/kartik-ramachandran/app-suite/releases/latest)** — run `Atrium-Setup-1.3.1.exe`.
 
 - It installs for your user only (no administrator rights needed) and adds
   Atrium to the Start menu.
 - The installer isn't code-signed yet, so Windows SmartScreen may say it
   "protected your PC": choose **More info → Run anyway**.
-- On first start Atrium checks for what the apps need — the
-  [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), the
-  [.NET 8 runtime](https://dotnet.microsoft.com/download/dotnet/8.0) and
-  [Node.js](https://nodejs.org/en/download) 20 or newer — and links to anything
-  missing. Then it sets up every app in the background (a few minutes the first
-  time), and **Open** is instant from then on.
+- Everything is included: the apps come ready to use, and there is nothing else to
+  install. Atrium sets them up the first time it starts.
 
 Then choose your AI in **Settings**:
 
@@ -50,10 +46,8 @@ it's unavailable. Keys are kept on your computer only.
   and starts it again fresh, and an app that crashes is restarted by itself.
 - **Plain language.** No ports or logs in your face. If something's missing,
   Atrium says what in plain words, with a download link.
-- **Claude chat.** Ask how any app works, or let Claude change an app for you,
-  through the Claude Code on your computer.
-- **From your phone.** Pair your phone on the same Wi-Fi to see the apps and
-  talk to Claude from there.
+- **From your phone.** Pair your phone on the same Wi-Fi to open the
+  apps from there.
 - **Tray, sign-in start and notifications**, all optional in Settings.
 
 ## The apps
@@ -90,8 +84,21 @@ it's unavailable. Keys are kept on your computer only.
 | **Colony** | See every coding-agent session on this machine as a living crew. |
 | **PDF Services** | Convert, merge, split, shrink, protect and redact PDFs — and read scanned pages with OCR. All on this computer. |
 | **Signature Studio** | Email signatures designed by AI from your details and logo or photo — ten at a time, shortlist the best, copy into Gmail or Outlook. |
+| **Today** | One morning page: what is due, today's meetings and follow-ups, plants to water and people to catch up with, from all your apps. |
+| **People** | Everyone you know from cards, Life Manager and meetings in one place, with catch-up and birthday nudges. |
+| **Home & Garage** | Vehicle registration, inspection, insurance and services, plus the jobs around the house that come round again. |
+| **Home Inventory** | Everything you own, room by room, with values, receipts and an insurance report. |
+| **Pet Care** | Vaccinations, vet visits, medications and weight for every pet, with reminders. |
+| **Subscriptions** | Find the recurring charges in your bank statements, see what they cost, and decide which you still use. |
+| **Tax Pack** | Your receipts, bills and subscription charges as categorised yearly totals for your accountant. Not tax advice. |
+| **AI Usage** | Tokens and estimated cost of the AI calls your Atrium apps make, by day, app and model. |
+| **Backup & Restore** | Back up every app’s data into one encrypted file — on demand or daily — and restore the apps you choose, with a rollback copy. |
+| **Local Models** | Pull, try and remove the Ollama models your apps run on this computer, and choose the one every app uses. |
+| **Job Hunt** | CV versions, job ads, honest tailoring with a claim check, an applications board and spoken interview practice. |
+| **Fitness Log** | Workouts, estimated maxes, pace and records, body weight, and your Kitchen Manager meals beside your training. |
+| **Contract Explainer** | Contracts in plain language, with verified quotes, computed notice deadlines and reminders. Not legal advice. |
 
-Two of the newest:
+Also included:
 
 | PDF Services | Signature Studio |
 |---|---|
@@ -100,7 +107,7 @@ Two of the newest:
 
 ## Run from source
 
-You need Node.js 20+, the .NET 10 SDK and the .NET 8 runtime.
+You need Node.js 20+ and the .NET 10 SDK.
 
 ```bash
 git clone https://github.com/kartik-ramachandran/app-suite.git

@@ -1,11 +1,19 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useState, useLayoutEffect } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import api from '../services/api'
 import '../App.css'
+import { responseField } from '../utils/errors'
+import './AvailabilityChecker.css'
 
 interface Slot {
   start: string; end: string; decision: string; score: number; reason: string
+}
+
+interface SlotCheck {
+  decision: string; score: number; reason: string
+  alternatives?: Slot[]
+  suggestedReply?: string
 }
 
 const DECISION_COLOR: Record<string, string> = {
@@ -34,13 +42,13 @@ export default function AvailabilityChecker() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Calendar', path: '/calendar' }, { label: 'Availability Checker' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const [mode, setMode] = useState<'check' | 'suggest'>('suggest')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [suggestedSlots, setSuggestedSlots] = useState<Slot[] | null>(null)
-  const [checkResult, setCheckResult] = useState<any | null>(null)
+  const [checkResult, setCheckResult] = useState<SlotCheck | null>(null)
   const [copied, setCopied] = useState(false)
 
   // Check specific slot
@@ -64,13 +72,13 @@ export default function AvailabilityChecker() {
     setCheckResult(null)
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-      const res = await api.post('/availability/check', {
+      const res = await api.post<SlotCheck>('/availability/check', {
         start: new Date(checkStart).toISOString(),
         end: new Date(checkEnd).toISOString(),
         timezone: tz, meetingType, requiresPrep, minimumBufferMinutes: bufferMins,
       })
       setCheckResult(res.data)
-    } catch (e: any) { setError(e.response?.data?.message ?? 'Check failed') }
+    } catch (e) { setError(responseField(e, 'message') ?? 'Check failed') }
     finally { setLoading(false) }
   }
 
@@ -85,7 +93,7 @@ export default function AvailabilityChecker() {
         timezone: tz, meetingType, requiresPrep, minimumBufferMinutes: bufferMins, maxResults: 5,
       })
       setSuggestedSlots(res.data.recommendedSlots)
-    } catch (e: any) { setError(e.response?.data?.message ?? 'Suggestion failed') }
+    } catch (e) { setError(responseField(e, 'message') ?? 'Suggestion failed') }
     finally { setLoading(false) }
   }
 
@@ -97,20 +105,20 @@ export default function AvailabilityChecker() {
 
 
   return (
-    <div style={{ padding: '24px', maxWidth: 800, margin: '0 auto' }}>
+    <div className="avail-block">
 
       {/* Header */}
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <PhosphorIcon className="bi bi-clock" style={{ color: 'var(--primary)' }} />Availability Checker
+      <div className="avail-block-2">
+        <h1 className="avail-heading">
+          <PhosphorIcon className="bi bi-clock avail-icon" />Availability Checker
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0 }}>
+        <p className="avail-text">
           Smart slot checking that considers your meetings, buffer time, and working patterns.
         </p>
       </div>
 
       {/* Mode switch */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 20, background: 'var(--bg-secondary)', borderRadius: 10, padding: 4, width: 'fit-content' }}>
+      <div className="avail-row">
         {(['suggest', 'check'] as const).map(m => (
           <button key={m} onClick={() => setMode(m)} style={{
             padding: '7px 18px', fontSize: 13, fontWeight: 600, borderRadius: 7, border: 'none', cursor: 'pointer',
@@ -123,66 +131,66 @@ export default function AvailabilityChecker() {
         ))}
       </div>
 
-      <div className="card" style={{ padding: '20px 24px', marginBottom: 20 }}>
+      <div className="card avail-card">
 
         {/* Shared options */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 16 }}>
+        <div className="avail-grid">
           <div>
-            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>MEETING TYPE</label>
-            <input className="form-input" style={{ fontSize: 13 }} placeholder="e.g. Architecture Review, 1:1, Sprint Planning" value={meetingType} onChange={e => setMeetingType(e.target.value)} />
+            <label className="avail-label">MEETING TYPE</label>
+            <input className="form-input avail-field" placeholder="e.g. Architecture Review, 1:1, Sprint Planning" value={meetingType} onChange={e => setMeetingType(e.target.value)} />
           </div>
           <div>
-            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>BUFFER TIME (minutes)</label>
-            <select className="form-select" style={{ fontSize: 13 }} value={bufferMins} onChange={e => setBufferMins(+e.target.value)}>
+            <label className="avail-label">BUFFER TIME (minutes)</label>
+            <select className="form-select avail-field" value={bufferMins} onChange={e => setBufferMins(+e.target.value)}>
               {[0, 5, 10, 15, 20, 30].map(v => <option key={v} value={v}>{v} min</option>)}
             </select>
           </div>
         </div>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer', marginBottom: 16 }}>
-          <input type="checkbox" checked={requiresPrep} onChange={e => setRequiresPrep(e.target.checked)} style={{ width: 14, height: 14 }} />
-          <span style={{ fontWeight: 500 }}>This meeting requires preparation time</span>
+        <label className="avail-label-2">
+          <input type="checkbox" checked={requiresPrep} onChange={e => setRequiresPrep(e.target.checked)} className="avail-field-2" />
+          <span className="avail-note">This meeting requires preparation time</span>
         </label>
 
         {mode === 'check' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 16 }}>
+          <div className="avail-grid">
             <div>
-              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>START</label>
-              <input type="datetime-local" className="form-input" style={{ fontSize: 13 }} value={checkStart} onChange={e => setCheckStart(e.target.value)} />
+              <label className="avail-label">START</label>
+              <input type="datetime-local" className="form-input avail-field" value={checkStart} onChange={e => setCheckStart(e.target.value)} />
             </div>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>END</label>
-              <input type="datetime-local" className="form-input" style={{ fontSize: 13 }} value={checkEnd} onChange={e => setCheckEnd(e.target.value)} />
+              <label className="avail-label">END</label>
+              <input type="datetime-local" className="form-input avail-field" value={checkEnd} onChange={e => setCheckEnd(e.target.value)} />
             </div>
           </div>
         )}
 
         {mode === 'suggest' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14, marginBottom: 16 }}>
+          <div className="avail-grid-2">
             <div>
-              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>DURATION</label>
-              <select className="form-select" style={{ fontSize: 13 }} value={duration} onChange={e => setDuration(+e.target.value)}>
+              <label className="avail-label">DURATION</label>
+              <select className="form-select avail-field" value={duration} onChange={e => setDuration(+e.target.value)}>
                 {[15, 30, 45, 60, 90, 120].map(v => <option key={v} value={v}>{v} min</option>)}
               </select>
             </div>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>FROM</label>
-              <input type="date" className="form-input" style={{ fontSize: 13 }} value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
+              <label className="avail-label">FROM</label>
+              <input type="date" className="form-input avail-field" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
             </div>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>TO</label>
-              <input type="date" className="form-input" style={{ fontSize: 13 }} value={dateTo} onChange={e => setDateTo(e.target.value)} />
+              <label className="avail-label">TO</label>
+              <input type="date" className="form-input avail-field" value={dateTo} onChange={e => setDateTo(e.target.value)} />
             </div>
           </div>
         )}
 
         {error && (
-          <div style={{ padding: '8px 12px', background: '#ef444410', border: '1px solid #ef444430', borderRadius: 8, color: '#ef4444', fontSize: 13, marginBottom: 12 }}>
-            <PhosphorIcon className="bi bi-exclamation-circle" style={{ marginRight: 6 }} />{error}
+          <div className="avail-note-2">
+            <PhosphorIcon className="bi bi-exclamation-circle avail-icon-2" />{error}
           </div>
         )}
 
-        <button className="btn btn-primary" style={{ height: 38, fontSize: 14 }} onClick={mode === 'check' ? checkSlot : suggestSlots} disabled={loading}>
+        <button className="btn btn-primary avail-button" onClick={mode === 'check' ? checkSlot : suggestSlots} disabled={loading}>
           {loading
             ? <><div className="spinner" />Analysing your calendar…</>
             : mode === 'check' ? <><PhosphorIcon className="bi bi-search" />Check This Slot</> : <><PhosphorIcon className="bi bi-stars" />Find Best Slots</>
@@ -192,21 +200,21 @@ export default function AvailabilityChecker() {
 
       {/* Check result */}
       {checkResult && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="avail-stack">
           <div className="card" style={{ padding: '18px 20px', borderLeft: `4px solid ${DECISION_COLOR[checkResult.decision] ?? '#888'}` }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <div className="avail-row-2">
               <PhosphorIcon className={`bi ${DECISION_ICON[checkResult.decision] ?? 'bi-info-circle'}`} style={{ color: DECISION_COLOR[checkResult.decision], fontSize: 18 }} />
               <span style={{ fontSize: 16, fontWeight: 700, color: DECISION_COLOR[checkResult.decision] }}>{DECISION_LABEL[checkResult.decision]}</span>
-              <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-muted)' }}>Score: {checkResult.score}/100</span>
+              <span className="avail-note-3">Score: {checkResult.score}/100</span>
             </div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>{checkResult.reason}</div>
+            <div className="avail-note-4">{checkResult.reason}</div>
           </div>
 
-          {checkResult.alternatives?.length > 0 && (
+          {(checkResult.alternatives?.length ?? 0) > 0 && (
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 8 }}>BETTER ALTERNATIVES</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {checkResult.alternatives.map((a: Slot, i: number) => (
+              <div className="avail-note-5">BETTER ALTERNATIVES</div>
+              <div className="avail-stack-2">
+                {checkResult.alternatives?.map((a: Slot, i: number) => (
                   <SlotCard key={i} slot={a} rank={i + 1} />
                 ))}
               </div>
@@ -214,14 +222,14 @@ export default function AvailabilityChecker() {
           )}
 
           {checkResult.suggestedReply && (
-            <div className="card" style={{ padding: '14px 16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>SUGGESTED REPLY</div>
-                <button className="btn btn-secondary" style={{ fontSize: 11, height: 26 }} onClick={() => copyReply(checkResult.suggestedReply)}>
+            <div className="card avail-card-2">
+              <div className="avail-row-3">
+                <div className="avail-note-6">SUGGESTED REPLY</div>
+                <button className="btn btn-secondary avail-button-2" onClick={() => copyReply(checkResult.suggestedReply ?? '')}>
                   {copied ? <><PhosphorIcon className="bi bi-check" />Copied!</> : <><PhosphorIcon className="bi bi-clipboard" />Copy</>}
                 </button>
               </div>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6, fontStyle: 'italic' }}>"{checkResult.suggestedReply}"</p>
+              <p className="avail-text-2">"{checkResult.suggestedReply}"</p>
             </div>
           )}
         </div>
@@ -230,13 +238,13 @@ export default function AvailabilityChecker() {
       {/* Suggested slots */}
       {suggestedSlots && (
         <div>
-          <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>
+          <div className="avail-note-7">
             {suggestedSlots.length > 0
               ? `${suggestedSlots.length} best slot${suggestedSlots.length !== 1 ? 's' : ''} found`
               : 'No suitable slots found in this range'
             }
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="avail-stack-3">
             {suggestedSlots.map((slot, i) => <SlotCard key={i} slot={slot} rank={i + 1} showCopy onCopy={copyReply} copied={copied && i === 0} />)}
           </div>
         </div>
@@ -252,27 +260,27 @@ function SlotCard({ slot, rank, showCopy, onCopy, copied }: { slot: Slot; rank: 
   const end = new Date(slot.end)
 
   return (
-    <div className="card" style={{ padding: '12px 16px', display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+    <div className="card avail-card-3">
       <div style={{ width: 28, height: 28, borderRadius: 8, background: `${color}15`, border: `1px solid ${color}40`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color, fontWeight: 700, fontSize: 13 }}>
         {rank}
       </div>
-      <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>
+      <div className="avail-block-3">
+        <div className="avail-note-8">
           {d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
           {' '}
           {d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
           {' — '}
           {end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+        <div className="avail-row-4">
           <PhosphorIcon className={`bi ${icon}`} style={{ color, fontSize: 12 }} />
           <span style={{ fontSize: 11, fontWeight: 600, color }}>{DECISION_LABEL[slot.decision]}</span>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>· Score: {slot.score}</span>
+          <span className="avail-note-9">· Score: {slot.score}</span>
         </div>
-        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{slot.reason}</div>
+        <div className="avail-note-10">{slot.reason}</div>
       </div>
       {showCopy && onCopy && (
-        <button className="btn btn-secondary" style={{ fontSize: 11, height: 26, flexShrink: 0 }} onClick={() => onCopy(`${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} at ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} works well — ${slot.reason}`)}>
+        <button className="btn btn-secondary avail-button-3" onClick={() => onCopy(`${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} at ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} works well — ${slot.reason}`)}>
           {copied ? <><PhosphorIcon className="bi bi-check" />Copied</> : <><PhosphorIcon className="bi bi-clipboard" />Copy reply</>}
         </button>
       )}

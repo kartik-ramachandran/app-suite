@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="FitnessLog.Api.Tests/FitnessLog.Api.Tests.csproj" />
+  <Project Path="FitnessLog.Api/FitnessLog.Api.csproj" />
+</Solution>

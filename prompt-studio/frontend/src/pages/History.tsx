@@ -1,9 +1,11 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useState, useLayoutEffect, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import api from '../services/api'
 import '../App.css'
+import { tint } from '../utils/color'
+import './History.css'
 
 interface Execution {
   id: string; promptId?: string; promptName: string; model: string
@@ -15,7 +17,7 @@ export default function History() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Run History' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const [executions, setExecutions] = useState<Execution[]>([])
   const [loading, setLoading] = useState(true)
@@ -68,31 +70,30 @@ export default function History() {
 
   const modelBadgeColor = (model: string) => {
     if (model.includes('gpt-5')) return '#10b981'
-    if (model.includes('gpt-4')) return '#0f565e'
+    if (model.includes('gpt-4')) return 'var(--color-accent-2, #0f565e)'
     if (model.includes('claude')) return '#f59e0b'
     return '#6b7280'
   }
 
   return (
-    <div style={{ padding: '24px' }}>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 4 }}>
-          <PhosphorIcon className="bi bi-clock-history" style={{ marginRight: 10, color: 'var(--primary)' }} />
+    <div className="hist-block">
+      <div className="hist-block-2">
+        <h1 className="hist-heading">
+          <PhosphorIcon className="bi bi-clock-history hist-icon" />
           Run History
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>Every prompt execution, chain run, and AI call in one place</p>
+        <p className="hist-text">Every prompt execution, chain run, and AI call in one place</p>
       </div>
 
       {toast && (
-        <div className="card" style={{ padding: '8px 16px', marginBottom: 12, background: 'var(--primary)', color: '#fff', fontSize: 13 }}>{toast}</div>
+        <div className="card hist-card">{toast}</div>
       )}
 
-      <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
-        <div style={{ position: 'relative', flex: 1 }}>
-          <PhosphorIcon className="bi bi-search" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+      <div className="hist-row">
+        <div className="hist-block-3">
+          <PhosphorIcon className="bi bi-search hist-icon-2" />
           <input
-            className="form-input"
-            style={{ paddingLeft: 32 }}
+            className="form-input hist-field"
             placeholder="Search by prompt name…"
             value={search}
             onChange={e => setSearch(e.target.value)}
@@ -103,24 +104,24 @@ export default function History() {
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: 16 }}>
+      <div className="hist-row-2">
         {/* List */}
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="hist-block-4">
           {loading && page === 1 ? (
-            <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--text-secondary)' }}>
-              <PhosphorIcon className="bi bi-hourglass-split" style={{ fontSize: 24 }} /><p>Loading…</p>
+            <div className="card hist-card-2">
+              <PhosphorIcon className="bi bi-hourglass-split hist-icon-3" /><p>Loading…</p>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="card" style={{ padding: 40, textAlign: 'center' }}>
-              <PhosphorIcon className="bi bi-inbox" style={{ fontSize: 40, color: 'var(--text-secondary)' }} />
-              <p style={{ color: 'var(--text-secondary)', marginTop: 12 }}>No runs found</p>
+            <div className="card hist-card-3">
+              <PhosphorIcon className="bi bi-inbox hist-icon-4" />
+              <p className="hist-text-2">No runs found</p>
               {/* An empty state should offer the next step, not just report absence. */}
-              <Link to="/create-prompt" className="btn btn-primary" style={{ marginTop: 6, display: 'inline-flex' }}>
+              <Link to="/create-prompt" className="btn btn-primary hist-link">
                 <PhosphorIcon className="bi bi-magic" /> Build your first prompt
               </Link>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="hist-stack">
               {filtered.map(exec => (
                 <div
                   key={exec.id}
@@ -132,19 +133,19 @@ export default function History() {
                   }}
                   onClick={() => setSelected(exec)}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ margin: 0, fontWeight: 600, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div className="hist-row-3">
+                    <div className="hist-block-4">
+                      <p className="hist-text-3">
                         {exec.promptName}
                       </p>
-                      <div style={{ display: 'flex', gap: 10, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <span style={{ fontSize: 11, padding: '1px 6px', borderRadius: 8, background: modelBadgeColor(exec.model) + '22', color: modelBadgeColor(exec.model), fontWeight: 600 }}>
+                      <div className="hist-row-4">
+                        <span style={{ fontSize: 11, padding: '1px 6px', borderRadius: 8, background: tint(modelBadgeColor(exec.model), 13), color: modelBadgeColor(exec.model), fontWeight: 600 }}>
                           {exec.model}
                         </span>
-                        <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                        <span className="hist-note">
                           {exec.totalTokensUsed} tokens
                         </span>
-                        <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                        <span className="hist-note">
                           {fmtDate(exec.createdAt)}
                         </span>
                         {exec.rating != null && (
@@ -158,7 +159,7 @@ export default function History() {
                 </div>
               ))}
               {hasMore && (
-                <button className="btn btn-secondary" style={{ marginTop: 8 }}
+                <button className="btn btn-secondary hist-button"
                   onClick={() => fetchPage(page + 1)} disabled={loading}>
                   {loading ? 'Loading…' : 'Load more'}
                 </button>
@@ -169,35 +170,35 @@ export default function History() {
 
         {/* Detail panel */}
         {selected && (
-          <div className="card" style={{ width: 340, padding: 16, alignSelf: 'flex-start', position: 'sticky', top: 80, flexShrink: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-              <h3 style={{ fontSize: 15, fontWeight: 600, margin: 0, flex: 1 }}>{selected.promptName}</h3>
-              <button className="btn btn-secondary" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => setSelected(null)}>
+          <div className="card hist-card-4">
+            <div className="hist-row-5">
+              <h3 className="hist-heading-2">{selected.promptName}</h3>
+              <button className="btn btn-secondary hist-button-2" onClick={() => setSelected(null)}>
                 <PhosphorIcon className="bi bi-x" />
               </button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
+            <div className="hist-stack-2">
               <div>
-                <span style={{ color: 'var(--text-secondary)' }}>Model</span>
-                <p style={{ margin: '2px 0', fontWeight: 600 }}>{selected.model}</p>
+                <span className="hist-note-2">Model</span>
+                <p className="hist-text-4">{selected.model}</p>
               </div>
               <div>
-                <span style={{ color: 'var(--text-secondary)' }}>Tokens Used</span>
-                <p style={{ margin: '2px 0', fontWeight: 600 }}>{selected.totalTokensUsed.toLocaleString()}</p>
+                <span className="hist-note-2">Tokens Used</span>
+                <p className="hist-text-4">{selected.totalTokensUsed.toLocaleString()}</p>
               </div>
               <div>
-                <span style={{ color: 'var(--text-secondary)' }}>Run at</span>
-                <p style={{ margin: '2px 0' }}>{new Date(selected.createdAt).toLocaleString()}</p>
+                <span className="hist-note-2">Run at</span>
+                <p className="hist-text-5">{new Date(selected.createdAt).toLocaleString()}</p>
               </div>
               <div>
-                <span style={{ color: 'var(--text-secondary)' }}>System Prompt (preview)</span>
-                <pre style={{ fontSize: 11, background: 'var(--bg-secondary)', padding: 8, borderRadius: 4, whiteSpace: 'pre-wrap', maxHeight: 120, overflow: 'auto', marginTop: 4 }}>
+                <span className="hist-note-2">System Prompt (preview)</span>
+                <pre className="hist-code">
                   {selected.systemPrompt?.slice(0, 300)}{(selected.systemPrompt?.length ?? 0) > 300 ? '…' : ''}
                 </pre>
               </div>
               <div>
-                <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>Rate this run:</span>
-                <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                <span className="hist-note-3">Rate this run:</span>
+                <div className="hist-row-6">
                   <button className="btn btn-secondary" style={{ fontSize: 18, padding: '4px 12px', background: selected.rating === 1 ? '#22c55e22' : undefined }}
                     onClick={() => handleRate(selected.id, 1)}>👍</button>
                   <button className="btn btn-secondary" style={{ fontSize: 18, padding: '4px 12px', background: selected.rating === -1 ? '#ef444422' : undefined }}

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using AgentHub.Api.Data;
 using AgentHub.Api.Models;
+using AgentHub.Api.Services.Security;
 
 namespace AgentHub.Api.Services;
 
@@ -13,57 +14,98 @@ public interface IAuthService
     Task<LoginResponse> EmailLoginAsync(string email, string password);
     Task<LoginResponse> RegisterAsync(string email, string password, string name);
     Task<User?> GetUserByIdAsync(string userId);
+    Task<bool> UpdateLanguageAsync(string userId, string language);
     string GenerateJwtToken(User user);
-    bool TryValidateForRefresh(string token, out string userId, out string error);
+    bool TryValidateForRefresh(string token, out string userId, out int tokenVersion, out string error);
     string GetCsrfSecret();
+
+    /// <summary>A fresh login for an already-authenticated user id. Null if the account is gone or disabled.</summary>
+    Task<LoginResponse?> IssueLoginForUserAsync(string userId);
+    /// <summary>Bumps TokenVersion so every token issued so far stops working.</summary>
+    Task RevokeSessionsAsync(string userId);
 }
 
 /// <summary>
-/// Email/password auth + JWT issuance. Carried over from the parent app with the
-/// same validation rules (the `required` keyword on DTOs guarantees nothing at
-/// runtime, so every field is checked explicitly here) and the same
-/// expired-token refresh grace window. OAuth, referrals, and password-reset
-/// email flows were deliberately left behind.
+/// Email/password auth and JWT issuance: the parent app's AuthService without
+/// Google/Microsoft sign-in, organisations, referrals and the email flows (the
+/// app has no mail server of its own). Template: tools/standalone/templates.
+///
+/// Every token carries the user's TokenVersion ("tv"); UserSessionValidator
+/// refuses a token whose user is disabled or whose version is no longer current.
 /// </summary>
 public class AuthService : IAuthService
 {
+    private const string InvalidCredentials = "Invalid email or password. Please check your credentials and try again.";
+    private const string DisabledMessage = "This account has been disabled.";
+
     private readonly PromptDbContext _context;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthService> _logger;
+    private readonly UserSessionValidator _sessions;
 
-    public AuthService(PromptDbContext context, IConfiguration configuration, ILogger<AuthService> logger)
+    public AuthService(PromptDbContext context, IConfiguration configuration, ILogger<AuthService> logger, UserSessionValidator sessions)
     {
         _context = context;
         _configuration = configuration;
         _logger = logger;
+        _sessions = sessions;
     }
+
+    private static LoginResponse ToResponse(User user, string token) => new()
+    {
+        Token = token,
+        User = new UserDto
+        {
+            Id = user.Id,
+            Email = user.Email,
+            Name = user.Name,
+            ProfilePicture = user.ProfilePicture,
+            Language = user.Language
+        }
+    };
 
     public async Task<LoginResponse> EmailLoginAsync(string email, string password)
     {
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
+        var normalised = (email ?? "").Trim().ToLowerInvariant();
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalised);
 
-        if (user == null || user.PasswordHash == null)
-            throw new UnauthorizedAccessException("Invalid email or password. Please check your credentials and try again.");
+        if (user == null || string.IsNullOrEmpty(user.PasswordHash) || string.IsNullOrEmpty(password)
+            || !SafeVerify(password, user.PasswordHash))
+            throw new UnauthorizedAccessException(InvalidCredentials);
 
-        if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
-            throw new UnauthorizedAccessException("Invalid email or password. Please check your credentials and try again.");
+        if (!user.IsActive)
+            throw new UnauthorizedAccessException(DisabledMessage);
 
         user.LastLoginAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
-
-        return new LoginResponse { Token = GenerateJwtToken(user), User = ToDto(user) };
+        return ToResponse(user, GenerateJwtToken(user));
     }
 
-    public async Task<LoginResponse> RegisterAsync(string email, string password, string name)
+    /// <summary>BCrypt.Verify throws on a malformed or empty hash; that must read as "no match", not a 500.</summary>
+    public static bool SafeVerify(string password, string? hash)
     {
-        // `required` on the DTO is a compile-time guarantee for C# callers only —
-        // it does nothing to a JSON body, so validate everything explicitly.
-        email = (email ?? "").Trim();
-        name = (name ?? "").Trim();
+        if (string.IsNullOrEmpty(hash)) return false;
+        try { return BCrypt.Net.BCrypt.Verify(password, hash); }
+        catch { return false; }
+    }
 
+    public static void ValidatePassword(string? password)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length < 8)
+            throw new InvalidOperationException("Password must be at least 8 characters.");
+        if (password.Length > 200)
+            throw new InvalidOperationException("Password must be 200 characters or fewer.");
+        if (password.Distinct().Count() < 4)
+            throw new InvalidOperationException("Password is too simple — use a mix of different characters.");
+    }
+
+    private static string ValidateEmail(string? email)
+    {
+        email = (email ?? "").Trim();
         if (string.IsNullOrWhiteSpace(email))
             throw new InvalidOperationException("Email is required.");
-
+        if (email.Length > 254)
+            throw new InvalidOperationException("That email address is too long.");
         try
         {
             var parsed = new System.Net.Mail.MailAddress(email);
@@ -73,25 +115,22 @@ public class AuthService : IAuthService
         {
             throw new InvalidOperationException("That email address doesn't look valid.");
         }
+        return email;
+    }
 
-        if (email.Length > 254)
-            throw new InvalidOperationException("That email address is too long.");
-
+    public async Task<LoginResponse> RegisterAsync(string email, string password, string name)
+    {
+        // `required` on a DTO does nothing to a JSON body, so validate everything here.
+        email = ValidateEmail(email);
+        name = (name ?? "").Trim();
         if (string.IsNullOrWhiteSpace(name))
             throw new InvalidOperationException("Name is required.");
-
         if (name.Length > 100)
             throw new InvalidOperationException("Name must be 100 characters or fewer.");
-
-        if (string.IsNullOrEmpty(password) || password.Length < 8)
-            throw new InvalidOperationException("Password must be at least 8 characters.");
-
-        if (password.Length > 200)
-            throw new InvalidOperationException("Password must be 200 characters or fewer.");
+        ValidatePassword(password);
 
         var normalised = email.ToLowerInvariant();
-        var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalised);
-        if (existingUser != null)
+        if (await _context.Users.AnyAsync(u => u.Email.ToLower() == normalised))
             throw new InvalidOperationException("User with this email already exists");
 
         var user = new User
@@ -103,57 +142,80 @@ public class AuthService : IAuthService
             CreatedAt = DateTime.UtcNow,
             LastLoginAt = DateTime.UtcNow,
             IsActive = true,
+            // No mail server, so nobody could follow a verification link (as in the parent without SMTP).
+            EmailVerified = true,
+            // Unique in the database, so it can't be left blank.
+            ReferralCode = Guid.NewGuid().ToString("N")[..12].ToUpperInvariant(),
         };
-
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
-        _logger.LogInformation("New user registered: {Email}", email);
-
-        return new LoginResponse { Token = GenerateJwtToken(user), User = ToDto(user) };
+        _logger.LogInformation("New account registered: {UserId}", user.Id);
+        return ToResponse(user, GenerateJwtToken(user));
     }
 
-    public async Task<User?> GetUserByIdAsync(string userId)
-        => await _context.Users.FindAsync(userId);
+    public async Task<User?> GetUserByIdAsync(string userId) => await _context.Users.FindAsync(userId);
+
+    public async Task<LoginResponse?> IssueLoginForUserAsync(string userId)
+    {
+        var user = await _context.Users.FindAsync(userId);
+        if (user == null || !user.IsActive) return null;
+        return ToResponse(user, GenerateJwtToken(user));
+    }
+
+    public async Task RevokeSessionsAsync(string userId)
+    {
+        var user = await _context.Users.FindAsync(userId);
+        if (user == null) return;
+        user.TokenVersion++;
+        await _context.SaveChangesAsync();
+        _sessions.Invalidate(userId);
+    }
+
+    public async Task<bool> UpdateLanguageAsync(string userId, string language)
+    {
+        var user = await _context.Users.FindAsync(userId);
+        if (user == null) return false;
+        user.Language = language;
+        await _context.SaveChangesAsync();
+        return true;
+    }
 
     public string GenerateJwtToken(User user)
     {
         var jwtKey = _configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT key not configured");
-        var jwtIssuer = _configuration["Jwt:Issuer"] ?? "AgentHub";
-        var jwtAudience = _configuration["Jwt:Audience"] ?? "AgentHub";
+        var credentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)), SecurityAlgorithms.HmacSha256);
 
-        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
-        var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
-
-        var claims = new[]
+        var claims = new List<Claim>
         {
-            new Claim(JwtRegisteredClaimNames.Sub, user.Id),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email),
-            new Claim(JwtRegisteredClaimNames.Name, user.Name),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new(JwtRegisteredClaimNames.Sub, user.Id),
+            new(JwtRegisteredClaimNames.Email, user.Email),
+            new(JwtRegisteredClaimNames.Name, user.Name),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(UserSessionValidator.TokenVersionClaim, user.TokenVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)),
         };
+        // Re-checked against the database on every request (UserSessionValidator).
+        if (user.IsAdmin)
+            claims.Add(new Claim(ClaimTypes.Role, "Admin"));
 
-        var expiryDays = _configuration.GetValue<int?>("Jwt:ExpiryDays") ?? 30;
         var token = new JwtSecurityToken(
-            issuer: jwtIssuer,
-            audience: jwtAudience,
+            issuer: _configuration["Jwt:Issuer"] ?? "AgentHub",
+            audience: _configuration["Jwt:Audience"] ?? "AgentHub",
             claims: claims,
-            expires: DateTime.UtcNow.AddDays(expiryDays),
-            signingCredentials: credentials
-        );
-
+            expires: DateTime.UtcNow.AddDays(_configuration.GetValue<int?>("Jwt:ExpiryDays") ?? 30),
+            signingCredentials: credentials);
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
     /// <summary>
-    /// Validate a token for the purpose of REFRESHING it. Accepts an
-    /// already-expired token — as long as signature, issuer, and audience are
-    /// valid and it expired no longer ago than the grace window
-    /// (Jwt:RefreshGraceDays, default 14) — so a returning user is silently
-    /// re-authenticated instead of bounced to the sign-in page.
+    /// Validate a token for the purpose of REFRESHING it: accepts an expired one
+    /// whose signature, issuer and audience are valid and that expired no longer
+    /// ago than Jwt:RefreshGraceDays (default 14). The caller must still check the
+    /// user is active and that <paramref name="tokenVersion"/> is current.
     /// </summary>
-    public bool TryValidateForRefresh(string token, out string userId, out string error)
+    public bool TryValidateForRefresh(string token, out string userId, out int tokenVersion, out string error)
     {
         userId = string.Empty;
+        tokenVersion = 0;
         error = string.Empty;
 
         if (string.IsNullOrWhiteSpace(token))
@@ -163,22 +225,20 @@ public class AuthService : IAuthService
         }
 
         var jwtKey = _configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT key not configured");
-        var validationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidIssuer = _configuration["Jwt:Issuer"] ?? "AgentHub",
-            ValidAudience = _configuration["Jwt:Audience"] ?? "AgentHub",
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-            ValidateLifetime = false,   // the whole point: allow an expired token
-        };
-
         ClaimsPrincipal principal;
         SecurityToken validated;
         try
         {
-            principal = new JwtSecurityTokenHandler().ValidateToken(token, validationParameters, out validated);
+            principal = new JwtSecurityTokenHandler().ValidateToken(token, new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidIssuer = _configuration["Jwt:Issuer"] ?? "AgentHub",
+                ValidAudience = _configuration["Jwt:Audience"] ?? "AgentHub",
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+                ValidateLifetime = false,   // the whole point: allow an expired token
+            }, out validated);
         }
         catch
         {
@@ -208,18 +268,13 @@ public class AuthService : IAuthService
             return false;
         }
 
+        tokenVersion = UserSessionValidator.ReadTokenVersion(principal);
         return true;
     }
 
     public string GetCsrfSecret()
-        => _configuration["Jwt:Key"] + "-csrf";
-
-    private static UserDto ToDto(User user) => new()
     {
-        Id = user.Id,
-        Email = user.Email,
-        Name = user.Name,
-        ProfilePicture = user.ProfilePicture,
-        Language = user.Language
-    };
+        var key = _configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT key not configured");
+        return key + "-csrf";
+    }
 }

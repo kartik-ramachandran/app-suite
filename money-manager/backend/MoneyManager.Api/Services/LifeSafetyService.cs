@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using MoneyManager.Api.Services;
 
 namespace MoneyManager.Api.Services;
@@ -143,7 +143,7 @@ public class LifeSafetyService
 
         try
         {
-            var mod = await _ai.ModerateContentAsync(text);
+            var mod = await _ai.ModerateContentAsync(text, ct: ct);
             if (mod.IsFlagged)
             {
                 var cats = mod.FlaggedCategories;

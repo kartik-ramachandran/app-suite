@@ -69,15 +69,11 @@ public class UpcomingController : ControllerBase
         // fail the request.
         days = Math.Clamp(days, 1, 365);
 
-        await LifestyleTables.EnsureRemindableAsync(_db, _logger);
-
         var today = DateTime.UtcNow.Date;
         var horizon = today.AddDays(days);
         var items = new List<UpcomingItem>();
 
-        // These tables are created on demand by LifestyleTables and queried with
-        // raw SQL elsewhere in the codebase, so the same approach is used here
-        // rather than introducing EF entities that would need a migration.
+        // These tables have no EF entity (see SchemaStatements), so raw SQL.
         try
         {
             var bills = await _db.Database.SqlQuery<BillDue>($@"

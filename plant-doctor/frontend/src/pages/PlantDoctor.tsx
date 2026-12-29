@@ -1,9 +1,10 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import { compressImage } from '../utils/imageCompress'
+import { storedImageSrc } from '../utils/storedImage'
 import SnapButton from '../components/SnapButton'
 import ModuleVoiceChat from '../components/ModuleVoiceChat'
 import './snaptools.css'
@@ -11,7 +12,7 @@ import './snaptools.css'
 interface Plant {
   id: number; name: string; nickname?: string | null; species?: string | null
   health?: string | null; diagnosis?: string | null; light?: string | null
-  careTips?: string | null; waterEveryDays?: number | null; lastWatered?: string | null; imageData?: string | null
+  careTips?: string | null; waterEveryDays?: number | null; lastWatered?: string | null; imageData?: string | null; imageUrl?: string | null
 }
 
 function waterStatus(p: Plant): { label: string; due: boolean } {
@@ -29,7 +30,7 @@ export default function PlantDoctor() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Plant Doctor' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const [plants, setPlants] = useState<Plant[]>([])
   const [loading, setLoading] = useState(true)
@@ -93,7 +94,7 @@ export default function PlantDoctor() {
       </div>
 
       {loading ? (
-        <div className="st-empty"><span className="st-spin" style={{ borderTopColor: '#126f78' }} /> Loading…</div>
+        <div className="st-empty"><span className="st-spin" style={{ borderTopColor: 'var(--color-accent, #126f78)' }} /> Loading…</div>
       ) : plants.length === 0 ? (
         <div className="st-empty"><PhosphorIcon className="bi bi-flower2" /><p>No plants yet — snap your first one and I'll identify it and check its health.</p></div>
       ) : (
@@ -104,7 +105,7 @@ export default function PlantDoctor() {
             return (
               <div key={p.id} className="pl-card">
                 <div className="pl-img">
-                  {p.imageData ? <img src={p.imageData} alt={p.name} loading="lazy" /> : null}
+                  {storedImageSrc(p) ? <img src={storedImageSrc(p)} alt={p.name} loading="lazy" /> : null}
                   {p.health && p.health !== 'unknown' && <span className={`pl-health ${p.health}`}>{p.health.replace('-', ' ')}</span>}
                 </div>
                 <div className="pl-body">

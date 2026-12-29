@@ -88,8 +88,7 @@ Tailor to the guest count and budget. Be realistic.",
     {
         var raw = await _ai.CompleteTextAsync(system, user, max);
         var j = raw.Trim();
-        if (j.StartsWith("```")) j = string.Join("\n", j.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-        var s = j.IndexOf('{'); var e = j.LastIndexOf('}'); if (s >= 0 && e > s) j = j.Substring(s, e - s + 1);
+        j = LlmJson.ExtractJsonBlock(j);
         using var _ = JsonDocument.Parse(j);
         return j;
     }

@@ -650,7 +650,7 @@ public class BookParserService
             + "illegible write [illegible] rather than guessing it. If there is no "
             + "readable text at all, return nothing.",
             "Transcribe this page.",
-            maxTokens: 4000);
+            maxTokens: 4000, ct: ct);
 
         return CollapseWhitespace.Replace(text ?? string.Empty, "\n\n").Trim();
     }

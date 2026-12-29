@@ -29,7 +29,7 @@ public class DocumentExtractor
             ".pdf" => ExtractPdf(fileBytes, fromPage, toPage),
             ".docx" => ExtractDocx(fileBytes),
             ".md" or ".txt" => new ExtractedDocument(Encoding.UTF8.GetString(fileBytes), 1, new()),
-            _ => throw new InvalidOperationException("Unsupported file type — use PDF, DOCX, MD, or TXT."),
+            _ => throw new UserFacingException("Unsupported file type — use PDF, DOCX, MD, or TXT."),
         };
     }
 

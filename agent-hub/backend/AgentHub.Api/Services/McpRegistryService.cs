@@ -232,7 +232,8 @@ public class McpCatalogSyncHostedService : BackgroundService
                 var sync = scope.ServiceProvider.GetRequiredService<McpRegistryService>();
                 await sync.SyncAsync(stoppingToken);
             }
-            catch (OperationCanceledException) { return; }
+            // Only a shutdown ends the loop; an HTTP timeout is just a failed sync.
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "MCP catalogue sync failed; retrying tomorrow.");

@@ -37,10 +37,10 @@ public class JobsController : ControllerBase
     private string GetUserId() => User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
 
     [HttpGet]
-    public async Task<ActionResult> GetJobs()
+    public async Task<ActionResult> GetJobs([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetUserId();
-        var jobs = await _context.ScheduledJobs
+        var jobs = await _context.ScheduledJobs.AsNoTracking()
             .Where(j => j.UserId == userId)
             .OrderByDescending(j => j.CreatedAt)
             .Select(j => new {
@@ -48,6 +48,7 @@ public class JobsController : ControllerBase
                 j.DayOfWeek, j.DayOfMonth, j.NextRunAt, j.LastRunAt,
                 j.LastRunStatus, j.DeliverToEmail, j.IsActive, j.CreatedAt, j.Input
             })
+            .Page(skip, take)
             .ToListAsync();
         return Ok(jobs);
     }
@@ -143,6 +144,7 @@ public class JobsController : ControllerBase
 
         try
         {
+            // The run is recorded (and emailed), so leaving the page must not cancel it.
             string result;
             if (job.AgentType == "chain" && job.ChainId.HasValue)
             {
@@ -194,7 +196,7 @@ public class JobsController : ControllerBase
             run.ErrorMessage = ex.Message;
             job.LastRunStatus = "failed";
             await _context.SaveChangesAsync();
-            return StatusCode(500, new { status = "failed", message = ex.Message });
+            return StatusCode(500, new { status = "failed", message = ClientErrors.Message(ex, "Please try again in a moment.") });
         }
     }
 }

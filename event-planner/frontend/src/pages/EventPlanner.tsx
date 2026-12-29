@@ -1,6 +1,6 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import ExportButtons from '../components/ExportButtons'
 import api from '../services/api'
@@ -18,7 +18,7 @@ interface Plan {
 export default function EventPlanner() {
   const { setBreadcrumbs } = useLayoutControls()
   const { stageProps } = useFieldView('event-planner')
-  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Event Planner' }]); return () => setBreadcrumbs([]) }, [])
+  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Event Planner' }]); return () => setBreadcrumbs([]) }, [setBreadcrumbs])
 
   const [eventType, setEventType] = useState('')
   const [date, setDate] = useState('')

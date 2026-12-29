@@ -35,7 +35,7 @@ public class MediaController : ControllerBase
             var userPrompt = BuildImagePromptUserMessage(request);
 
             // Use QuickRefineAsync with system prompt as refinement instruction
-            var generatedPrompt = await _aiService.QuickRefineAsync(userPrompt, systemPrompt);
+            var generatedPrompt = await _aiService.QuickRefineAsync(userPrompt, systemPrompt, ct: HttpContext.RequestAborted);
 
             return Ok(new { prompt = generatedPrompt });
         }
@@ -54,7 +54,7 @@ public class MediaController : ControllerBase
             var systemPrompt = GetVideoScriptSystemPrompt(request.VideoType);
             var userPrompt = BuildVideoScriptUserMessage(request);
 
-            var script = await _aiService.QuickRefineAsync(userPrompt, systemPrompt);
+            var script = await _aiService.QuickRefineAsync(userPrompt, systemPrompt, ct: HttpContext.RequestAborted);
 
             return Ok(new { script });
         }
@@ -77,7 +77,7 @@ public class MediaController : ControllerBase
 
         try
         {
-            // Transcribe audio using OpenAI Whisper
+            // Transcribe audio (OpenAI Whisper via the provider layer)
             var transcript = await TranscribeAudio(audio);
 
             // Enhance transcript into a prompt
@@ -106,7 +106,7 @@ public class MediaController : ControllerBase
         {
             var systemPrompt = BuildEnhanceTranscriptSystemPrompt(request.SelectedGoals);
             var userMessage = BuildEnhanceTranscriptUserMessage(request);
-            var enhancedPrompt = await _aiService.QuickRefineAsync(userMessage, systemPrompt);
+            var enhancedPrompt = await _aiService.QuickRefineAsync(userMessage, systemPrompt, ct: HttpContext.RequestAborted);
             return Ok(new { enhancedPrompt });
         }
         catch (Exception ex)
@@ -285,36 +285,14 @@ Return ONLY the optimized prompt, nothing else.",
         return sb.ToString();
     }
 
+    /// <summary>Speech to text through the provider layer (OpenAI Whisper today; others report NotSupported).</summary>
     private async Task<string> TranscribeAudio(IFormFile audio)
     {
-        var openAIKey = _configuration["OpenAI:ApiKey"];
-        if (string.IsNullOrEmpty(openAIKey))
-        {
-            throw new InvalidOperationException("OpenAI API key not configured");
-        }
-
-        using var httpClient = new HttpClient();
-        httpClient.DefaultRequestHeaders.Add("Authorization", $"Bearer {openAIKey}");
-
-        using var content = new MultipartFormDataContent();
-        using var audioStream = audio.OpenReadStream();
-        using var streamContent = new StreamContent(audioStream);
-        
-        content.Add(streamContent, "file", audio.FileName);
-        content.Add(new StringContent("whisper-1"), "model");
-
-        var response = await httpClient.PostAsync("https://api.openai.com/v1/audio/transcriptions", content);
-        
-        if (!response.IsSuccessStatusCode)
-        {
-            var error = await response.Content.ReadAsStringAsync();
-            _logger.LogError($"Whisper API error: {error}");
-            throw new Exception("Failed to transcribe audio");
-        }
-
-        var result = await response.Content.ReadAsStringAsync();
-        var json = System.Text.Json.JsonDocument.Parse(result);
-        return json.RootElement.GetProperty("text").GetString() ?? "";
+        // Buffer so a failed provider attempt can be retried from the start.
+        await using var buffer = new MemoryStream();
+        await audio.CopyToAsync(buffer, HttpContext.RequestAborted);
+        buffer.Position = 0;
+        return await _aiService.TranscribeAudioAsync(buffer, audio.FileName, ct: HttpContext.RequestAborted);
     }
 
     private async Task<string> EnhanceTranscriptToPrompt(string transcript)
@@ -332,7 +310,7 @@ Keep the user's original meaning but make it more polished and effective.";
 
         var userMessage = $"Transform this voice transcript into a well-structured prompt:\n\n{transcript}";
 
-        return await _aiService.QuickRefineAsync(userMessage, systemPrompt);
+        return await _aiService.QuickRefineAsync(userMessage, systemPrompt, ct: HttpContext.RequestAborted);
     }
 }
 

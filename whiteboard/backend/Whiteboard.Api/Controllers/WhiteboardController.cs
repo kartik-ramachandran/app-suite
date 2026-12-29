@@ -29,23 +29,6 @@ public class WhiteboardController : ControllerBase
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
-    private static bool _ensured;
-    private async Task EnsureAsync()
-    {
-        if (_ensured) return;
-        try
-        {
-            var sqlite = _db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) ?? false;
-            var pk = sqlite ? "INTEGER PRIMARY KEY AUTOINCREMENT" : "SERIAL PRIMARY KEY";
-            await _db.Database.ExecuteSqlRawAsync($@"CREATE TABLE IF NOT EXISTS ""WhiteboardSessions"" (
-                ""Id"" {pk}, ""UserId"" TEXT NOT NULL, ""Title"" TEXT, ""Markdown"" TEXT,
-                ""ActionItems"" TEXT, ""Decisions"" TEXT, ""CreatedAt"" TEXT)");
-            await _db.Database.ExecuteSqlRawAsync(@"CREATE INDEX IF NOT EXISTS ""IX_WhiteboardSessions_UserId"" ON ""WhiteboardSessions"" (""UserId"", ""Id"")");
-            _ensured = true;
-        }
-        catch (Exception ex) { _logger.LogWarning(ex, "EnsureWhiteboardSessions failed"); }
-    }
-
     [HttpPost("extract")]
     [EnableRateLimiting("ai-generation")]
     public async Task<IActionResult> Extract([FromBody] WhiteboardRequest req)
@@ -53,7 +36,6 @@ public class WhiteboardController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.ImageData)) return BadRequest(new { message = "Add a photo of the whiteboard or notes." });
         if (req.ImageData.Length > 4_000_000) return BadRequest(new { message = "That photo is too large — try a smaller capture." });
         if (!_vision.IsAvailable) return StatusCode(503, new { message = "Image analysis is not available right now." });
-        await EnsureAsync();
 
         try
         {
@@ -70,9 +52,7 @@ If there is no readable content, return {""error"":""empty""}.",
                 "Digitize this whiteboard / notes into structured markdown.", 2500);
 
             var json = raw.Trim();
-            if (json.StartsWith("```")) json = string.Join("\n", json.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-            var s = json.IndexOf('{'); var e = json.LastIndexOf('}');
-            if (s >= 0 && e > s) json = json.Substring(s, e - s + 1);
+            json = LlmJson.ExtractJsonBlock(json);
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
             if (r.TryGetProperty("error", out var er) && er.GetString() == "empty")
@@ -94,13 +74,13 @@ If there is no readable content, return {""error"":""empty""}.",
                 var now = DateTime.UtcNow.ToString("o");
                 var actionsJson = JsonSerializer.Serialize(actions);
                 var decisionsJson = JsonSerializer.Serialize(decisions);
-                await _db.Database.ExecuteSqlInterpolatedAsync($@"
+                savedId = (await _db.Database.SqlQuery<int>($@"
                     INSERT INTO ""WhiteboardSessions"" (""UserId"", ""Title"", ""Markdown"", ""ActionItems"", ""Decisions"", ""CreatedAt"")
-                    VALUES ({UserId}, {title}, {markdown}, {actionsJson}, {decisionsJson}, {now})");
+                    VALUES ({UserId}, {title}, {markdown}, {actionsJson}, {decisionsJson}, {now})
+                    RETURNING ""Id"" AS ""Value""").ToListAsync()).FirstOrDefault();
                 await _db.Database.ExecuteSqlInterpolatedAsync($@"
                     DELETE FROM ""WhiteboardSessions"" WHERE ""UserId""={UserId} AND ""Id"" NOT IN (
                         SELECT ""Id"" FROM ""WhiteboardSessions"" WHERE ""UserId""={UserId} ORDER BY ""Id"" DESC LIMIT 10)");
-                savedId = (await _db.Database.SqlQuery<int>($@"SELECT ""Id"" AS ""Value"" FROM ""WhiteboardSessions"" WHERE ""UserId""={UserId} ORDER BY ""Id"" DESC LIMIT 1").ToListAsync()).FirstOrDefault();
             }
             catch (Exception ex) { _logger.LogWarning(ex, "Whiteboard save failed"); }
 
@@ -117,7 +97,6 @@ If there is no readable content, return {""error"":""empty""}.",
     [HttpGet("history")]
     public async Task<IActionResult> History()
     {
-        await EnsureAsync();
         var rows = await _db.Database.SqlQuery<HistoryRow>($@"
             SELECT ""Id"", ""Title"", ""CreatedAt"" FROM ""WhiteboardSessions""
             WHERE ""UserId""={UserId} ORDER BY ""Id"" DESC LIMIT 10").ToListAsync();
@@ -127,7 +106,6 @@ If there is no readable content, return {""error"":""empty""}.",
     [HttpGet("history/{id:int}")]
     public async Task<IActionResult> Get(int id)
     {
-        await EnsureAsync();
         var row = (await _db.Database.SqlQuery<FullRow>($@"
             SELECT ""Id"", ""Title"", ""Markdown"", ""ActionItems"", ""Decisions"", ""CreatedAt""
             FROM ""WhiteboardSessions"" WHERE ""Id""={id} AND ""UserId""={UserId}").ToListAsync()).FirstOrDefault();
@@ -144,7 +122,6 @@ If there is no readable content, return {""error"":""empty""}.",
     [HttpDelete("history/{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        await EnsureAsync();
         await _db.Database.ExecuteSqlInterpolatedAsync($@"DELETE FROM ""WhiteboardSessions"" WHERE ""Id""={id} AND ""UserId""={UserId}");
         return Ok(new { message = "Removed." });
     }

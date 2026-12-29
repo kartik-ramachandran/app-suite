@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 
 namespace SignatureStudio.Api;
 
@@ -83,10 +82,10 @@ public static class BusinessCards
         try { root = JsonNode.Parse(text[start..(end + 1)]); } catch (JsonException) { return (list, "The AI's answer wasn't in the expected shape."); }
         foreach (var o in root?["options"]?.AsArray() ?? [])
         {
-            var front = SanitizeSvg(o?["front"]?.GetValue<string>());
+            var front = Markup.CleanSvg(o?["front"]?.GetValue<string>());
             if (front is null) continue;
             string? back = null;
-            if (o?["back"] is JsonValue bv && bv.TryGetValue<string>(out var b)) back = SanitizeSvg(b);
+            if (o?["back"] is JsonValue bv && bv.TryGetValue<string>(out var b)) back = Markup.CleanSvg(b);
             list.Add(new CardOption(Guid.NewGuid().ToString("n")[..12], o?["name"]?.GetValue<string>() ?? "Business card",
                 o?["style"]?.GetValue<string>() ?? "", front, back, req.Size == "eu" ? "eu" : "us"));
         }
@@ -95,30 +94,6 @@ public static class BusinessCards
 
     public static (string[] First, string[] Second) SplitLayouts() =>
         (Layouts.Take(Layouts.Length / 2).ToArray(), Layouts.Skip(Layouts.Length / 2).ToArray());
-
-    /// <summary>
-    /// Keeps a card to plain drawing: no scripts, foreign content, styles,
-    /// event handlers or outside links. (The page also shows cards as images,
-    /// where nothing in an SVG can run.)
-    /// </summary>
-    public static string? SanitizeSvg(string? svg)
-    {
-        if (string.IsNullOrWhiteSpace(svg)) return null;
-        var s = svg.Trim();
-        var open = s.IndexOf("<svg", StringComparison.OrdinalIgnoreCase);
-        var close = s.LastIndexOf("</svg>", StringComparison.OrdinalIgnoreCase);
-        if (open < 0 || close < open) return null;
-        s = s[open..(close + 6)];
-        const string Blocked = "script|style|foreignObject|iframe|object|embed|link|meta|a|animate|animateTransform|animateMotion|set|use|filter|feImage";
-        s = Regex.Replace(s, $@"<\s*({Blocked})\b[^>]*>[\s\S]*?<\s*/\s*\1\s*>", "", RegexOptions.IgnoreCase);
-        s = Regex.Replace(s, $@"<\s*/?\s*({Blocked})\b[^>]*>", "", RegexOptions.IgnoreCase);
-        s = Regex.Replace(s, @"\s+on[a-z]+\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)", "", RegexOptions.IgnoreCase);
-        // Images and links may only point at the uploaded picture or inside the card.
-        s = Regex.Replace(s, @"(xlink:href|href)\s*=\s*([""'])(?!\{\{IMAGE\}\}|#|data:image/(png|jpeg|gif|webp);)[^""']*\2", "$1=$2#$2", RegexOptions.IgnoreCase);
-        s = Regex.Replace(s, @"url\(\s*['""]?(?!#)[^)]*\)", "none", RegexOptions.IgnoreCase);
-        if (!s.Contains("xmlns=", StringComparison.Ordinal)) s = s.Replace("<svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"");
-        return s;
-    }
 
     /// <summary>The person's details as JSON facts, leaving out anything empty.</summary>
     public static JsonObject FactsOf(SignatureDetails d)

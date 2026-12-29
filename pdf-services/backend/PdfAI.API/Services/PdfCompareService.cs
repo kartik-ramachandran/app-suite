@@ -184,7 +184,7 @@ public class PdfCompareService
     private static SKBitmap DecodeBitmap(byte[] pngBytes)
     {
         using var data = SKData.CreateCopy(pngBytes);
-        return SKBitmap.Decode(data) ?? throw new InvalidOperationException("Could not decode rendered page image.");
+        return SKBitmap.Decode(data) ?? throw new UserFacingException("Could not decode rendered page image.");
     }
 
     private static SKBitmap NormalizeBitmap(SKBitmap source, int width, int height)

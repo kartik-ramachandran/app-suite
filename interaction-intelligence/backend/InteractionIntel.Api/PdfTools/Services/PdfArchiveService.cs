@@ -28,7 +28,7 @@ public class PdfArchiveService
         bool IsEncrypted, int PageCount, string PdfVersion, List<string> Warnings, string Note);
 
     /// <summary>Convert to PDF/A-2b (default) or PDF/A-3b using Ghostscript.</summary>
-    public async Task<byte[]> ConvertToPdfAAsync(byte[] pdfBytes, string level = "2b")
+    public async Task<byte[]> ConvertToPdfAAsync(byte[] pdfBytes, string level = "2b", CancellationToken cancellationToken = default)
     {
         var pdfaPart = level.StartsWith('3') ? "3" : "2";
         var gs = GhostscriptPath();
@@ -45,13 +45,15 @@ public class PdfArchiveService
 
             // -dSAFER blocks file reads outside the invocation set, so the ICC
             // profile referenced by PDFA_def.ps must be explicitly permitted.
-            var permitIcc = iccPath != null ? $"\"--permit-file-read={iccPath}\" " : "";
-            var args =
-                $"-dPDFA={pdfaPart} -dBATCH -dNOPAUSE -dNOOUTERSAVE -dSAFER {permitIcc}" +
-                "-sColorConversionStrategy=RGB -sDEVICE=pdfwrite -dPDFACompatibilityPolicy=1 " +
-                $"-sOutputFile=\"{outputPath}\" \"{defPath}\" \"{inputPath}\"";
+            var args = new List<string> { $"-dPDFA={pdfaPart}", "-dBATCH", "-dNOPAUSE", "-dNOOUTERSAVE", "-dSAFER" };
+            if (iccPath != null) args.Add($"--permit-file-read={iccPath}");
+            args.AddRange(new[]
+            {
+                "-sColorConversionStrategy=RGB", "-sDEVICE=pdfwrite", "-dPDFACompatibilityPolicy=1",
+                $"-sOutputFile={outputPath}", defPath, inputPath,
+            });
 
-            await RunToolAsync(gs, args);
+            await RunToolAsync(gs, args, cancellationToken);
 
             if (!File.Exists(outputPath))
                 throw new InvalidOperationException("PDF/A conversion produced no output.");
@@ -76,7 +78,7 @@ public class PdfArchiveService
         PdfDocument document;
         try
         {
-            document = PdfReader.Open(stream, PdfDocumentOpenMode.ReadOnly);
+            document = PdfReader.Open(stream, PdfDocumentOpenMode.Import);
         }
         catch (PdfReaderException)
         {
@@ -192,26 +194,15 @@ public class PdfArchiveService
         return (content, iccFound);
     }
 
-    private static async Task RunToolAsync(string executable, string arguments)
+    private static async Task RunToolAsync(string executable, IEnumerable<string> arguments, CancellationToken cancellationToken)
     {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = executable,
-            Arguments = arguments,
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-        };
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException($"Could not start {executable}.");
-        var stderr = await process.StandardError.ReadToEndAsync();
-        var stdout = await process.StandardOutput.ReadToEndAsync();
-        await process.WaitForExitAsync();
-
-        if (process.ExitCode != 0)
+        var result = await InteractionIntel.Api.Services.ProcessRunner.RunAsync(
+            executable, arguments, TimeSpan.FromMinutes(5), cancellationToken);
+        if (result.TimedOut)
+            throw new TimeoutException("Ghostscript did not finish within 5 minutes.");
+        if (result.ExitCode != 0)
             throw new InvalidOperationException(
-                $"{executable} failed with exit code {process.ExitCode}. {Truncate(stderr + stdout, 600)}");
+                $"{Path.GetFileName(executable)} failed with exit code {result.ExitCode}. {Truncate(result.StdErr + result.StdOut, 600)}");
     }
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";

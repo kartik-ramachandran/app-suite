@@ -1,6 +1,6 @@
+using SignatureStudio.Api.Middleware;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using SignatureStudio.Api;
 
 // Signature Studio: email signatures and business cards designed by AI from
@@ -15,11 +15,32 @@ using SignatureStudio.Api;
 //   GET    /api/status                is an AI service set up?
 
 var builder = WebApplication.CreateBuilder(args);
+
+// appsettings.example.json (committed) supplies the defaults; appsettings.json
+// (git-ignored, optional) and environment variables override it.
+builder.Configuration.Sources.Insert(0, new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
+{
+    Path = "appsettings.example.json", Optional = true, ReloadOnChange = false,
+});
 builder.Services.AddSingleton<AiClient>();
 builder.Services.AddSingleton<ShortlistStore>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 8 * 1024 * 1024);
 var app = builder.Build();
+
+// No sign-in here, so by default it only answers its own pages on this machine
+// (Middleware/LocalMode.cs; LocalMode:Enabled defaults to true).
+app.UseLocalModeGuard();
+app.UseJsonExceptionHandler();
+app.UseBaselineSecurityHeaders(app.Environment);
+
+// A release build (launcher/scripts/build-apps.mjs) puts the built screens in
+// wwwroot, so one process serves API + screens.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
 
 app.MapGet("/api/status", (AiClient ai) => new { aiReady = ai.IsConfigured });
 
@@ -37,7 +58,7 @@ app.MapPost("/api/signatures/generate", async (GenerateRequest req, AiClient ai,
     var results = await Task.WhenAll(batches.Select(async t =>
     {
         try { return await t; }
-        catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning(ex, "A batch of designs failed"); return (Options: new List<SignatureOption>(), Error: ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning(ex, "A batch of designs failed"); return (Options: new List<SignatureOption>(), Error: (ex as AiUnavailableException)?.Message); }
     }));
     var options = results.SelectMany(r => r.Options).ToList();
     if (options.Count == 0)
@@ -58,7 +79,7 @@ app.MapPost("/api/cards/generate", async (CardRequest req, AiClient ai, ILogger<
     var results = await Task.WhenAll(batches.Select(async t =>
     {
         try { return await t; }
-        catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning(ex, "A batch of cards failed"); return (Options: new List<CardOption>(), Error: ex.Message); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { log.LogWarning(ex, "A batch of cards failed"); return (Options: new List<CardOption>(), Error: (ex as AiUnavailableException)?.Message); }
     }));
     var options = results.SelectMany(r => r.Options).ToList();
     if (options.Count == 0)
@@ -69,16 +90,22 @@ app.MapPost("/api/cards/generate", async (CardRequest req, AiClient ai, ILogger<
 app.MapGet("/api/shortlist", (ShortlistStore store) => store.All());
 app.MapPost("/api/shortlist", (SavedSignature sig, ShortlistStore store) =>
 {
+    if (string.IsNullOrWhiteSpace(sig.Name)) return Results.BadRequest(new { error = "Give it a name first." });
+    // The picture is placed inside the markup, so it may only be a real picture.
+    sig = sig with { ImageDataUrl = AiClient.Picture.FromDataUrl(sig.ImageDataUrl)?.DataUrl };
     if (sig.Kind == "card")
     {
-        var front = BusinessCards.SanitizeSvg(sig.Html);
+        var front = Markup.CleanSvg(sig.Html);
         if (front is null) return Results.BadRequest(new { error = "Nothing to save." });
-        return Results.Ok(store.Add(sig with { Html = front, Back = BusinessCards.SanitizeSvg(sig.Back), Size = sig.Size == "eu" ? "eu" : "us" }));
+        return Results.Ok(store.Add(sig with { Html = front, Back = Markup.CleanSvg(sig.Back), Size = sig.Size == "eu" ? "eu" : "us" }));
     }
     if (string.IsNullOrWhiteSpace(sig.Html)) return Results.BadRequest(new { error = "Nothing to save." });
-    return Results.Ok(store.Add(sig with { Kind = "signature", Html = Sanitize(sig.Html), Back = null }));
+    return Results.Ok(store.Add(sig with { Kind = "signature", Html = Markup.CleanHtml(sig.Html), Back = null }));
 });
 app.MapDelete("/api/shortlist/{id}", (string id, ShortlistStore store) => store.Remove(id) ? Results.NoContent() : Results.NotFound());
+
+if (!app.Environment.IsDevelopment())
+    app.MapFallbackToFile("index.html");
 
 app.Run();
 
@@ -130,22 +157,9 @@ static async Task<(List<SignatureOption> Options, string? Error)> GenerateBatch(
     {
         var html = o?["html"]?.GetValue<string>();
         if (string.IsNullOrWhiteSpace(html)) continue;
-        list.Add(new SignatureOption(Guid.NewGuid().ToString("n")[..12], o?["name"]?.GetValue<string>() ?? "Signature", o?["style"]?.GetValue<string>() ?? "", Sanitize(html)));
+        list.Add(new SignatureOption(Guid.NewGuid().ToString("n")[..12], o?["name"]?.GetValue<string>() ?? "Signature", o?["style"]?.GetValue<string>() ?? "", Markup.CleanHtml(html)));
     }
     return (list, list.Count == 0 ? "No designs came back." : null);
-}
-
-// What the AI returns is shown in the page and pasted into email: keep it to
-// plain markup. (The page also previews it in a sandboxed frame.)
-static string Sanitize(string html)
-{
-    const string Blocked = "script|style|iframe|object|embed|link|meta|base|form|input|button|textarea|select|svg|math|noscript|template";
-    // Whole blocks first (tag, contents and closing tag), then any stray opening or closing tags.
-    html = Regex.Replace(html, $@"<\s*({Blocked})\b[^>]*>[\s\S]*?<\s*/\s*\1\s*>", "", RegexOptions.IgnoreCase);
-    html = Regex.Replace(html, $@"<\s*/?\s*({Blocked})\b[^>]*>", "", RegexOptions.IgnoreCase);
-    html = Regex.Replace(html, @"\s+on[a-z]+\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)", "", RegexOptions.IgnoreCase);
-    html = Regex.Replace(html, @"(href|src)\s*=\s*([""'])\s*(javascript|vbscript|data:text)[^""']*\2", "$1=$2#$2", RegexOptions.IgnoreCase);
-    return html.Trim();
 }
 
 public partial class Program

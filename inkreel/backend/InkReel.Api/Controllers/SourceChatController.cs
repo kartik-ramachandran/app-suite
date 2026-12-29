@@ -14,6 +14,7 @@ using YoutubeExplode.Videos;
 using YoutubeExplode.Videos.ClosedCaptions;
 using InkReel.Api.Data;
 using InkReel.Api.Services;
+using InkReel.Api.Services.Security;
 
 namespace InkReel.Api.Controllers;
 
@@ -51,12 +52,14 @@ public class SourceChatController : ControllerBase
 
     private readonly AppDbContext _db;
     private readonly IConfiguration _config;
+    private readonly IHttpClientFactory _http;
     private readonly ILogger<SourceChatController> _logger;
 
-    public SourceChatController(AppDbContext db, IConfiguration config, ILogger<SourceChatController> logger)
+    public SourceChatController(AppDbContext db, IConfiguration config, IHttpClientFactory http, ILogger<SourceChatController> logger)
     {
         _db = db;
         _config = config;
+        _http = http;
         _logger = logger;
     }
 
@@ -111,10 +114,10 @@ public class SourceChatController : ControllerBase
                 ".pdf" => ReadPdf(stream),
                 ".docx" => ReadDocx(stream),
                 ".txt" or ".md" or ".markdown" or ".csv" => new() { (Encoding.UTF8.GetString(stream.ToArray()), null) },
-                _ => throw new NotSupportedException("Use a PDF, Word (.docx), text or Markdown file."),
+                _ => throw new UserFacingException("Use a PDF, Word (.docx), text or Markdown file."),
             };
         }
-        catch (NotSupportedException ex) { return BadRequest(new { error = ex.Message }); }
+        catch (UserFacingException ex) { return BadRequest(new { error = ex.Message }); }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not read uploaded source {Name}", file.FileName);
@@ -133,6 +136,7 @@ public class SourceChatController : ControllerBase
 
     /// <summary>Paste a YouTube link: its captions become the source.</summary>
     [HttpPost("youtube")]
+    [EnableRateLimiting("ai-generation")]
     public async Task<IActionResult> AddYouTube([FromBody] YouTubeRequest req, CancellationToken ct)
     {
         var url = req?.Url?.Trim() ?? "";
@@ -144,7 +148,8 @@ public class SourceChatController : ControllerBase
 
         try
         {
-            var yt = new YoutubeClient();
+            // The guarded client: whatever YouTube redirects or points to, it only connects to public addresses.
+            var yt = new YoutubeClient(_http.CreateClient(OutboundHttp.ClientName));
             var video = await yt.Videos.GetAsync(videoId, ct);
             var manifest = await yt.Videos.ClosedCaptions.GetManifestAsync(videoId, ct);
             if (manifest.Tracks.Count == 0)

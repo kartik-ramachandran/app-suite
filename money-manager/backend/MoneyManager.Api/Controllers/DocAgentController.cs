@@ -1,18 +1,15 @@
-using Azure;
-using Azure.AI.OpenAI;
-using DocumentFormat.OpenXml.Packaging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using OpenAI.Chat;
 using MoneyManager.Api.Data;
+using MoneyManager.Api.Data.Repositories;
 using MoneyManager.Api.Services;
+using MoneyManager.Api.Services.Chat;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using UglyToad.PdfPig;
 
 namespace MoneyManager.Api.Controllers;
 
@@ -21,10 +18,11 @@ namespace MoneyManager.Api.Controllers;
 [Route("api/docagent")]
 public class DocAgentController : ControllerBase
 {
-    private readonly IConfiguration _configuration;
     private readonly ILogger<DocAgentController> _logger;
-    private readonly IHttpClientFactory _http;
+    private readonly AttachmentExtractor _attachments;
     private readonly PromptDbContext _db;
+    private readonly IAIService _ai;
+    private readonly MoneyManager.Api.Services.Security.SignedMediaUrls _media;
 
     private static readonly HashSet<string> AllowedMime = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -120,11 +118,13 @@ public class DocAgentController : ControllerBase
             """
     };
 
-    public DocAgentController(IConfiguration configuration, ILogger<DocAgentController> logger, IHttpClientFactory http, PromptDbContext db)
+    public DocAgentController(ILogger<DocAgentController> logger, AttachmentExtractor attachments, PromptDbContext db, IAIService ai,
+        MoneyManager.Api.Services.Security.SignedMediaUrls media)
     {
-        _configuration = configuration;
+        _media = media;
+        _ai = ai;
         _logger = logger;
-        _http = http;
+        _attachments = attachments;
         _db = db;
     }
 
@@ -132,7 +132,7 @@ public class DocAgentController : ControllerBase
 
     [HttpPost("analyse")]
     [RequestSizeLimit(104_857_600)] // 100 MB total
-    public async Task Analyse([FromForm] string analysisType, [FromForm] string? cloudUrl, IFormFileCollection files)
+    public async Task Analyse([FromForm] string analysisType, [FromForm] string? cloudUrl, IFormFileCollection files, CancellationToken ct)
     {
         Response.ContentType = "text/event-stream";
         Response.Headers["Cache-Control"] = "no-cache";
@@ -143,7 +143,7 @@ public class DocAgentController : ControllerBase
         async Task Send(string eventName, object data)
         {
             await writer.WriteAsync($"event: {eventName}\ndata: {JsonSerializer.Serialize(data)}\n\n");
-            await writer.FlushAsync();
+            await writer.FlushAsync(ct);
         }
 
         try
@@ -166,8 +166,8 @@ public class DocAgentController : ControllerBase
             var type = AnalysisSystemPrompts.ContainsKey(analysisType) ? analysisType : "general";
             var systemPrompt = AnalysisSystemPrompts[type];
 
-            var contentParts = new List<ChatMessageContentPart>();
-            contentParts.Add(ChatMessageContentPart.CreateTextPart(
+            var contentParts = new List<AiPart>();
+            contentParts.Add(AiPart.FromText(
                 "Please analyse the document(s) I am providing and give me a detailed, structured report."));
 
             int loaded = 0;
@@ -176,10 +176,10 @@ public class DocAgentController : ControllerBase
             if (hasCloud)
             {
                 await Send("progress", new { message = "Fetching cloud document…" });
-                var (cloudText, cloudLabel) = await FetchCloudUrlAsync(cloudUrl!);
+                var (cloudText, cloudLabel) = await _attachments.FetchCloudAsync(cloudUrl!, ct);
                 if (!string.IsNullOrWhiteSpace(cloudText))
                 {
-                    contentParts.Add(ChatMessageContentPart.CreateTextPart(
+                    contentParts.Add(AiPart.FromText(
                         $"[Cloud document: {cloudLabel}]\n{cloudText[..Math.Min(cloudText.Length, 24_000)]}"));
                     loaded++;
                     await Send("progress", new { message = $"Loaded {cloudLabel}" });
@@ -207,7 +207,7 @@ public class DocAgentController : ControllerBase
                 }
 
                 using var ms = new MemoryStream();
-                await file.CopyToAsync(ms);
+                await file.CopyToAsync(ms, ct);
                 var bytes = ms.ToArray();
                 // bytes live in RAM only — never written to disk or DB
 
@@ -216,15 +216,17 @@ public class DocAgentController : ControllerBase
                 if (mime.StartsWith("image/"))
                 {
                     // Image → send straight to Azure Vision
-                    contentParts.Add(ChatMessageContentPart.CreateImagePart(
-                        BinaryData.FromBytes(bytes), mime));
+                    contentParts.Add(AiPart.Image(bytes, mime));
                 }
                 else if (mime == "application/pdf")
                 {
                     // PDF → PdfPig per page
                     // Text pages → text part
                     // Image-only pages → extract embedded images → Azure Vision
-                    ExtractPdf(bytes, file.FileName, contentParts);
+                    var (text, images) = _attachments.ExtractPdf(bytes, file.FileName);
+                    contentParts.AddRange(images.Select(i => AiPart.Image(i.Bytes, i.Mime)));
+                    if (!string.IsNullOrWhiteSpace(text))
+                        contentParts.Add(AiPart.FromText($"[PDF: {file.FileName}]\n{text.Trim()}"));
                 }
                 else if (mime == "text/plain")
                 {
@@ -235,14 +237,17 @@ public class DocAgentController : ControllerBase
                         await Send("warning", new { message = $"'{file.FileName}' is empty." });
                         continue;
                     }
-                    contentParts.Add(ChatMessageContentPart.CreateTextPart(
+                    contentParts.Add(AiPart.FromText(
                         $"[Text file: {file.FileName}]\n{text}"));
                 }
                 else if (mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                       || mime == "application/msword")
                 {
                     // DOCX → OpenXml: extract text + embedded images
-                    ExtractDocx(bytes, file.FileName, contentParts);
+                    var (text, images) = _attachments.ExtractDocx(bytes, file.FileName);
+                    if (!string.IsNullOrWhiteSpace(text))
+                        contentParts.Add(AiPart.FromText($"[Word document: {file.FileName}]\n{text}"));
+                    contentParts.AddRange(images.Select(i => AiPart.Image(i.Bytes, i.Mime)));
                 }
 
                 if (contentParts.Count > partsBefore)
@@ -262,10 +267,10 @@ public class DocAgentController : ControllerBase
                 return;
             }
 
-            await Send("progress", new { message = $"Analysing {loaded} document(s) with Azure OpenAI…" });
+            await Send("progress", new { message = $"Analysing {loaded} document(s)…" });
 
             var sb = new StringBuilder();
-            await StreamAzureOpenAI(systemPrompt, contentParts, Send, sb);
+            await StreamAnalysisAsync(systemPrompt, contentParts, Send, sb, ct);
 
             if (sb.Length > 0)
             {
@@ -277,12 +282,13 @@ public class DocAgentController : ControllerBase
 
             await Send("done", new { totalLength = sb.Length });
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { /* client disconnected */ }
         catch (Exception ex)
         {
             _logger.LogError(ex, "DocAgent analysis failed");
-            var detail = ex is Azure.RequestFailedException rfe
-                ? $"Azure OpenAI error ({rfe.Status}): {rfe.Message.Split('\n')[0]}"
-                : ex.Message.Length < 200 ? ex.Message : "Analysis failed. Please try again.";
+            var detail = ex is System.ClientModel.ClientResultException cre
+                ? $"The AI provider returned an error ({cre.Status}). Please try again."
+                : MoneyManager.Api.Services.ClientErrors.Message(ex, "Analysis failed. Please try again.");
             await Send("error", new { message = detail });
         }
     }
@@ -293,46 +299,42 @@ public class DocAgentController : ControllerBase
     private static readonly string[] ReceiptCategories =
         { "groceries", "dining", "transport", "fuel", "utilities", "shopping", "health", "entertainment", "travel", "office", "other" };
 
-    private static bool _receiptsTableEnsured;
-
-    private async Task EnsureReceiptsTableAsync()
-    {
-        if (_receiptsTableEnsured) return;
-        try
-        {
-            var isSqlite = _db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) ?? false;
-            var pk = isSqlite ? "INTEGER PRIMARY KEY AUTOINCREMENT" : "SERIAL PRIMARY KEY";
-            await _db.Database.ExecuteSqlRawAsync($@"CREATE TABLE IF NOT EXISTS ""Receipts"" (
-                ""Id"" {pk}, ""UserId"" TEXT NOT NULL, ""Merchant"" TEXT, ""PurchaseDate"" TEXT, ""Currency"" TEXT,
-                ""Total"" REAL, ""Tax"" REAL, ""PaymentMethod"" TEXT, ""Category"" TEXT, ""ItemsJson"" TEXT,
-                ""ImageData"" TEXT, ""CreatedAt"" TEXT)");
-            await _db.Database.ExecuteSqlRawAsync(@"CREATE INDEX IF NOT EXISTS ""IX_Receipts_UserId"" ON ""Receipts"" (""UserId"", ""PurchaseDate"")");
-            _receiptsTableEnsured = true;
-        }
-        catch (Exception ex) { _logger.LogWarning(ex, "EnsureReceiptsTable failed"); }
-    }
-
     [HttpGet("receipts")]
-    public async Task<IActionResult> GetReceipts([FromQuery] string? month)
+    public async Task<IActionResult> GetReceipts([FromQuery] string? month, [FromQuery] bool includeImages = false, [FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
-        await EnsureReceiptsTableAsync();
-        List<ReceiptRow> rows;
+        (skip, take) = Paging.Clamp(skip, take);
+        var withImages = includeImages ? 1 : 0;
+        List<ReceiptListRow> rows;
         if (!string.IsNullOrWhiteSpace(month) && Regex.IsMatch(month, @"^\d{4}-\d{2}$"))
         {
             var like = month + "%";
-            rows = await _db.Database.SqlQuery<ReceiptRow>($@"
-                SELECT ""Id"", ""Merchant"", ""PurchaseDate"", ""Currency"", ""Total"", ""Tax"", ""PaymentMethod"", ""Category"", ""ItemsJson"", ""ImageData"", ""CreatedAt""
+            rows = await _db.Database.SqlQuery<ReceiptListRow>($@"
+                SELECT ""Id"", ""Merchant"", ""PurchaseDate"", ""Currency"", ""Total"", ""Tax"", ""PaymentMethod"", ""Category"", ""ItemsJson"", CASE WHEN {withImages} = 1 THEN ""ImageData"" ELSE NULL END AS ""ImageData"", ""CreatedAt"",
+                       CASE WHEN ""ImageData"" IS NULL OR ""ImageData"" = '' THEN 0 ELSE 1 END AS ""HasImage""
                 FROM ""Receipts"" WHERE ""UserId""={UserId} AND ""PurchaseDate"" LIKE {like}
-                ORDER BY ""PurchaseDate"" DESC, ""Id"" DESC").ToListAsync();
+                ORDER BY ""PurchaseDate"" DESC, ""Id"" DESC LIMIT {take} OFFSET {skip}").ToListAsync();
         }
         else
         {
-            rows = await _db.Database.SqlQuery<ReceiptRow>($@"
-                SELECT ""Id"", ""Merchant"", ""PurchaseDate"", ""Currency"", ""Total"", ""Tax"", ""PaymentMethod"", ""Category"", ""ItemsJson"", ""ImageData"", ""CreatedAt""
+            rows = await _db.Database.SqlQuery<ReceiptListRow>($@"
+                SELECT ""Id"", ""Merchant"", ""PurchaseDate"", ""Currency"", ""Total"", ""Tax"", ""PaymentMethod"", ""Category"", ""ItemsJson"", CASE WHEN {withImages} = 1 THEN ""ImageData"" ELSE NULL END AS ""ImageData"", ""CreatedAt"",
+                       CASE WHEN ""ImageData"" IS NULL OR ""ImageData"" = '' THEN 0 ELSE 1 END AS ""HasImage""
                 FROM ""Receipts"" WHERE ""UserId""={UserId}
-                ORDER BY ""PurchaseDate"" DESC, ""Id"" DESC LIMIT 200").ToListAsync();
+                ORDER BY ""PurchaseDate"" DESC, ""Id"" DESC LIMIT {take} OFFSET {skip}").ToListAsync();
         }
+        foreach (var r in rows.Where(r => r.HasImage == 1))
+            r.ImageUrl = _media.Sign($"/api/docagent/receipts/{r.Id}/image", "receipt", r.Id, UserId);
         return Ok(rows);
+    }
+
+    /// <summary>One entry's photo: for the signed-in owner, or the holder of the signed <c>imageUrl</c>.</summary>
+    [HttpGet("receipts/{id:int}/image")]
+    [AllowAnonymous, MoneyManager.Api.Services.Security.SignedUrlAccess]
+    public async Task<IActionResult> GetReceiptImage(int id, [FromQuery] long exp, [FromQuery] string? sig)
+    {
+        var row = (await _db.Database.SqlQuery<StoredImageRow>($@"
+            SELECT ""UserId"", ""ImageData"" FROM ""Receipts"" WHERE ""Id""={id}").ToListAsync()).FirstOrDefault();
+        return StoredImages.Serve(this, _media, "receipt", id, row, exp, sig);
     }
 
     [HttpPost("receipts")]
@@ -344,34 +346,18 @@ public class DocAgentController : ControllerBase
         if (req.ImageData.Length > MaxImageChars)
             return BadRequest(new { message = "That photo is too large — please try again." });
 
-        var endpoint = _configuration["AzureOpenAI:Endpoint"];
-        var apiKey = _configuration["AzureOpenAI:ApiKey"];
-        if (!AiChatClients.IsConfigured(_configuration))
+        if (!_ai.SupportsVision)
             return StatusCode(503, new { message = "Receipt analysis is not available right now." });
 
-        await EnsureReceiptsTableAsync();
-
-        // Decode the data URI
-        var comma = req.ImageData.IndexOf(',');
-        var mime = "image/jpeg";
-        if (req.ImageData.StartsWith("data:") && comma > 5)
-        {
-            var header = req.ImageData[5..comma];
-            var semi = header.IndexOf(';');
-            if (semi > 0) mime = header[..semi];
-        }
-        byte[] bytes;
-        try { bytes = Convert.FromBase64String(comma >= 0 ? req.ImageData[(comma + 1)..] : req.ImageData); }
-        catch { return BadRequest(new { message = "That image could not be read — try again." }); }
+        if (!AiChatText.TryDecodeDataUri(req.ImageData, out var bytes, out var mime))
+            return BadRequest(new { message = "That image could not be read — try again." });
 
         string raw;
         try
         {
-            var deployment = _configuration["AzureOpenAI:DeploymentName"] ?? "gpt-4o";
-            var client = AiChatClients.Create(_configuration, deployment);
-            var messages = new List<ChatMessage>
+            var messages = new List<AiMessage>
             {
-                new SystemChatMessage($@"You extract structured data from a photo of a single receipt or simple invoice.
+                AiMessage.System($@"You extract structured data from a photo of a single receipt or simple invoice.
 Return ONLY JSON (no markdown fences):
 {{
   ""merchant"": ""store/vendor name"",
@@ -385,14 +371,15 @@ Return ONLY JSON (no markdown fences):
 }}
 Rules: amounts are plain numbers (no symbols). Max 30 items; collapse duplicates. Never include card numbers.
 If the photo is not a receipt or invoice, return {{""error"": ""not-receipt""}}."),
-                new UserChatMessage(new[]
+                AiMessage.User(new[]
                 {
-                    ChatMessageContentPart.CreateTextPart("Extract this receipt."),
-                    ChatMessageContentPart.CreateImagePart(BinaryData.FromBytes(bytes), mime)
+                    AiPart.FromText("Extract this receipt."),
+                    AiPart.Image(bytes, mime)
                 })
             };
-            var result = await client.CompleteChatAsync(messages, AzureChatOptions.For(deployment, maxOutputTokens: 1500));
-            raw = result.Value.Content[0].Text ?? "";
+            // Saved for the user, so leaving the page must not cancel it.
+            var result = await _ai.CompleteChatAsync(messages, new AiChatOptions(MaxOutputTokens: 1500), CancellationToken.None);
+            raw = result.Text;
         }
         catch (Exception ex)
         {
@@ -406,9 +393,7 @@ If the photo is not a receipt or invoice, return {{""error"": ""not-receipt""}}.
         try
         {
             var json = raw.Trim();
-            if (json.StartsWith("```")) json = string.Join("\n", json.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-            var s = json.IndexOf('{'); var e = json.LastIndexOf('}');
-            if (s >= 0 && e > s) json = json.Substring(s, e - s + 1);
+            json = LlmJson.ExtractJsonBlock(json);
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
             if (r.TryGetProperty("error", out var errEl) && errEl.GetString() == "not-receipt")
@@ -431,13 +416,10 @@ If the photo is not a receipt or invoice, return {{""error"": ""not-receipt""}}.
         if (!Regex.IsMatch(date, @"^\d{4}-\d{2}-\d{2}$")) date = DateTime.UtcNow.ToString("yyyy-MM-dd");
 
         var now = DateTime.UtcNow.ToString("o");
-        await _db.Database.ExecuteSqlInterpolatedAsync($@"
-            INSERT INTO ""Receipts"" (""UserId"", ""Merchant"", ""PurchaseDate"", ""Currency"", ""Total"", ""Tax"", ""PaymentMethod"", ""Category"", ""ItemsJson"", ""ImageData"", ""CreatedAt"")
-            VALUES ({UserId}, {merchant}, {date}, {currency}, {total}, {tax}, {payment}, {category}, {itemsJson}, {req.ImageData}, {now})");
-
         var row = (await _db.Database.SqlQuery<ReceiptRow>($@"
-            SELECT ""Id"", ""Merchant"", ""PurchaseDate"", ""Currency"", ""Total"", ""Tax"", ""PaymentMethod"", ""Category"", ""ItemsJson"", ""ImageData"", ""CreatedAt""
-            FROM ""Receipts"" WHERE ""UserId""={UserId} ORDER BY ""Id"" DESC LIMIT 1").ToListAsync()).FirstOrDefault();
+            INSERT INTO ""Receipts"" (""UserId"", ""Merchant"", ""PurchaseDate"", ""Currency"", ""Total"", ""Tax"", ""PaymentMethod"", ""Category"", ""ItemsJson"", ""ImageData"", ""CreatedAt"")
+            VALUES ({UserId}, {merchant}, {date}, {currency}, {total}, {tax}, {payment}, {category}, {itemsJson}, {req.ImageData}, {now})
+            RETURNING ""Id"", ""Merchant"", ""PurchaseDate"", ""Currency"", ""Total"", ""Tax"", ""PaymentMethod"", ""Category"", ""ItemsJson"", ""ImageData"", ""CreatedAt""").ToListAsync()).FirstOrDefault();
 
         var receiptContent =
             $"Merchant: {merchant}\nDate: {date}\nTotal: {currency} {total}\nTax: {tax}\nPayment: {payment}\nCategory: {category}\nItems: {itemsJson}";
@@ -447,7 +429,6 @@ If the photo is not a receipt or invoice, return {{""error"": ""not-receipt""}}.
     [HttpPut("receipts/{id:int}")]
     public async Task<IActionResult> UpdateReceipt(int id, [FromBody] ReceiptUpdateRequest req)
     {
-        await EnsureReceiptsTableAsync();
         var category = !string.IsNullOrWhiteSpace(req.Category) && ReceiptCategories.Contains(req.Category.ToLowerInvariant())
             ? req.Category.ToLowerInvariant() : null;
         await _db.Database.ExecuteSqlInterpolatedAsync($@"
@@ -463,13 +444,19 @@ If the photo is not a receipt or invoice, return {{""error"": ""not-receipt""}}.
     [HttpDelete("receipts/{id:int}")]
     public async Task<IActionResult> DeleteReceipt(int id)
     {
-        await EnsureReceiptsTableAsync();
         await _db.Database.ExecuteSqlInterpolatedAsync(
             $@"DELETE FROM ""Receipts"" WHERE ""Id""={id} AND ""UserId""={UserId}");
         return Ok(new { message = "Deleted." });
     }
 
-    public sealed class ReceiptRow
+    /// <summary>A list entry: <c>imageUrl</c> is a signed link to the photo, and ImageData is null unless asked for.</summary>
+    public sealed class ReceiptListRow : ReceiptRow
+    {
+        [System.Text.Json.Serialization.JsonIgnore] public int HasImage { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped] public string? ImageUrl { get; set; }
+    }
+
+    public class ReceiptRow
     {
         public int Id { get; set; }
         public string? Merchant { get; set; }
@@ -494,175 +481,22 @@ If the photo is not a receipt or invoice, return {{""error"": ""not-receipt""}}.
         public double? Total { get; set; }
     }
 
-    // ── File handlers ─────────────────────────────────────────────────────────
-
-    private async Task<(string text, string label)> FetchCloudUrlAsync(string url)
-    {
-        try
-        {
-            var fetchUrl = url;
-            var gdMatch = Regex.Match(url, @"drive\.google\.com/file/d/([^/]+)");
-            if (gdMatch.Success)
-                fetchUrl = $"https://drive.google.com/uc?export=download&id={gdMatch.Groups[1].Value}";
-
-            var client = _http.CreateClient();
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 GenPrompt-DocAgent/1.0");
-            client.Timeout = TimeSpan.FromSeconds(30);
-
-            using var resp = await client.GetAsync(fetchUrl, HttpCompletionOption.ResponseHeadersRead);
-            resp.EnsureSuccessStatusCode();
-
-            var mime = resp.Content.Headers.ContentType?.MediaType?.ToLowerInvariant() ?? "text/plain";
-            var docBytes = await resp.Content.ReadAsByteArrayAsync();
-
-            string text;
-            if (mime == "application/pdf")
-            {
-                using var ms = new MemoryStream(docBytes);
-                var parts = new List<ChatMessageContentPart>();
-                ExtractPdf(docBytes, url, parts);
-                text = string.Join("\n", parts.Where(p => p.Kind == ChatMessageContentPartKind.Text).Select(p => p.Text));
-            }
-            else if (mime.Contains("wordprocessingml"))
-            {
-                var parts = new List<ChatMessageContentPart>();
-                ExtractDocx(docBytes, url, parts);
-                text = string.Join("\n", parts.Where(p => p.Kind == ChatMessageContentPartKind.Text).Select(p => p.Text));
-            }
-            else
-            {
-                text = System.Text.Encoding.UTF8.GetString(docBytes);
-            }
-
-            var label = gdMatch.Success ? "Google Drive document"
-                : url.Contains("1drv.ms") || url.Contains("onedrive") ? "OneDrive document"
-                : $"Cloud document ({new Uri(url).Host})";
-
-            return (text, label);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to fetch cloud URL {Url}", url);
-            return (string.Empty, string.Empty);
-        }
-    }
-
-    private void ExtractPdf(byte[] bytes, string fileName, List<ChatMessageContentPart> parts)
-    {
-        try
-        {
-            using var doc = PdfDocument.Open(bytes);
-            var textSb = new StringBuilder();
-
-            foreach (var page in doc.GetPages())
-            {
-                var pageText = page.Text?.Trim() ?? string.Empty;
-
-                if (pageText.Length >= 20)
-                {
-                    // Text page — extract as text
-                    textSb.AppendLine(pageText);
-                }
-                else
-                {
-                    // Image-only page — extract embedded images for Azure Vision
-                    foreach (var img in page.GetImages())
-                    {
-                        if (img.TryGetPng(out var pngBytes) && pngBytes?.Length > 0)
-                        {
-                            parts.Add(ChatMessageContentPart.CreateImagePart(
-                                BinaryData.FromBytes(pngBytes), "image/png"));
-                        }
-                    }
-                }
-            }
-
-            var extracted = textSb.ToString().Trim();
-            if (!string.IsNullOrWhiteSpace(extracted))
-                parts.Add(ChatMessageContentPart.CreateTextPart($"[PDF: {fileName}]\n{extracted}"));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "PdfPig failed on {File}", fileName);
-        }
-    }
-
-    private void ExtractDocx(byte[] bytes, string fileName, List<ChatMessageContentPart> parts)
-    {
-        try
-        {
-            using var stream = new MemoryStream(bytes);
-            using var wordDoc = WordprocessingDocument.Open(stream, false);
-
-            var mainPart = wordDoc.MainDocumentPart;
-            if (mainPart == null) return;
-
-            // Extract all text
-            var text = mainPart.Document?.Body?.InnerText?.Trim() ?? string.Empty;
-            if (!string.IsNullOrWhiteSpace(text))
-                parts.Add(ChatMessageContentPart.CreateTextPart($"[Word document: {fileName}]\n{text}"));
-
-            // Extract embedded images → Azure Vision
-            foreach (var imgPart in mainPart.ImageParts)
-            {
-                try
-                {
-                    using var imgStream = imgPart.GetStream();
-                    using var imgMs = new MemoryStream();
-                    imgStream.CopyTo(imgMs);
-                    var imgBytes = imgMs.ToArray();
-                    var imgMime = imgPart.ContentType ?? "image/png";
-
-                    if (imgBytes.Length > 0 && imgMime.StartsWith("image/"))
-                        parts.Add(ChatMessageContentPart.CreateImagePart(
-                            BinaryData.FromBytes(imgBytes), imgMime));
-                }
-                catch { /* skip unreadable image parts */ }
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "OpenXml failed on {File}", fileName);
-        }
-    }
-
     // ── Streaming ─────────────────────────────────────────────────────────────
 
-    private async Task StreamAzureOpenAI(
+    private async Task StreamAnalysisAsync(
         string systemPrompt,
-        List<ChatMessageContentPart> contentParts,
+        List<AiPart> contentParts,
         Func<string, object, Task> send,
-        StringBuilder sb)
+        StringBuilder sb,
+        CancellationToken ct)
     {
-        var endpoint = _configuration["AzureOpenAI:Endpoint"];
-        var apiKey   = _configuration["AzureOpenAI:ApiKey"];
-
-        if (!AiChatClients.IsConfigured(_configuration))
+        // Any configured provider; one that reads images when the documents include any.
+        var messages = new List<AiMessage> { AiMessage.System(systemPrompt), AiMessage.User(contentParts) };
+        await foreach (var text in _ai.StreamChatAsync(messages, new AiChatOptions(MaxOutputTokens: 8192), ct))
         {
-            await send("error", new { message = "No AI provider is configured on this server." });
-            return;
-        }
-
-        var deployment = _configuration["AzureOpenAI:DeploymentName"] ?? "gpt-4o";
-        var client = AiChatClients.Create(_configuration, deployment);
-
-        var messages = new List<ChatMessage>
-        {
-            new SystemChatMessage(systemPrompt),
-            new UserChatMessage(contentParts)
-        };
-
-        await foreach (var update in client.CompleteChatStreamingAsync(messages,
-            AzureChatOptions.For(deployment, maxOutputTokens: 8192)))
-        {
-            foreach (var part in update.ContentUpdate)
-            {
-                if (!string.IsNullOrEmpty(part.Text))
-                {
-                    sb.Append(part.Text);
-                    await send("chunk", new { text = part.Text });
-                }
-            }
+            if (string.IsNullOrEmpty(text)) continue;
+            sb.Append(text);
+            await send("chunk", new { text });
         }
     }
 }

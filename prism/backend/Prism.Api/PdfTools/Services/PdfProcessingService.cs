@@ -212,19 +212,19 @@ public class PdfProcessingService
         return await Task.FromResult(outputStream.ToArray());
     }
 
-    public async Task<byte[]> ConvertPdfToWord(byte[] pdfBytes)
+    public Task<byte[]> ConvertPdfToWord(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        return await Task.FromResult(_conversionService.ConvertPdfToWord(pdfBytes));
+        return _conversionService.ConvertPdfToWord(pdfBytes, cancellationToken);
     }
 
-    public async Task<byte[]> ConvertPdfToExcel(byte[] pdfBytes)
+    public Task<byte[]> ConvertPdfToExcel(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        return await Task.FromResult(_conversionService.ConvertPdfToExcel(pdfBytes));
+        return _conversionService.ConvertPdfToExcel(pdfBytes, cancellationToken);
     }
 
-    public async Task<byte[]> ConvertPdfToPowerPoint(byte[] pdfBytes)
+    public Task<byte[]> ConvertPdfToPowerPoint(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        return await Task.FromResult(_conversionService.ConvertPdfToPowerPoint(pdfBytes));
+        return _conversionService.ConvertPdfToPowerPoint(pdfBytes, cancellationToken);
     }
 
     public async Task<List<byte[]>> ConvertPdfToImages(byte[] pdfBytes, string format = "jpg")
@@ -232,19 +232,19 @@ public class PdfProcessingService
         return await _conversionService.ConvertPdfToImages(pdfBytes, format);
     }
 
-    public byte[] ConvertPdfToHtml(byte[] pdfBytes)
+    public Task<byte[]> ConvertPdfToHtml(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        return _conversionService.ConvertPdfToHtml(pdfBytes);
+        return _conversionService.ConvertPdfToHtml(pdfBytes, cancellationToken);
     }
 
-    public byte[] ConvertPdfToMarkdown(byte[] pdfBytes)
+    public Task<byte[]> ConvertPdfToMarkdown(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        return _conversionService.ConvertPdfToMarkdown(pdfBytes);
+        return _conversionService.ConvertPdfToMarkdown(pdfBytes, cancellationToken);
     }
 
-    public byte[] ConvertPdfToText(byte[] pdfBytes)
+    public Task<byte[]> ConvertPdfToText(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        return _conversionService.ConvertPdfToText(pdfBytes);
+        return _conversionService.ConvertPdfToText(pdfBytes, cancellationToken);
     }
 
     public Task<byte[]> ConvertWordToPdf(byte[] docxBytes, string extension = ".docx", CancellationToken cancellationToken = default)
@@ -262,14 +262,14 @@ public class PdfProcessingService
         return _conversionService.ConvertPowerPointToPdf(pptxBytes, extension, cancellationToken);
     }
 
-    public byte[] ConvertHtmlToPdf(byte[] htmlBytes)
+    public Task<byte[]> ConvertHtmlToPdf(byte[] htmlBytes, CancellationToken cancellationToken = default)
     {
-        return _conversionService.ConvertHtmlToPdf(htmlBytes);
+        return _conversionService.ConvertHtmlToPdf(htmlBytes, cancellationToken);
     }
 
-    public byte[] ConvertMarkdownToPdf(byte[] markdownBytes)
+    public Task<byte[]> ConvertMarkdownToPdf(byte[] markdownBytes, CancellationToken cancellationToken = default)
     {
-        return _conversionService.ConvertMarkdownToPdf(markdownBytes);
+        return _conversionService.ConvertMarkdownToPdf(markdownBytes, cancellationToken);
     }
 
     public byte[] ConvertTextToPdf(byte[] textBytes)

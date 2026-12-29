@@ -3,7 +3,6 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { usePageMeta } from '../utils/usePageMeta'
 import SiteFooter from '../components/SiteFooter'
-import AdSense from '../components/AdSense'
 import PromptPicker from '../components/PromptPicker'
 import GenPromptLogoMark from '../components/GenPromptLogoMark'
 import authService from '../services/authService'
@@ -11,6 +10,8 @@ import api from '../services/api'
 import { PREBUILT_SKILLS, SKILL_CATEGORIES, generateSkillMarkdown, type Skill } from '../data/skills'
 import '../App.css'
 import './LandingPage.css'
+import { tint } from '../utils/color'
+import './Skills.css'
 
 interface ApiSkill {
   id: string
@@ -45,7 +46,7 @@ function Skills() {
   usePageMeta(
     'AI Skills Library – 40+ Free Prompt Skill Packs | GenPrompt',
     'Browse 40+ free AI skill packs built by domain experts. Apply instantly in the Prompt Builder or download as Claude-compatible .md files for Claude Desktop, Cursor, and VS Code Copilot. Covers Marketing, Engineering, Legal, Finance, HR, and more.',
-    `${window.location.origin}/skills`
+    '/skills'
   )
 
   const navigate = useNavigate()
@@ -222,8 +223,8 @@ function Skills() {
     <>
       {/* Search + Create bar (authenticated view) */}
       {isAuthenticated && (
-        <div className="skills-auth-toolbar" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '24px 24px 8px' }}>
-          <div className="skills-search-wrap" style={{ width: '280px' }}>
+        <div className="skills-auth-toolbar skills-row">
+          <div className="skills-search-wrap skills-block">
             <PhosphorIcon className="bi bi-search skills-search-icon"></PhosphorIcon>
             <input type="text" className="skills-search" placeholder="Search skills..." value={search} onChange={e => setSearch(e.target.value)} />
             {search && <button className="skills-search-clear" onClick={() => setSearch('')}><PhosphorIcon className="bi bi-x"></PhosphorIcon></button>}
@@ -231,7 +232,7 @@ function Skills() {
           <button className="skill-create-btn" onClick={() => setShowCreate(true)}>
             <PhosphorIcon className="bi bi-plus-lg"></PhosphorIcon> Create Skill
           </button>
-          <button onClick={() => setShowHowTo(true)} title="How to use skills" style={{ width: '25px', height: '25px', borderRadius: '50%', background: '#126f78', border: 'none', color: '#fff', fontWeight: 700, fontSize: '12px', fontStyle: 'italic', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>i</button>
+          <button onClick={() => setShowHowTo(true)} title="How to use skills" style={{ width: '25px', height: '25px', borderRadius: '50%', background: 'var(--color-accent, #126f78)', border: 'none', color: '#fff', fontWeight: 700, fontSize: '12px', fontStyle: 'italic', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>i</button>
         </div>
       )}
 
@@ -260,7 +261,7 @@ function Skills() {
           <div className="skills-empty"><span className="pg-pill-spinner"></span></div>
         ) : filteredSkills.length === 0 ? (
           <div className="skills-empty">
-            <PhosphorIcon className="bi bi-search" style={{ fontSize: '2rem', opacity: 0.3 }}></PhosphorIcon>
+            <PhosphorIcon className="bi bi-search skills-icon"></PhosphorIcon>
             <p>{search ? `No skills found for "${search}"` : 'No skills in this category yet'}</p>
             <button className="skill-create-btn" onClick={() => setShowCreate(true)}>
               <PhosphorIcon className="bi bi-plus-lg"></PhosphorIcon> Be the first to contribute
@@ -279,7 +280,7 @@ function Skills() {
                   <div key={skill.id} className={`skill-card ${isCommunity ? 'skill-card-community' : ''}`}>
                     <div className="skill-card-header">
                       <div className="skill-card-icon"><PhosphorIcon className={`bi ${skill.icon}`}></PhosphorIcon></div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <div className="skills-row-2">
                         <span className="skill-cat-label">
                           <PhosphorIcon className={`bi ${cat?.icon ?? 'bi-people'}`}></PhosphorIcon> {cat?.label ?? 'Community'}
                         </span>
@@ -327,48 +328,47 @@ function Skills() {
             </div>
           </>
         )}
-        <AdSense slot="3087599544" style={{ marginTop: '2rem' }} />
       </main>
 
       {/* How to use skills modal */}
       {showHowTo && (
-        <div className="skill-panel-overlay" style={{ justifyContent: 'center', alignItems: 'center' }} onClick={() => setShowHowTo(false)}>
-          <div className="skill-panel" style={{ maxWidth: '500px', height: 'auto', maxHeight: '90vh', borderRadius: '12px' }} onClick={e => e.stopPropagation()}>
-            <div className="skill-panel-header" style={{ borderRadius: '12px 12px 0 0' }}>
+        <div className="skill-panel-overlay skills-block-2" onClick={() => setShowHowTo(false)}>
+          <div className="skill-panel skills-block-3" onClick={e => e.stopPropagation()}>
+            <div className="skill-panel-header skills-block-4">
               <div>
-                <h2 className="skill-panel-title" style={{ color: 'white', margin: '0 0 0.2rem' }}>How to use Skills</h2>
-                <p className="skill-panel-subtitle" style={{ margin: 0 }}>4 ways to put skills to work</p>
+                <h2 className="skill-panel-title skills-heading">How to use Skills</h2>
+                <p className="skill-panel-subtitle skills-text">4 ways to put skills to work</p>
               </div>
               <button className="skill-panel-close" onClick={() => setShowHowTo(false)}><PhosphorIcon className="bi bi-x-lg"></PhosphorIcon></button>
             </div>
-            <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div className="skills-stack">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#d6297618', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-play-circle-fill" style={{ color: '#126f78' }}></PhosphorIcon></span>
+                <div className="skills-row-3">
+                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: tint('var(--color-accent, #126f78)', 9), display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-play-circle-fill skills-icon-2"></PhosphorIcon></span>
                   <strong>In the Prompt Builder</strong>
                 </div>
-                <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>Click <strong>Use in Prompt Builder</strong> on any skill card. The skill's instruction is injected as the system context for your next prompt generation.</p>
+                <p className="skills-text-2">Click <strong>Use in Prompt Builder</strong> on any skill card. The skill's instruction is injected as the system context for your next prompt generation.</p>
               </div>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#833ab418', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-download" style={{ color: '#0f565e' }}></PhosphorIcon></span>
+                <div className="skills-row-3">
+                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: tint('var(--color-accent-2, #0f565e)', 9), display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-download skills-icon-3"></PhosphorIcon></span>
                   <strong>In Claude Desktop, Cursor or Windsurf</strong>
                 </div>
-                <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>Click <strong>Download .md</strong> to save the skill as a Markdown file. In Claude Desktop go to <code style={{ background: 'var(--bg-secondary)', padding: '1px 5px', borderRadius: '4px' }}>Settings → Custom Instructions</code> and paste the file contents, or drop it into your Cursor / Windsurf project rules.</p>
+                <p className="skills-text-2">Click <strong>Download .md</strong> to save the skill as a Markdown file. In Claude Desktop go to <code className="skills-code">Settings → Custom Instructions</code> and paste the file contents, or drop it into your Cursor / Windsurf project rules.</p>
               </div>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#833ab418', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-cpu" style={{ color: '#0f565e' }}></PhosphorIcon></span>
+                <div className="skills-row-3">
+                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: tint('var(--color-accent-2, #0f565e)', 9), display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-cpu skills-icon-3"></PhosphorIcon></span>
                   <strong>Via MCP (Claude Desktop / Cursor / VS Code)</strong>
                 </div>
-                <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>If you have the GenPrompt MCP server connected, your entire skills library is already available inside your AI client. Run <code style={{ background: 'var(--bg-secondary)', padding: '1px 5px', borderRadius: '4px' }}>search_prompts</code> or ask your AI to "use the [skill name] skill from GenPrompt".</p>
+                <p className="skills-text-2">If you have the GenPrompt MCP server connected, your entire skills library is already available inside your AI client. Run <code className="skills-code">search_prompts</code> or ask your AI to "use the [skill name] skill from GenPrompt".</p>
               </div>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <span style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#f9731618', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><PhosphorIcon className="bi bi-puzzle-fill" style={{ color: '#f97316' }}></PhosphorIcon></span>
+                <div className="skills-row-3">
+                  <span className="skills-row-4"><PhosphorIcon className="bi bi-puzzle-fill skills-icon-4"></PhosphorIcon></span>
                   <strong>Via Chrome Extension</strong>
                 </div>
-                <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>Open the GenPrompt extension popup while on ChatGPT, Claude, or Gemini. Browse your skills, click one, and it injects directly into the chat input — no copy-paste needed.</p>
+                <p className="skills-text-2">Open the GenPrompt extension popup while on ChatGPT, Claude, or Gemini. Browse your skills, click one, and it injects directly into the chat input — no copy-paste needed.</p>
               </div>
             </div>
           </div>
@@ -392,8 +392,8 @@ function Skills() {
             </div>
             <div className="skill-panel-body">
               <div className="skill-panel-field">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <label className="skill-panel-label" style={{ margin: 0 }}>
+                <div className="skills-row-5">
+                  <label className="skill-panel-label skills-label">
                     <PhosphorIcon className="bi bi-clipboard-fill"></PhosphorIcon> Paste your content <span className="skill-panel-required">*</span>
                   </label>
                   <PromptPicker onSelect={p => handlePaste(p.content)} />
@@ -402,11 +402,11 @@ function Skills() {
                 {pasteContent && <span className="skill-panel-char-count">{pasteContent.length.toLocaleString()} characters</span>}
               </div>
               <div className="skill-panel-row">
-                <div className="skill-panel-field" style={{ flex: 1 }}>
+                <div className="skill-panel-field skills-block-5">
                   <label className="skill-panel-label">Skill name <span className="skill-panel-required">*</span></label>
                   <input type="text" className="skill-panel-input" placeholder="e.g. Brand Guidelines Enforcer" value={skillName} onChange={e => setSkillName(e.target.value)} maxLength={60} />
                 </div>
-                <div className="skill-panel-field" style={{ width: '180px' }}>
+                <div className="skill-panel-field skills-block-6">
                   <label className="skill-panel-label">Category</label>
                   <select className="skill-panel-select" value={skillCategory} onChange={e => setSkillCategory(e.target.value)}>
                     {SKILL_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -532,30 +532,30 @@ function Skills() {
             <button className="skill-create-btn" onClick={() => setShowCreate(true)}>
               <PhosphorIcon className="bi bi-plus-lg"></PhosphorIcon> Create Skill
             </button>
-            <button onClick={() => setShowHowTo(true)} title="How to use skills" style={{ width: '25px', height: '25px', borderRadius: '50%', background: '#126f78', border: 'none', color: '#fff', fontWeight: 700, fontSize: '12px', fontStyle: 'italic', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>i</button>
+            <button onClick={() => setShowHowTo(true)} title="How to use skills" style={{ width: '25px', height: '25px', borderRadius: '50%', background: 'var(--color-accent, #126f78)', border: 'none', color: '#fff', fontWeight: 700, fontSize: '12px', fontStyle: 'italic', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>i</button>
           </div>
         </div>
       </section>
 
       {/* Static explainer — improves crawlability and contextualises the page */}
-      <section style={{ maxWidth: 900, margin: '0 auto', padding: '0 1.5rem 2rem' }}>
-        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '1.5rem 2rem' }}>
-          <h2 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.75rem', color: '#0f172a' }}>What are AI Skills?</h2>
-          <p style={{ margin: '0 0 0.75rem', fontSize: '0.92rem', lineHeight: 1.7, color: '#475569' }}>
+      <section className="skills-block-7">
+        <div className="skills-panel">
+          <h2 className="skills-heading-2">What are AI Skills?</h2>
+          <p className="skills-text-3">
             AI Skills are reusable instruction sets — domain-specific guidelines, personas, or constraints
             that you attach to any prompt to get consistently expert-level output. Instead of re-explaining
             your brand voice, technical standards, or writing style every time, you define it once as a skill
             and apply it with one click.
           </p>
-          <p style={{ margin: '0 0 0.75rem', fontSize: '0.92rem', lineHeight: 1.7, color: '#475569' }}>
+          <p className="skills-text-3">
             GenPrompt's library includes 40+ pre-built skills covering <strong>Marketing</strong>, <strong>Engineering</strong>,{' '}
             <strong>Legal</strong>, <strong>Finance</strong>, <strong>HR</strong>, <strong>Education</strong>, and more —
             each authored by domain experts. Community members can also contribute their own skills to share
             with other users.
           </p>
-          <p style={{ margin: 0, fontSize: '0.92rem', lineHeight: 1.7, color: '#475569' }}>
+          <p className="skills-text-4">
             Skills can be applied directly in the GenPrompt Prompt Builder, downloaded as Claude-compatible{' '}
-            <code style={{ background: '#e2e8f0', padding: '1px 5px', borderRadius: 4 }}>.md</code> files for
+            <code className="skills-code-2">.md</code> files for
             use in Claude Desktop, Cursor, or VS Code, or accessed through the GenPrompt MCP server or
             Chrome extension — no account required for downloading.
           </p>

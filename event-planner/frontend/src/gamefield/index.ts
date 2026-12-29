@@ -1,4 +1,3 @@
-export { default as GameField } from './GameField'
 export { default as AgentStage } from './AgentStage'
 export { useFieldView, toStatus, bubble, eventsFrom } from './useGameField'
 export { useSnapFieldModel } from './SnapField'

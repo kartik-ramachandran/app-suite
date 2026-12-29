@@ -139,7 +139,7 @@ public class PdfToolsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "PDF tool failed");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 }

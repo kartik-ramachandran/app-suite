@@ -25,16 +25,31 @@ HAND_BUILT = [
     {"slug": "signature-studio", "title": "Signature Studio", "icon": "bi-pen",
      "palette": ["#7c3aed"], "fePort": 5304, "bePort": 5354,
      "blurb": "Ten AI-designed email signatures at a time from your details and logo or photo. Shortlist the best and paste them into Gmail or Outlook."},
+    {'slug': 'today', 'title': 'Today', 'icon': 'bi-sunrise', 'palette': ['#126f78'], 'fePort': 5305, 'bePort': 5355, 'blurb': "One morning page: what is due, today's meetings and follow-ups, plants to water and people to catch up with, from all your apps."},
+    {'slug': 'people', 'title': 'People', 'icon': 'bi-people', 'palette': ['#126f78'], 'fePort': 5306, 'bePort': 5356, 'blurb': 'Everyone you know from cards, Life Manager and meetings in one place, with catch-up and birthday nudges.'},
+    {'slug': 'home-garage', 'title': 'Home & Garage', 'icon': 'bi-car-front', 'palette': ['#126f78'], 'fePort': 5307, 'bePort': 5357, 'blurb': 'Vehicle registration, inspection, insurance and services, plus the jobs around the house that come round again.'},
+    {'slug': 'home-inventory', 'title': 'Home Inventory', 'icon': 'bi-box-seam', 'palette': ['#126f78'], 'fePort': 5308, 'bePort': 5358, 'blurb': 'Everything you own, room by room, with values, receipts and an insurance report.'},
+    {'slug': 'pet-care', 'title': 'Pet Care', 'icon': 'bi-heart', 'palette': ['#126f78'], 'fePort': 5309, 'bePort': 5359, 'blurb': 'Vaccinations, vet visits, medications and weight for every pet, with reminders.'},
+    {'slug': 'subscriptions', 'title': 'Subscriptions', 'icon': 'bi-arrow-repeat', 'palette': ['#126f78'], 'fePort': 5310, 'bePort': 5360, 'blurb': 'Find the recurring charges in your bank statements, see what they cost, and decide which you still use.'},
+    {'slug': 'tax-pack', 'title': 'Tax Pack', 'icon': 'bi-receipt-cutoff', 'palette': ['#0f565e'], 'fePort': 5311, 'bePort': 5361, 'blurb': 'Your receipts, bills and subscription charges as categorised yearly totals for your accountant. Not tax advice.'},
+    {'slug': 'ai-usage', 'title': 'AI Usage', 'icon': 'bi-bar-chart', 'palette': ['#158a92'], 'fePort': 5312, 'bePort': 5362, 'blurb': 'Tokens and estimated cost of the AI calls your Atrium apps make, by day, app and model.'},
+    {'slug': 'backup-restore', 'title': 'Backup & Restore', 'icon': 'bi-safe', 'palette': ['#126f78'], 'fePort': 5313, 'bePort': 5363, 'blurb': 'Back up every app’s data into one encrypted file — on demand or daily — and restore the apps you choose, with a rollback copy.'},
+    {'slug': 'local-models', 'title': 'Local Models', 'icon': 'bi-cpu', 'palette': ['#334155'], 'fePort': 5314, 'bePort': 5364, 'blurb': 'Pull, try and remove the Ollama models your apps run on this computer, and choose the one every app uses.'},
+    {'slug': 'job-hunt', 'title': 'Job Hunt', 'icon': 'bi-briefcase', 'palette': ['#126f78'], 'fePort': 5315, 'bePort': 5365, 'blurb': 'CV versions, job ads, honest tailoring with a claim check, an applications board and spoken interview practice.'},
+    {'slug': 'fitness-log', 'title': 'Fitness Log', 'icon': 'bi-activity', 'palette': ['#126f78'], 'fePort': 5316, 'bePort': 5366, 'blurb': 'Workouts, estimated maxes, pace and records, body weight, and your Kitchen Manager meals beside your training.'},
+    {'slug': 'contract-explainer', 'title': 'Contract Explainer', 'icon': 'bi-file-earmark-text', 'palette': ['#126f78'], 'fePort': 5317, 'bePort': 5367, 'blurb': 'Contracts in plain language, with verified quotes, computed notice deadlines and reminders. Not legal advice.'},
 ]
 
 GROUPS = [
-    ("Everyday life", ["travel-manager", "wardrobe-manager", "kitchen-manager", "money-manager",
+    ("Everyday life", ["today", "people", "home-garage", "home-inventory", "pet-care", "fitness-log",
+                       "subscriptions", "tax-pack", "travel-manager", "wardrobe-manager", "kitchen-manager", "money-manager",
                        "life-manager", "plant-doctor", "event-planner", "room-redesign"]),
     ("Snap it", ["card-scanner", "label-scanner", "price-checker", "email-tasks", "whiteboard"]),
     ("Learn & read", ["study-manager", "book-reader", "research", "cosmos"]),
     ("Create", ["inkreel", "media-studio", "content-studio", "prompt-studio", "emmd-studio", "signature-studio"]),
     ("Work & data", ["pdf-services", "meeting-manager", "interaction-intelligence", "prism",
-                     "agent-hub", "kit-builder", "colony"]),
+                     "agent-hub", "kit-builder", "colony", "job-hunt", "contract-explainer",
+                     "ai-usage", "backup-restore", "local-models"]),
 ]
 
 
@@ -230,7 +245,7 @@ TEMPLATE = """<!doctype html>
       <div class="feature"><i class="bi bi-shield-lock"></i><h3>No sign-in, safely</h3>
         <p>Local mode skips the sign-in screen, and only answers requests from your own computer. The app refuses to start if it's exposed publicly.</p></div>
       <div class="feature"><i class="bi bi-box"></i><h3>Every app stands alone</h3>
-        <p>Each app has its own frontend, backend and database. Nothing is shared, so you can use one, or all {{COUNT}}.</p></div>
+        <p>Each app has its own frontend, backend and database, so you can use one, or all {{COUNT}}. A few, like Today, also read what your other apps have saved.</p></div>
     </div>
   </section>
 
@@ -246,8 +261,8 @@ TEMPLATE = """<!doctype html>
     <div class="features">
       <div class="feature"><i class="bi bi-grid-3x3-gap"></i><h3>One click, every app</h3>
         <p>Press Open and the app opens in a tab inside Atrium. Every app is kept ready in the background; Close restarts one fresh, and a crashed app restarts itself.</p></div>
-      <div class="feature"><i class="bi bi-chat-dots"></i><h3>Ask Claude</h3>
-        <p>Chat with the Claude Code on your computer about any app — how it works, or a change you'd like made.</p></div>
+      <div class="feature"><i class="bi bi-box-seam"></i><h3>Nothing else to install</h3>
+        <p>All {{COUNT}} apps come ready to use inside the installer, with everything they need to run.</p></div>
       <div class="feature"><i class="bi bi-phone"></i><h3>From your phone</h3>
         <p>Turn on phone access, pair with the code shown in Atrium, and use it from any phone on the same Wi-Fi. It's off by default.</p></div>
     </div>
@@ -259,10 +274,8 @@ TEMPLATE = """<!doctype html>
       <li><div><h4>Download Atrium</h4>
         <p><a href="{{REPO}}/releases/latest">Atrium-Setup.exe for Windows</a> installs for your user only. It isn't code-signed yet, so if SmartScreen
           warns you, choose <b>More info → Run anyway</b>.</p></div></li>
-      <li><div><h4>Let it check your computer</h4>
-        <p>The apps need the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 SDK</a>, the
-          <a href="https://dotnet.microsoft.com/download/dotnet/8.0">.NET 8 runtime</a> and <a href="https://nodejs.org">Node.js 20+</a>.
-          Atrium checks on first start and links to anything missing, then sets every app up in the background.</p></div></li>
+      <li><div><h4>Start Atrium</h4>
+        <p>The apps are already built and included. Atrium sets them up the first time it starts.</p></div></li>
       <li><div><h4>Choose your AI</h4>
         <p>In <b>Settings</b>: Claude Code on this computer (no key), a Claude, OpenAI or Azure OpenAI key, or Ollama for free local AI.</p></div></li>
       <li><div><h4>Open an app</h4>

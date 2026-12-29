@@ -2,7 +2,7 @@ import PhosphorIcon from '../components/PhosphorIcon'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import { consumeCosmosHandoff } from '../utils/cosmosHandoff'
@@ -11,7 +11,7 @@ import './snaptools.css'
 export default function ProposalGenerator() {
   const { setBreadcrumbs } = useLayoutControls()
   const { stageProps } = useFieldView('proposal')
-  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Proposal Generator' }]); return () => setBreadcrumbs([]) }, [])
+  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Proposal Generator' }]); return () => setBreadcrumbs([]) }, [setBreadcrumbs])
 
   const [form, setForm] = useState({ from: '', client: '', project: '', scope: '', price: '', timeline: '', tone: 'professional' })
   const [busy, setBusy] = useState(false)
@@ -36,6 +36,7 @@ export default function ProposalGenerator() {
   const copy = async () => { await navigator.clipboard.writeText(markdown); setCopied(true); setTimeout(() => setCopied(false), 1800) }
   const printPdf = () => {
     // Print the rendered proposal (the browser's print dialog offers "Save as PDF").
+    // Safe to copy as HTML: it is react-markdown's output (no raw HTML passes through).
     const rendered = document.querySelector('.wb-md')?.innerHTML
     if (!rendered) return
     const w = window.open('', '_blank'); if (!w) return

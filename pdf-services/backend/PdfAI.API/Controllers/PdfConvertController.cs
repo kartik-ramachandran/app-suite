@@ -30,7 +30,7 @@ public class PdfConvertController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting PDF to Word");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -45,7 +45,7 @@ public class PdfConvertController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting PDF to Excel");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -60,7 +60,7 @@ public class PdfConvertController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting PDF to PowerPoint");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -87,7 +87,7 @@ public class PdfConvertController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting PDF to images");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -102,7 +102,7 @@ public class PdfConvertController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting PDF to HTML");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -117,7 +117,7 @@ public class PdfConvertController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting PDF to Markdown");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -126,13 +126,13 @@ public class PdfConvertController : PdfBaseController
     {
         try
         {
-            var result = _pdfService.ConvertPdfToText(await ReadBytes(file));
+            var result = await _pdfService.ConvertPdfToText(await ReadBytes(file), HttpContext.RequestAborted);
             return File(result, "text/plain; charset=utf-8", OutputName(file, ".txt"));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting PDF to text");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 }

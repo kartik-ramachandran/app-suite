@@ -32,9 +32,9 @@ public class DocumentConversionService
         _logger = logger;
     }
 
-    public byte[] ConvertPdfToWord(byte[] pdfBytes)
+    public async Task<byte[]> ConvertPdfToWord(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        var pageImages = RenderPdfPages(pdfBytes, "png", 220).GetAwaiter().GetResult();
+        var pageImages = await RenderPdfPages(pdfBytes, "png", 220, cancellationToken);
 
         using var stream = new MemoryStream();
         using (var document = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document, true))
@@ -80,9 +80,9 @@ public class DocumentConversionService
         return stream.ToArray();
     }
 
-    public byte[] ConvertPdfToExcel(byte[] pdfBytes)
+    public async Task<byte[]> ConvertPdfToExcel(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        var pageImages = RenderPdfPages(pdfBytes, "png", 220).GetAwaiter().GetResult();
+        var pageImages = await RenderPdfPages(pdfBytes, "png", 220, cancellationToken);
 
         using var stream = new MemoryStream();
         using (var document = SpreadsheetDocument.Create(stream, SpreadsheetDocumentType.Workbook, true))
@@ -112,9 +112,9 @@ public class DocumentConversionService
         return stream.ToArray();
     }
 
-    public byte[] ConvertPdfToPowerPoint(byte[] pdfBytes)
+    public async Task<byte[]> ConvertPdfToPowerPoint(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        var pageImages = RenderPdfPages(pdfBytes, "png", 220).GetAwaiter().GetResult();
+        var pageImages = await RenderPdfPages(pdfBytes, "png", 220, cancellationToken);
         using var stream = new MemoryStream();
         using (var document = PresentationDocument.Create(stream, PresentationDocumentType.Presentation, true))
         {
@@ -154,19 +154,19 @@ public class DocumentConversionService
         return stream.ToArray();
     }
 
-    public async Task<List<byte[]>> ConvertPdfToImages(byte[] pdfBytes, string format)
+    public async Task<List<byte[]>> ConvertPdfToImages(byte[] pdfBytes, string format, CancellationToken cancellationToken = default)
     {
-        return await RenderPdfPages(pdfBytes, format.Equals("png", StringComparison.OrdinalIgnoreCase) ? "png" : "jpg", 220);
+        return await RenderPdfPages(pdfBytes, format.Equals("png", StringComparison.OrdinalIgnoreCase) ? "png" : "jpg", 220, cancellationToken);
     }
 
-    public async Task<List<byte[]>> RenderPdfPreviewImages(byte[] pdfBytes)
+    public async Task<List<byte[]>> RenderPdfPreviewImages(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        return await RenderPdfPages(pdfBytes, "jpg", 72);
+        return await RenderPdfPages(pdfBytes, "jpg", 72, cancellationToken);
     }
 
-    public byte[] ConvertPdfToHtml(byte[] pdfBytes)
+    public async Task<byte[]> ConvertPdfToHtml(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        var pageImages = RenderPdfPages(pdfBytes, "png", 220).GetAwaiter().GetResult();
+        var pageImages = await RenderPdfPages(pdfBytes, "png", 220, cancellationToken);
         var html = new StringBuilder();
         html.AppendLine("<!doctype html><html><head><meta charset=\"utf-8\"><title>Converted PDF</title><style>");
         html.AppendLine("body{margin:0;background:#e5e7eb;color:#111827;font-family:Arial,sans-serif}.page{display:block;width:min(100%,var(--page-width));margin:24px auto;background:white;box-shadow:0 10px 30px rgba(15,23,42,.18)}img{display:block;width:100%;height:auto}");
@@ -187,10 +187,10 @@ public class DocumentConversionService
     // Returns a ZIP containing a text-first "converted.md" plus an "images/" folder.
     // The Markdown references images by relative path (e.g. images/page-2-img-1.png)
     // instead of inlining base64 — keeping the .md small and editor-friendly.
-    public byte[] ConvertPdfToMarkdown(byte[] pdfBytes)
+    public async Task<byte[]> ConvertPdfToMarkdown(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
-        var pageTexts = ExtractPdfTextByPage(pdfBytes);
-        var imagesByPage = ExtractPdfImagesByPage(pdfBytes);
+        var pageTexts = await ExtractPdfTextByPage(pdfBytes, cancellationToken);
+        var imagesByPage = await ExtractPdfImagesByPage(pdfBytes, cancellationToken);
         var hasText = pageTexts.Any(t => !string.IsNullOrWhiteSpace(t));
 
         var markdown = new StringBuilder();
@@ -204,7 +204,7 @@ public class DocumentConversionService
         {
             // Scanned PDF (no selectable text, no embedded images): render each page to
             // an image file and reference it, so the output is never empty.
-            var pageImages = RenderPdfPages(pdfBytes, "png", 180).GetAwaiter().GetResult();
+            var pageImages = await RenderPdfPages(pdfBytes, "png", 180, cancellationToken);
             markdown.AppendLine("> No selectable text was found in this PDF (it may be scanned). Pages are included as images.");
             markdown.AppendLine();
             for (var index = 0; index < pageImages.Count; index++)
@@ -269,7 +269,7 @@ public class DocumentConversionService
     }
 
     // Runs pdftotext and returns one string per page, split on the form-feed page break.
-    private List<string> ExtractPdfTextByPage(byte[] pdfBytes)
+    private async Task<List<string>> ExtractPdfTextByPage(byte[] pdfBytes, CancellationToken cancellationToken)
     {
         var executable = _configuration["Tools:Poppler:PdfToTextPath"] ?? GetSiblingToolPath("pdftotext");
         var tempDirectory = Directory.CreateTempSubdirectory("pdfforge-md-text-");
@@ -279,12 +279,12 @@ public class DocumentConversionService
         try
         {
             File.WriteAllBytes(inputPath, pdfBytes);
-            RunTool(executable, $"-enc UTF-8 \"{inputPath}\" \"{outputPath}\"").GetAwaiter().GetResult();
+            await RunTool(executable, new[] { "-enc", "UTF-8", inputPath, outputPath }, cancellationToken);
             var text = File.ReadAllText(outputPath, Encoding.UTF8);
             // pdftotext separates pages with a form-feed (\f) character.
             return text.Split('\f').ToList();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "pdftotext extraction failed during Markdown conversion");
             return new List<string>();
@@ -296,7 +296,7 @@ public class DocumentConversionService
     }
 
     // Runs pdfimages to extract every embedded raster image as PNG, keyed by page number.
-    private Dictionary<int, List<(byte[] Bytes, string MimeSubtype)>> ExtractPdfImagesByPage(byte[] pdfBytes)
+    private async Task<Dictionary<int, List<(byte[] Bytes, string MimeSubtype)>>> ExtractPdfImagesByPage(byte[] pdfBytes, CancellationToken cancellationToken)
     {
         var result = new Dictionary<int, List<(byte[], string)>>();
         var executable = GetSiblingToolPath("pdfimages");
@@ -309,7 +309,7 @@ public class DocumentConversionService
             File.WriteAllBytes(inputPath, pdfBytes);
             // -p prepends the page number to each filename (img-<page>-<num>.png);
             // -png writes every image as PNG so it renders in any Markdown viewer.
-            RunTool(executable, $"-png -p \"{inputPath}\" \"{outputPrefix}\"").GetAwaiter().GetResult();
+            await RunTool(executable, new[] { "-png", "-p", inputPath, outputPrefix }, cancellationToken);
 
             foreach (var path in Directory.GetFiles(tempDirectory.FullName, "img-*.png").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
             {
@@ -337,7 +337,7 @@ public class DocumentConversionService
                 list.Add((bytes, "png"));
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "pdfimages extraction failed during Markdown conversion");
         }
@@ -364,7 +364,7 @@ public class DocumentConversionService
         return normalized.Trim();
     }
 
-    public byte[] ConvertPdfToText(byte[] pdfBytes)
+    public async Task<byte[]> ConvertPdfToText(byte[] pdfBytes, CancellationToken cancellationToken = default)
     {
         var executable = _configuration["Tools:Poppler:PdfToTextPath"] ?? GetSiblingToolPath("pdftotext");
         var tempDirectory = Directory.CreateTempSubdirectory("pdfforge-text-");
@@ -374,7 +374,7 @@ public class DocumentConversionService
         try
         {
             File.WriteAllBytes(inputPath, pdfBytes);
-            RunTool(executable, $"-layout -enc UTF-8 \"{inputPath}\" \"{outputPath}\"").GetAwaiter().GetResult();
+            await RunTool(executable, new[] { "-layout", "-enc", "UTF-8", inputPath, outputPath }, cancellationToken);
             return File.ReadAllBytes(outputPath);
         }
         finally
@@ -398,44 +398,155 @@ public class DocumentConversionService
         return ConvertOfficeToPdfAsync(pptxBytes, NormalizeOfficeExtension(extension, ".pptx", ".ppt"), ExportPowerPointToPdf, cancellationToken);
     }
 
-    public byte[] ConvertHtmlToPdf(byte[] htmlBytes)
+    /// <summary>
+    /// Renders user-supplied HTML to PDF in headless Chromium.
+    ///
+    /// The HTML is untrusted, and a browser pointed at it from a file:// origin
+    /// will happily embed file:///etc/passwd in an iframe, or fetch
+    /// http://169.254.169.254/ — and print the result into the PDF it hands
+    /// back. Four independent layers stop that; any one of them alone closes the
+    /// obvious attacks, together they leave nothing to chain:
+    ///   1. Sanitise (<see cref="SanitizeHtmlForRender"/>): script, iframe,
+    ///      object, embed, link, meta, base, form controls are dropped, and every
+    ///      URL — src, href, srcset, CSS url() — must be a data:image/… URI.
+    ///      Relative URLs are dropped too, because relative to a file:// page they
+    ///      are file reads.
+    ///   2. A Content-Security-Policy meta tag (default-src 'none'; images, fonts
+    ///      and styles only from data:/inline) so the engine itself refuses any
+    ///      load the sanitiser might have missed, file: included.
+    ///   3. Chromium settings: JavaScript blocked in a throwaway profile, no
+    ///      network (all hosts resolve to NOTFOUND and every request goes to a
+    ///      dead proxy, loopback included), and --allow-file-access-from-files
+    ///      never set. JavaScript is blocked with the browser's own site setting,
+    ///      not --blink-settings=scriptEnabled=false: current Chrome and Edge run
+    ///      --print-to-pdf from an internal scripted page, so that flag makes them
+    ///      exit without writing a PDF.
+    ///   4. The page lives alone in a fresh temp directory, so even a relative
+    ///      path that slipped through has nothing next to it to read.
+    /// --no-sandbox is only passed when the process runs as root (typical in a
+    /// container), where Chromium refuses to start otherwise; layers 1–4 are
+    /// what keep that case safe.
+    /// </summary>
+    public async Task<byte[]> ConvertHtmlToPdf(byte[] htmlBytes, CancellationToken cancellationToken = default)
     {
         var browser = GetBrowserPath();
         var tempDirectory = Directory.CreateTempSubdirectory("pdfforge-htmltopdf-");
-        var inputPath = Path.Combine(tempDirectory.FullName, "input.html");
+        var pageDirectory = Directory.CreateDirectory(Path.Combine(tempDirectory.FullName, "page"));
+        var profileDirectory = Directory.CreateDirectory(Path.Combine(tempDirectory.FullName, "profile"));
+        var inputPath = Path.Combine(pageDirectory.FullName, "input.html");
         var outputPath = Path.Combine(tempDirectory.FullName, "converted.pdf");
 
         try
         {
-            File.WriteAllBytes(inputPath, htmlBytes);
-            // --print-to-pdf-no-header suppresses Chromium's default print header/footer
-            // (the date at the top and the source file:// URL + page number at the bottom),
-            // which would otherwise leak the temp input path into the generated PDF.
-            RunTool(browser, $"--headless --no-sandbox --disable-gpu --disable-dev-shm-usage --print-to-pdf-no-header --no-pdf-header-footer --print-to-pdf=\"{outputPath}\" \"file:///{inputPath.Replace("\\", "/")}\"").GetAwaiter().GetResult();
+            var safeHtml = SanitizeHtmlForRender(Encoding.UTF8.GetString(htmlBytes));
+            await File.WriteAllTextAsync(inputPath, safeHtml, new UTF8Encoding(false), cancellationToken);
+            var settings = profileDirectory.CreateSubdirectory("Default");
+            await File.WriteAllTextAsync(Path.Combine(settings.FullName, "Preferences"),
+                """{"profile":{"default_content_setting_values":{"javascript":2}}}""", cancellationToken);
+
+            var args = new List<string>
+            {
+                "--headless",
+                "--disable-gpu",
+                "--disable-dev-shm-usage",
+                "--disable-extensions",
+                "--disable-background-networking",
+                "--disable-sync",
+                "--no-first-run",
+                "--no-default-browser-check",
+                // With a fresh profile, Chrome otherwise waits on first-run work and never exits.
+                "--incognito",
+                "--host-resolver-rules=MAP * ~NOTFOUND",
+                "--proxy-server=http://127.0.0.1:9",
+                "--proxy-bypass-list=<-loopback>",
+                $"--user-data-dir={profileDirectory.FullName}",
+                // Suppresses Chromium's default print header/footer (date, and the
+                // source file:// URL + page number), which would otherwise leak
+                // the temp input path into the generated PDF.
+                "--print-to-pdf-no-header",
+                "--no-pdf-header-footer",
+                $"--print-to-pdf={outputPath}",
+            };
+            if (RunningAsRoot()) args.Insert(0, "--no-sandbox");
+            args.Add(new Uri(inputPath).AbsoluteUri);
+
+            await RunTool(browser, args, cancellationToken, TimeSpan.FromSeconds(90));
             if (!File.Exists(outputPath))
             {
                 throw new InvalidOperationException("Browser PDF export did not produce an output file.");
             }
 
-            return File.ReadAllBytes(outputPath);
+            return await File.ReadAllBytesAsync(outputPath, cancellationToken);
         }
         finally
         {
-            tempDirectory.Delete(true);
+            try { tempDirectory.Delete(true); } catch { /* Chromium may still hold the profile briefly */ }
         }
     }
 
-    public byte[] ConvertMarkdownToPdf(byte[] markdownBytes)
+    private const string RenderCsp =
+        "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline' data:; " +
+        "media-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; script-src 'none'; " +
+        "connect-src 'none'; form-action 'none'; base-uri 'none'";
+
+    /// <summary>
+    /// Strips everything from untrusted HTML that could make the renderer load a
+    /// resource, then pins the result with a CSP and UTF-8 charset. Public for tests.
+    /// </summary>
+    public static string SanitizeHtmlForRender(string html)
+    {
+        var sanitizer = new Ganss.Xss.HtmlSanitizer();
+        foreach (var tag in new[] { "style", "html", "head", "body", "title", "main", "section", "article",
+                                    "header", "footer", "nav", "aside", "figure", "figcaption", "mark", "picture" })
+            sanitizer.AllowedTags.Add(tag);
+        foreach (var tag in new[] { "script", "iframe", "frame", "frameset", "object", "embed", "applet", "link",
+                                    "meta", "base", "form", "input", "button", "textarea", "select", "portal",
+                                    "audio", "video", "source", "track", "svg", "math" })
+            sanitizer.AllowedTags.Remove(tag);
+        sanitizer.AllowedAttributes.Add("class");
+        sanitizer.AllowedAttributes.Add("id");
+        sanitizer.AllowedSchemes.Clear();
+        sanitizer.AllowedSchemes.Add("data");
+        sanitizer.FilterUrl += (_, e) =>
+        {
+            var url = (e.SanitizedUrl ?? e.OriginalUrl ?? string.Empty).Trim();
+            e.SanitizedUrl = url.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase)
+                             || url.StartsWith("data:font/", StringComparison.OrdinalIgnoreCase)
+                             || url.StartsWith("data:application/font", StringComparison.OrdinalIgnoreCase)
+                ? url
+                : null;
+        };
+
+        var clean = sanitizer.SanitizeDocument(html ?? string.Empty);
+        var pin = $"<meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"{RenderCsp}\">";
+        var headIndex = clean.IndexOf("<head>", StringComparison.OrdinalIgnoreCase);
+        return headIndex >= 0
+            ? clean.Insert(headIndex + "<head>".Length, pin)
+            : $"<!doctype html><html><head>{pin}</head><body>{clean}</body></html>";
+    }
+
+    private static bool RunningAsRoot()
+    {
+        if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS()) return false;
+        try { return geteuid() == 0; }
+        catch { return string.Equals(Environment.UserName, "root", StringComparison.Ordinal); }
+    }
+
+    [DllImport("libc", SetLastError = false)]
+    private static extern uint geteuid();
+
+    public async Task<byte[]> ConvertMarkdownToPdf(byte[] markdownBytes, CancellationToken cancellationToken = default)
     {
         var markdown = Encoding.UTF8.GetString(markdownBytes);
         // Render via Chromium (full CSS: wrapping, fixed-layout tables, code blocks).
         // Fall back to the built-in PdfSharp renderer only if Chromium is unavailable.
+        // Raw HTML embedded in the Markdown goes through the same sanitiser.
         try
         {
             var html = MarkdownToHtml(markdown);
-            return ConvertHtmlToPdf(Encoding.UTF8.GetBytes(html));
+            return await ConvertHtmlToPdf(Encoding.UTF8.GetBytes(html), cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "Chromium markdown->PDF failed; falling back to PdfSharp renderer");
             return RenderMarkdownToPdf(markdown);
@@ -641,9 +752,9 @@ public class DocumentConversionService
                 _ => string.Empty
             };
             if (string.IsNullOrWhiteSpace(text))
-                throw new InvalidOperationException(
-                    $"LibreOffice failed ({libreEx.Message}) and no text could be extracted. " +
-                    "The file may be image-only, password-protected, or corrupted.");
+                throw new RoomRedesign.Api.Services.UserFacingException(
+                    "The document could not be converted and no text could be extracted. " +
+                    "The file may be image-only, password-protected, or corrupted.", libreEx);
             return CreateTextPdf(text);
         }
     }
@@ -681,59 +792,55 @@ public class DocumentConversionService
 
         try
         {
-            File.WriteAllBytes(inputPath, inputBytes);
+            await File.WriteAllBytesAsync(inputPath, inputBytes, cancellationToken);
 
-            // Use ArgumentList (not Arguments string) so paths are passed verbatim to execv()
-            // without shell-quote stripping ambiguity on Linux.
-            // xvfb-run provides a minimal virtual X11 display so LibreOffice's X11 init
-            // succeeds even in headless containers (LibreOffice connects to X11 at startup
-            // before the --headless flag suppresses the UI).
+            // A fresh profile per run, pre-seeded so that a document cannot make
+            // LibreOffice reach out: linked images/OLE objects and any other
+            // HTTP(S)/FTP fetch go to a dead manual proxy, macros are disabled
+            // outright, and untrusted referer links are blocked.
+            var profileDir = Path.Combine(tempDirectory.FullName, "profile");
+            WriteLockedDownLibreOfficeProfile(profileDir);
+
+            // ArgumentList (not an Arguments string) so paths reach execv()
+            // verbatim. xvfb-run provides a minimal virtual X11 display so
+            // LibreOffice's X11 init succeeds even in headless containers.
             var xvfbRun = "/usr/bin/xvfb-run";
-            var startInfo = new ProcessStartInfo
+            var useXvfb = File.Exists(xvfbRun);
+            var args = new List<string>();
+            if (useXvfb)
             {
-                FileName = File.Exists(xvfbRun) ? xvfbRun : soffice,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            if (File.Exists(xvfbRun))
-            {
-                startInfo.ArgumentList.Add("--auto-servernum");
-                startInfo.ArgumentList.Add("--server-args=-screen 0 1x1x8");
-                startInfo.ArgumentList.Add(soffice);
+                args.Add("--auto-servernum");
+                args.Add("--server-args=-screen 0 1x1x8");
+                args.Add(soffice);
             }
-            startInfo.ArgumentList.Add("--headless");
-            startInfo.ArgumentList.Add("--norestore");
-            startInfo.ArgumentList.Add("--nolockcheck");
-            startInfo.ArgumentList.Add("--convert-to");
-            startInfo.ArgumentList.Add("pdf");
-            startInfo.ArgumentList.Add("--outdir");
-            startInfo.ArgumentList.Add(tempDirectory.FullName);
-            startInfo.ArgumentList.Add(inputPath);
-            startInfo.Environment["HOME"] = homeDir;
-            startInfo.Environment["DBUS_SESSION_BUS_ADDRESS"] = "/dev/null";
-
-            using var process = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Could not start LibreOffice.");
-
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-
-            try
+            args.AddRange(new[]
             {
-                await process.WaitForExitAsync(cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                process.Kill(entireProcessTree: true);
-                throw;
-            }
+                $"-env:UserInstallation={new Uri(profileDir + Path.DirectorySeparatorChar).AbsoluteUri}",
+                "--headless", "--norestore", "--nolockcheck", "--nodefault", "--nologo",
+                "--convert-to", "pdf", "--outdir", tempDirectory.FullName, inputPath,
+            });
 
-            var stdout = await stdoutTask;
-            var stderr = await stderrTask;
+            var result = await RoomRedesign.Api.Services.ProcessRunner.RunAsync(
+                useXvfb ? xvfbRun : soffice,
+                args,
+                TimeSpan.FromMinutes(3),
+                cancellationToken,
+                environment: new Dictionary<string, string?>
+                {
+                    ["HOME"] = homeDir,
+                    ["DBUS_SESSION_BUS_ADDRESS"] = "/dev/null",
+                    ["http_proxy"] = "http://127.0.0.1:9",
+                    ["https_proxy"] = "http://127.0.0.1:9",
+                    ["no_proxy"] = "",
+                });
+            if (result.TimedOut)
+                throw new TimeoutException("LibreOffice did not finish converting the document within 3 minutes.");
+
+            var stdout = result.StdOut;
+            var stderr = result.StdErr;
 
             _logger.LogInformation("LibreOffice exit={Code} stdout={Out} stderr={Err}",
-                process.ExitCode, stdout.Trim(), stderr.Trim());
+                result.ExitCode, Truncate(stdout.Trim(), 500), Truncate(stderr.Trim(), 500));
 
             // LibreOffice names output after the input stem — look for "input.pdf"
             var outputPath = Path.Combine(tempDirectory.FullName, "input.pdf");
@@ -744,8 +851,8 @@ public class DocumentConversionService
                 if (anyPdf != null) return File.ReadAllBytes(anyPdf);
 
                 throw new InvalidOperationException(
-                    $"LibreOffice (exit {process.ExitCode}) produced no output. " +
-                    $"{(string.IsNullOrWhiteSpace(stderr) ? stdout : stderr).Trim()}");
+                    $"LibreOffice (exit {result.ExitCode}) produced no output. " +
+                    $"{Truncate((string.IsNullOrWhiteSpace(stderr) ? stdout : stderr).Trim(), 500)}");
             }
 
             return File.ReadAllBytes(outputPath);
@@ -754,6 +861,35 @@ public class DocumentConversionService
         {
             try { tempDirectory.Delete(true); } catch { }
         }
+    }
+
+    /// <summary>
+    /// Seeds a brand-new LibreOffice user profile with settings that stop a
+    /// converted document from fetching anything: manual proxy to a closed port
+    /// for every scheme (no exceptions), macros off, untrusted links blocked.
+    /// </summary>
+    private static void WriteLockedDownLibreOfficeProfile(string profileDir)
+    {
+        var userDir = Path.Combine(profileDir, "user");
+        Directory.CreateDirectory(userDir);
+        static string Item(string path, string prop, string type, string value) =>
+            $"<item oor:path=\"{path}\"><prop oor:name=\"{prop}\" oor:op=\"fuse\"><value>{value}</value></prop></item>";
+        var xcu = new StringBuilder();
+        xcu.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+        xcu.AppendLine("<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">");
+        xcu.AppendLine(Item("/org.openoffice.Inet/Settings", "ooInetProxyType", "int", "1"));
+        foreach (var scheme in new[] { "HTTP", "HTTPS", "FTP" })
+        {
+            xcu.AppendLine(Item("/org.openoffice.Inet/Settings", $"ooInet{scheme}ProxyName", "string", "127.0.0.1"));
+            xcu.AppendLine(Item("/org.openoffice.Inet/Settings", $"ooInet{scheme}ProxyPort", "int", "9"));
+        }
+        xcu.AppendLine(Item("/org.openoffice.Inet/Settings", "ooInetNoProxy", "string", ""));
+        xcu.AppendLine(Item("/org.openoffice.Office.Common/Security/Scripting", "MacroSecurityLevel", "int", "3"));
+        xcu.AppendLine(Item("/org.openoffice.Office.Common/Security/Scripting", "DisableMacrosExecution", "boolean", "true"));
+        xcu.AppendLine(Item("/org.openoffice.Office.Common/Security/Scripting", "BlockUntrustedRefererLinks", "boolean", "true"));
+        xcu.AppendLine(Item("/org.openoffice.Office.Common/Misc", "UseLocking", "boolean", "false"));
+        xcu.AppendLine("</oor:items>");
+        File.WriteAllText(Path.Combine(userDir, "registrymodifications.xcu"), xcu.ToString(), new UTF8Encoding(false));
     }
 
     private string FindLibreOffice()
@@ -802,6 +938,7 @@ public class DocumentConversionService
         {
             var wordType = Type.GetTypeFromProgID("Word.Application") ?? throw new InvalidOperationException("Microsoft Word is not installed.");
             app = Activator.CreateInstance(wordType) ?? throw new InvalidOperationException("Could not start Microsoft Word.");
+            app.AutomationSecurity = 3; // msoAutomationSecurityForceDisable: never run macros in an uploaded file
             app.Visible = false;
             app.DisplayAlerts = 0;
             document = app.Documents.Open(inputPath, ReadOnly: true, Visible: false);
@@ -830,6 +967,7 @@ public class DocumentConversionService
         {
             var excelType = Type.GetTypeFromProgID("Excel.Application") ?? throw new InvalidOperationException("Microsoft Excel is not installed.");
             app = Activator.CreateInstance(excelType) ?? throw new InvalidOperationException("Could not start Microsoft Excel.");
+            app.AutomationSecurity = 3; // msoAutomationSecurityForceDisable: never run macros in an uploaded file
             app.Visible = false;
             app.DisplayAlerts = false;
             workbook = app.Workbooks.Open(inputPath, ReadOnly: true);
@@ -858,6 +996,7 @@ public class DocumentConversionService
         {
             var powerPointType = Type.GetTypeFromProgID("PowerPoint.Application") ?? throw new InvalidOperationException("Microsoft PowerPoint is not installed.");
             app = Activator.CreateInstance(powerPointType) ?? throw new InvalidOperationException("Could not start Microsoft PowerPoint.");
+            app.AutomationSecurity = 3; // msoAutomationSecurityForceDisable: never run macros in an uploaded file
             app.Visible = -1;
 
             // PowerPoint COM is sensitive to optional/named arguments. Use the native
@@ -885,7 +1024,7 @@ public class DocumentConversionService
     }
 #pragma warning restore CA1416
 
-    private async Task<List<byte[]>> RenderPdfPages(byte[] pdfBytes, string format, int dpi)
+    private async Task<List<byte[]>> RenderPdfPages(byte[] pdfBytes, string format, int dpi, CancellationToken cancellationToken = default)
     {
         var executable = _configuration["Tools:Poppler:PdfToPpmPath"] ?? "pdftoppm";
         var normalizedFormat = format.Equals("jpg", StringComparison.OrdinalIgnoreCase) ? "jpeg" : "png";
@@ -896,8 +1035,8 @@ public class DocumentConversionService
 
         try
         {
-            await File.WriteAllBytesAsync(inputPath, pdfBytes);
-            await RunTool(executable, $"-{normalizedFormat} -r {dpi} \"{inputPath}\" \"{outputPrefix}\"");
+            await File.WriteAllBytesAsync(inputPath, pdfBytes, cancellationToken);
+            await RunTool(executable, new[] { $"-{normalizedFormat}", "-r", dpi.ToString(System.Globalization.CultureInfo.InvariantCulture), inputPath, outputPrefix }, cancellationToken);
 
             return Directory.GetFiles(tempDirectory.FullName, $"page-*.{extension}")
                 .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
@@ -1372,32 +1511,19 @@ public class DocumentConversionService
         if (line.Length > 0) yield return line.ToString();
     }
 
-    private static async Task RunTool(string executable, string arguments, IReadOnlyDictionary<string, string>? environment = null)
+    /// <summary>Default ceiling for poppler/Chromium runs; a corrupt input must not hold a request forever.</summary>
+    private static readonly TimeSpan DefaultToolTimeout = TimeSpan.FromMinutes(3);
+
+    private static async Task RunTool(string executable, IEnumerable<string> arguments, CancellationToken cancellationToken, TimeSpan? timeout = null)
     {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = executable,
-            Arguments = arguments,
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-            UseShellExecute = false
-        };
+        var result = await RoomRedesign.Api.Services.ProcessRunner.RunAsync(
+            executable, arguments, timeout ?? DefaultToolTimeout, cancellationToken);
 
-        if (environment is not null)
-        {
-            foreach (var (key, value) in environment)
-            {
-                startInfo.Environment[key] = value;
-            }
-        }
-
-        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException($"Could not start {executable}.");
-        var error = await process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-
-        if (process.ExitCode != 0)
-        {
-            throw new InvalidOperationException($"{executable} failed with exit code {process.ExitCode}. {error}");
-        }
+        if (result.TimedOut)
+            throw new TimeoutException($"{Path.GetFileName(executable)} did not finish within {(timeout ?? DefaultToolTimeout).TotalSeconds:0} seconds.");
+        if (result.ExitCode != 0)
+            throw new InvalidOperationException($"{Path.GetFileName(executable)} failed with exit code {result.ExitCode}. {Truncate(result.StdErr, 500)}");
     }
+
+    private static string Truncate(string s, int max) => s.Length > max ? s[..max] : s;
 }

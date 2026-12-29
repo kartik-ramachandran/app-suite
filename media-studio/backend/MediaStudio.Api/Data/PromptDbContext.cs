@@ -16,7 +16,6 @@ public class PromptDbContext : DbContext
     public DbSet<Prompt> Prompts { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<Persona> Personas { get; set; }
-    public DbSet<PromptExecution> PromptExecutions { get; set; }
     public DbSet<PromptVersion> PromptVersions { get; set; }
     public DbSet<PromptAuditEvent> PromptAuditEvents { get; set; }
     public DbSet<PromptTrace> PromptTraces { get; set; }
@@ -102,6 +101,10 @@ public class PromptDbContext : DbContext
             entity.Property(e => e.GoogleId).HasMaxLength(255);
             entity.HasIndex(e => e.Email).IsUnique();
             entity.HasIndex(e => e.GoogleId).IsUnique();
+            entity.Property(e => e.MicrosoftSubject).HasMaxLength(255);
+            entity.HasIndex(e => e.MicrosoftSubject).IsUnique();
+            entity.Property(e => e.EmailVerificationTokenHash).HasMaxLength(128);
+            entity.HasIndex(e => e.EmailVerificationTokenHash);
             entity.HasIndex(e => e.ReferralCode).IsUnique();
         });
 
@@ -121,29 +124,6 @@ public class PromptDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(e => e.UserId)
                   .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<PromptExecution>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.PromptName).IsRequired().HasMaxLength(200);
-            entity.Property(e => e.SystemPrompt).IsRequired();
-            entity.Property(e => e.Model).IsRequired().HasMaxLength(50);
-            entity.Property(e => e.MessagesJson).IsRequired();
-            entity.Property(e => e.RatingNote).HasMaxLength(1000);
-
-            entity.HasOne(e => e.Prompt)
-                  .WithMany()
-                  .HasForeignKey(e => e.PromptId)
-                  .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(e => e.User)
-                  .WithMany()
-                  .HasForeignKey(e => e.UserId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasIndex(e => new { e.UserId, e.CreatedAt })
-                  .IsDescending(false, true);
         });
 
         modelBuilder.Entity<PromptVersion>(entity =>

@@ -17,9 +17,9 @@ const DOC_STYLES = `
   th { padding: 9px 12px; background: linear-gradient(135deg, #0f172a 0%, #42115f 58%, #126f78 100%); color: #fff; text-align: left; }
   td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
   tr:nth-child(even) td { background: #fafbfc; }
-  code { padding: 2px 6px; border-radius: 5px; background: rgba(18, 111, 120,0.08); color: #126f78; }
+  code { padding: 2px 6px; border-radius: 5px; background: rgba(26, 120, 132,0.08); color: #126f78; }
   pre { overflow-x: auto; padding: 16px; border-radius: 12px; background: #0f172a; color: #fff; }
-  blockquote { margin: 14px 0; padding: 10px 14px; border-left: 3px solid #126f78; background: rgba(18, 111, 120,0.06); }
+  blockquote { margin: 14px 0; padding: 10px 14px; border-left: 3px solid #126f78; background: rgba(26, 120, 132,0.06); }
   .export-meta { margin: 0 0 20px; color: #64748b; font-size: 13px; }
   /* Hide interactive chrome that may be copied in from the app's result DOM. */
   button, .export-btns, .st-btn, .doc-copy-btn { display: none !important; }

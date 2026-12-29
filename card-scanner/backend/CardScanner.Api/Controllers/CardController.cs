@@ -52,9 +52,7 @@ Use empty strings for anything not present. If it isn't a business card, return 
                 "Extract the contact details from this business card.", 500);
 
             var json = raw.Trim();
-            if (json.StartsWith("```")) json = string.Join("\n", json.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-            var s = json.IndexOf('{'); var e = json.LastIndexOf('}');
-            if (s >= 0 && e > s) json = json.Substring(s, e - s + 1);
+            json = LlmJson.ExtractJsonBlock(json);
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
             if (r.TryGetProperty("error", out var er) && er.GetString() == "not-card")

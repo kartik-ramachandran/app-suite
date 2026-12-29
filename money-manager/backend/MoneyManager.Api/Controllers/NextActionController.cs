@@ -62,7 +62,6 @@ public class NextActionController : ControllerBase
         {
             case "warranty":
             {
-                await LifestyleTables.EnsureWarrantiesAsync(_db, _logger);
                 var w = (await _db.Database.SqlQuery<WarrantyItem>($@"
                     SELECT ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""ExpiryDate""
                     FROM ""Warranties"" WHERE ""Id""={id} AND ""UserId""={UserId}").ToListAsync()).FirstOrDefault();
@@ -78,7 +77,6 @@ public class NextActionController : ControllerBase
 
             case "medicine":
             {
-                await LifestyleTables.EnsureMedicinesAsync(_db, _logger);
                 var m = (await _db.Database.SqlQuery<MedicineItem>($@"
                     SELECT ""Name"", ""Form"", ""Strength"", ""Purpose"", ""ExpiryDate""
                     FROM ""Medicines"" WHERE ""Id""={id} AND ""UserId""={UserId}").ToListAsync()).FirstOrDefault();
@@ -96,7 +94,6 @@ public class NextActionController : ControllerBase
 
             case "bill":
             {
-                await LifestyleTables.EnsureBillsAsync(_db, _logger);
                 var b = (await _db.Database.SqlQuery<BillItem>($@"
                     SELECT ""Biller"", ""Category"", ""Amount"", ""Currency"", ""DueDate"", ""Recurring""
                     FROM ""Bills"" WHERE ""Id""={id} AND ""UserId""={UserId}").ToListAsync()).FirstOrDefault();
@@ -114,7 +111,7 @@ public class NextActionController : ControllerBase
                 return BadRequest(new { message = "Unknown item type." });
         }
 
-        var suggestion = await _next.SuggestAsync(domain, description, context);
+        var suggestion = await _next.SuggestAsync(domain, description, context, ct: HttpContext.RequestAborted);
 
         return Ok(new
         {

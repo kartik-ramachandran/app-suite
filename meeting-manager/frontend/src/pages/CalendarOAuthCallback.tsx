@@ -1,46 +1,45 @@
 import PhosphorIcon from '../components/PhosphorIcon'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import api from '../services/api'
+
+type Status = 'loading' | 'success' | 'error'
+
+function initialState(search: string): { status: Status; message: string; code: string | null } {
+  const params = new URLSearchParams(search)
+  const code = params.get('code')
+  const error = params.get('error')
+  if (error) return { status: 'error', message: error === 'access_denied' ? 'Calendar access was denied.' : `OAuth error: ${error}`, code: null }
+  if (!code) return { status: 'error', message: 'No authorization code received.', code: null }
+  return { status: 'loading', message: '', code }
+}
 
 export default function CalendarOAuthCallback() {
   const location = useLocation()
   const navigate = useNavigate()
-  const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading')
-  const [message, setMessage] = useState('')
+  const [initial] = useState(() => initialState(location.search))
+  const [status, setStatus] = useState<Status>(initial.status)
+  const [message, setMessage] = useState(initial.message)
+  // The authorization code is single-use; never redeem it twice.
+  const started = useRef(false)
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search)
-    const code = params.get('code')
-    const error = params.get('error')
-
-    if (error) {
-      setStatus('error')
-      setMessage(error === 'access_denied' ? 'Calendar access was denied.' : `OAuth error: ${error}`)
-      return
-    }
-
-    if (!code) {
-      setStatus('error')
-      setMessage('No authorization code received.')
-      return
-    }
+    if (started.current || !initial.code) return
+    started.current = true
+    // Keep the code out of history once read.
+    window.history.replaceState(null, '', location.pathname)
 
     const provider = location.pathname.includes('microsoft') ? 'microsoft' : 'google'
-    exchangeCode(provider, code)
-  }, [])
-
-  const exchangeCode = async (provider: 'google' | 'microsoft', code: string) => {
-    try {
-      await api.post(`/calendar/callback/${provider}`, { code })
-      setStatus('success')
-      setTimeout(() => navigate('/calendar', { replace: true }), 1500)
-    } catch (e: any) {
-      setStatus('error')
-      setMessage(e.response?.data?.message ?? 'Failed to connect calendar.')
-    }
-  }
-
+    api.post(`/calendar/callback/${provider}`, { code: initial.code })
+      .then(() => {
+        setStatus('success')
+        setTimeout(() => navigate('/calendar', { replace: true }), 1500)
+      })
+      .catch((e: { response?: { data?: { message?: string } } }) => {
+        setStatus('error')
+        setMessage(e.response?.data?.message ?? 'Failed to connect calendar.')
+      })
+  }, [initial.code, location.pathname, navigate])
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-primary)' }}>
       <div style={{ textAlign: 'center', padding: '40px 32px', maxWidth: 360 }}>

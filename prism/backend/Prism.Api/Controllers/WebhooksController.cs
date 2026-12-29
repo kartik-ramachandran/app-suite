@@ -24,38 +24,25 @@ public class WebhooksController : ControllerBase
     private readonly PromptDbContext _db;
     private readonly WebhookDispatcher _dispatcher;
     private readonly ILogger<WebhooksController> _logger;
+    private readonly bool _allowPrivateNetwork;
 
-    public WebhooksController(PromptDbContext db, WebhookDispatcher dispatcher, ILogger<WebhooksController> logger)
-    { _db = db; _dispatcher = dispatcher; _logger = logger; }
+    public WebhooksController(PromptDbContext db, WebhookDispatcher dispatcher, ILogger<WebhooksController> logger, IConfiguration config)
+    {
+        _db = db; _dispatcher = dispatcher; _logger = logger;
+        _allowPrivateNetwork = config.GetValue("Security:AllowPrivateNetworkFetch", false);
+    }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
-
-    private static bool _ensured;
-    private async Task EnsureAsync()
-    {
-        if (_ensured) return;
-        try
-        {
-            var sqlite = _db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) ?? false;
-            var pk = sqlite ? "INTEGER PRIMARY KEY AUTOINCREMENT" : "SERIAL PRIMARY KEY";
-            await _db.Database.ExecuteSqlRawAsync($@"CREATE TABLE IF NOT EXISTS ""WebhookSubscriptions"" (
-                ""Id"" {pk}, ""UserId"" TEXT NOT NULL, ""Url"" TEXT NOT NULL, ""Secret"" TEXT NOT NULL,
-                ""Modules"" TEXT, ""Active"" INTEGER NOT NULL DEFAULT 1, ""CreatedAt"" TEXT)");
-            await _db.Database.ExecuteSqlRawAsync(@"CREATE INDEX IF NOT EXISTS ""IX_WebhookSubscriptions_UserId"" ON ""WebhookSubscriptions"" (""UserId"")");
-            _ensured = true;
-        }
-        catch (Exception ex) { _logger.LogWarning(ex, "EnsureWebhookSubscriptions failed"); }
-    }
 
     private sealed record WebhookRow(int Id, string Url, string Secret, string? Modules, int Active, string? CreatedAt);
 
     [HttpGet]
-    public async Task<IActionResult> List()
+    public async Task<IActionResult> List([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
-        await EnsureAsync();
+        (skip, take) = Paging.Clamp(skip, take);
         var rows = await _db.Database.SqlQuery<WebhookRow>($@"
             SELECT ""Id"", ""Url"", ""Secret"", ""Modules"", ""Active"", ""CreatedAt""
-            FROM ""WebhookSubscriptions"" WHERE ""UserId""={UserId} ORDER BY ""Id""").ToListAsync();
+            FROM ""WebhookSubscriptions"" WHERE ""UserId""={UserId} ORDER BY ""Id"" LIMIT {take} OFFSET {skip}").ToListAsync();
         return Ok(rows);
     }
 
@@ -68,11 +55,15 @@ public class WebhooksController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateWebhookRequest req)
     {
-        await EnsureAsync();
 
-        if (!Uri.TryCreate(req?.Url, UriKind.Absolute, out var uri)
-            || (uri.Scheme != "https" && !(uri.Scheme == "http" && uri.IsLoopback)))
-            return BadRequest(new { error = "Provide an absolute https:// URL (http is allowed for localhost only)." });
+        // Delivery goes through the guarded outbound client, which refuses private,
+        // loopback and metadata addresses unless Security:AllowPrivateNetworkFetch is on.
+        // Plain http is only accepted in that LAN mode.
+        if (!Prism.Api.Services.Security.OutboundHttp.TryValidateUrl(req?.Url, out var uri, out _)
+            || (uri!.Scheme != "https" && !_allowPrivateNetwork))
+            return BadRequest(new { error = _allowPrivateNetwork
+                ? "Provide an absolute http:// or https:// URL."
+                : "Provide an absolute https:// URL." });
 
         var count = await _db.Database.SqlQuery<int>($@"SELECT COUNT(*) AS ""Value"" FROM ""WebhookSubscriptions"" WHERE ""UserId""={UserId}").FirstAsync();
         if (count >= 5) return BadRequest(new { error = "You can have at most 5 webhook endpoints — delete one first." });
@@ -94,7 +85,6 @@ public class WebhooksController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        await EnsureAsync();
         await _db.Database.ExecuteSqlInterpolatedAsync(
             $@"DELETE FROM ""WebhookSubscriptions"" WHERE ""Id""={id} AND ""UserId""={UserId}");
         return NoContent();
@@ -104,7 +94,6 @@ public class WebhooksController : ControllerBase
     [HttpPost("{id:int}/test")]
     public async Task<IActionResult> Test(int id)
     {
-        await EnsureAsync();
         var row = await _db.Database.SqlQuery<WebhookRow>($@"
             SELECT ""Id"", ""Url"", ""Secret"", ""Modules"", ""Active"", ""CreatedAt""
             FROM ""WebhookSubscriptions"" WHERE ""Id""={id} AND ""UserId""={UserId}").FirstOrDefaultAsync();

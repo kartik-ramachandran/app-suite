@@ -1,14 +1,18 @@
 import PhosphorIcon from './PhosphorIcon'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import MermaidDiagram from './MermaidDiagram'
 import { studyStyleById } from '../data/studyStyles'
+import { toArray, toRecords, toText, type Loose } from '../utils/looseJson'
 import '../pages/StudyStudio.css'
+
+/** Model-generated content; its shape depends on the style's archetype and is never trusted. */
+export type StudyData = Loose
 
 export interface StudyDoc {
   id: number
   styleId: string
   title: string
-  data: any
+  data: StudyData
 }
 
 // Styling that must survive the standalone HTML/PDF export (the export wrapper
@@ -46,8 +50,8 @@ export const STUDY_EXPORT_CSS = `
   .ss-event p { margin: 0; font-size: 13.5px; color: #475569; }
   .ss-venn-circles { display: flex; justify-content: center; margin: 8px 0 16px; }
   .ss-venn-circles span { width: 150px; height: 150px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; text-align: center; padding: 12px; }
-  .ss-venn-a { background: rgba(18, 111, 120,.16); border: 2px solid #126f78; color: #9d174d; margin-right: -40px; }
-  .ss-venn-b { background: rgba(15, 86, 94,.14); border: 2px solid #0f565e; color: #5b21b6; }
+  .ss-venn-a { background: rgba(26, 120, 132,.16); border: 2px solid #126f78; color: #9d174d; margin-right: -40px; }
+  .ss-venn-b { background: rgba(12, 90, 99,.14); border: 2px solid #0f565e; color: #5b21b6; }
   .ss-venn-cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
   .ss-venn-col { border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; }
   .ss-venn-col h4 { margin: 0 0 6px; font-size: 12.5px; color: #126f78; }
@@ -112,39 +116,40 @@ export const STUDY_EXPORT_CSS = `
 
 // Model JSON is untrusted: any element may be null, a number, or an object.
 // Coerce to strings at the boundary so a single malformed item can't white-screen.
-const S = (v: any): string => (typeof v === 'string' ? v : v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v))
-const hot = (item: any) => typeof item === 'string' && item.startsWith('**')
-const strip = (item: any) => S(item).replace(/^\*\*\s*/, '')
-const arr = (v: any): any[] => (Array.isArray(v) ? v.filter(x => x != null) : [])
+const S = toText
+const hot = (item: unknown) => typeof item === 'string' && item.startsWith('**')
+const strip = (item: unknown) => S(item).replace(/^\*\*\s*/, '')
+const arr = toArray
+const recs = toRecords
 
-const isExample = (item: any) => /^example[:\-\s]/i.test(strip(item))
+const isExample = (item: unknown) => /^example[:\-\s]/i.test(strip(item))
 
-function NotesRenderer({ data, styleId }: { data: any; styleId: string }) {
+function NotesRenderer({ data, styleId }: { data: StudyData; styleId: string }) {
   const cls = styleId === 'handwritten' ? 'ss-hand'
     : styleId === 'cornell' ? 'ss-cornell'
     : styleId === 'notebook' ? 'ss-hand ss-notebook'
     : ''
   return (
     <div className={cls}>
-      {arr(data.sections).map((s: any, i: number) => (
+      {recs(data.sections).map((s, i) => (
         <div className="ss-note-section" key={i}>
           {styleId === 'cornell' ? (
             <>
-              <div>{s.cue && <span className="ss-cue">{S(s.cue)}</span>}</div>
+              <div>{!!s.cue && <span className="ss-cue">{S(s.cue)}</span>}</div>
               <div>
                 <h3 className="ss-note-h">{S(s.heading)}</h3>
-                {arr(s.items).map((it: any, j: number) => (
+                {arr(s.items).map((it, j) => (
                   <div key={j} className={`ss-note-item${hot(it) ? ' ss-hot' : ''}`}>• {strip(it)}</div>
                 ))}
               </div>
             </>
           ) : (
             <>
-              {s.cue && (styleId === 'notebook'
+              {!!s.cue && (styleId === 'notebook'
                 ? <span className="ss-doodle" aria-hidden="true">{S(s.cue)}</span>
                 : <span className="ss-cue">{S(s.cue)}</span>)}
               <h3 className="ss-note-h">{S(s.heading)}</h3>
-              {arr(s.items).map((it: any, j: number) => (
+              {arr(s.items).map((it, j) => (
                 <div key={j} className={`ss-note-item${hot(it) ? ' ss-hot' : ''}${styleId === 'notebook' && isExample(it) ? ' ss-example' : ''}`}>
                   {styleId === 'notebook' && isExample(it) ? '☑ ' : '• '}{strip(it)}
                 </div>
@@ -153,16 +158,18 @@ function NotesRenderer({ data, styleId }: { data: any; styleId: string }) {
           )}
         </div>
       ))}
-      {data.summary && <div className="ss-summary"><strong>Summary — </strong>{S(data.summary)}</div>}
+      {!!data.summary && <div className="ss-summary"><strong>Summary — </strong>{S(data.summary)}</div>}
     </div>
   )
 }
 
-function BoardRenderer({ data }: { data: any }) {
+const STICKY_COLORS = ['yellow', 'pink', 'blue', 'green', 'orange']
+
+function BoardRenderer({ data }: { data: StudyData }) {
   return (
     <div className="ss-board">
-      {arr(data.notes).map((n: any, i: number) => (
-        <div key={i} className={`ss-sticky ${['yellow', 'pink', 'blue', 'green', 'orange'].includes(n.color) ? n.color : 'yellow'}`}>
+      {recs(data.notes).map((n, i) => (
+        <div key={i} className={`ss-sticky ${typeof n.color === 'string' && STICKY_COLORS.includes(n.color) ? n.color : 'yellow'}`}>
           {S(n.text)}
         </div>
       ))}
@@ -170,8 +177,8 @@ function BoardRenderer({ data }: { data: any }) {
   )
 }
 
-function SheetRenderer({ data, styleId }: { data: any; styleId: string }) {
-  const boxes: any[] = arr(data.boxes)
+function SheetRenderer({ data, styleId }: { data: StudyData; styleId: string }) {
+  const boxes = recs(data.boxes)
   const hasHeadlineStats = styleId === 'infographic' || styleId === 'kpi-dashboard'
   const statsBox = hasHeadlineStats ? boxes.find(b => /key numbers/i.test(S(b.heading))) : null
   const rest = statsBox ? boxes.filter(b => b !== statsBox) : boxes
@@ -179,7 +186,7 @@ function SheetRenderer({ data, styleId }: { data: any; styleId: string }) {
     <div>
       {statsBox && (
         <div className="ss-stats">
-          {arr(statsBox.items).map((raw: any, i: number) => {
+          {arr(statsBox.items).map((raw, i) => {
             const [value, ...labelParts] = S(raw).split('—')
             return (
               <div className="ss-stat" key={i}>
@@ -191,10 +198,10 @@ function SheetRenderer({ data, styleId }: { data: any; styleId: string }) {
         </div>
       )}
       <div className={`ss-sheet ss-sheet-${styleId}`}>
-        {rest.map((b: any, i: number) => (
+        {rest.map((b, i) => (
           <div className="ss-box" key={i}>
             <h3 className="ss-box-h">{S(b.heading)}</h3>
-            <ul>{arr(b.items).map((it: any, j: number) => <li key={j}>{S(it)}</li>)}</ul>
+            <ul>{arr(b.items).map((it, j) => <li key={j}>{S(it)}</li>)}</ul>
           </div>
         ))}
       </div>
@@ -216,10 +223,10 @@ const hashStr = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.c
 
 // Buzan-style organic radial mind map: curved tapering branches radiating from
 // the centre at seeded angles, handwriting labels, a different layout per doc.
-function MindMapOrganic({ data, seed }: { data: any; seed: number }) {
+function MindMapOrganic({ data, seed }: { data: StudyData; seed: number }) {
   const rnd = mulberry32(seed)
   const W = 1000, H = 660, cx = W / 2, cy = H / 2
-  const branches: any[] = data.branches ?? []
+  const branches = recs(data.branches)
   const n = branches.length
   const clampX = (x: number) => Math.max(70, Math.min(W - 70, x))
   const clampY = (y: number) => Math.max(30, Math.min(H - 24, y))
@@ -227,7 +234,7 @@ function MindMapOrganic({ data, seed }: { data: any; seed: number }) {
   const rotation = rnd() * Math.PI * 2
 
   const els: React.ReactNode[] = []
-  branches.forEach((b: any, i: number) => {
+  branches.forEach((b, i) => {
     const color = MM_COLORS[(i + colorOffset) % MM_COLORS.length]
     const a = rotation + (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.45
     const r1 = 165 + rnd() * 45
@@ -245,8 +252,8 @@ function MindMapOrganic({ data, seed }: { data: any; seed: number }) {
         {String(b.label ?? '').toUpperCase()}
       </text>
     )
-    const kids: any[] = b.children ?? []
-    kids.forEach((c: any, j: number) => {
+    const kids = recs(b.children)
+    kids.forEach((c, j) => {
       const ca = a + (j - (kids.length - 1) / 2) * (0.42 + rnd() * 0.1) + (rnd() - 0.5) * 0.12
       const r2 = r1 + 100 + rnd() * 35
       const kx = clampX(cx + Math.cos(ca) * r2)
@@ -262,8 +269,8 @@ function MindMapOrganic({ data, seed }: { data: any; seed: number }) {
           {String(c.label ?? '')}
         </text>
       )
-      const subs: string[] = c.subitems ?? []
-      subs.forEach((s: string, k: number) => {
+      const subs = arr(c.subitems).map(S)
+      subs.forEach((s, k) => {
         const sa = ca + (k - (subs.length - 1) / 2) * 0.3 + (rnd() - 0.5) * 0.1
         const r3 = r2 + 72 + rnd() * 20
         const sx = clampX(cx + Math.cos(sa) * r3)
@@ -294,42 +301,49 @@ function MindMapOrganic({ data, seed }: { data: any; seed: number }) {
 // pill and the connectors follow. Exports capture the arrangement as-is.
 interface MMNode { id: string; label: string; x: number; y: number; color: string; kind: 'root' | 'branch' | 'kid' | 'sub'; parent?: string }
 
-function MindMapInteractive({ data, seed }: { data: any; seed: number }) {
+function MindMapInteractive({ data, seed }: { data: StudyData; seed: number }) {
   const W = 1000, H = 660
   const initial = useMemo<MMNode[]>(() => {
     const rnd = mulberry32(seed)
     const cx = W / 2, cy = H / 2
-    const branches: any[] = data.branches ?? []
+    const branches = recs(data.branches)
     const n = Math.max(1, branches.length)
     const colorOffset = Math.floor(rnd() * MM_COLORS.length)
     const nodes: MMNode[] = [{ id: 'root', label: String(data.root || data.title || ''), x: cx, y: cy, color: '#1e293b', kind: 'root' }]
     const clampX = (x: number) => Math.max(80, Math.min(W - 80, x))
     const clampY = (y: number) => Math.max(30, Math.min(H - 30, y))
-    branches.forEach((b: any, i: number) => {
+    branches.forEach((b, i) => {
       const color = MM_COLORS[(i + colorOffset) % MM_COLORS.length]
       const a = (i / n) * Math.PI * 2 + rnd() * 0.4
       const bid = `b${i}`
       nodes.push({ id: bid, label: String(b.label ?? ''), x: clampX(cx + Math.cos(a) * 190), y: clampY(cy + Math.sin(a) * 190), color, kind: 'branch', parent: 'root' })
-      const kids: any[] = b.children ?? []
-      kids.forEach((c: any, j: number) => {
+      const kids = recs(b.children)
+      kids.forEach((c, j) => {
         const ca = a + (j - (kids.length - 1) / 2) * 0.4
         const kid = `${bid}c${j}`
         nodes.push({ id: kid, label: String(c.label ?? ''), x: clampX(cx + Math.cos(ca) * 330), y: clampY(cy + Math.sin(ca) * 330), color, kind: 'kid', parent: bid })
-        const subs: string[] = c.subitems ?? []
-        subs.forEach((s: string, k: number) => {
+        const subs = arr(c.subitems).map(S)
+        subs.forEach((s, k) => {
           const sa = ca + (k - (subs.length - 1) / 2) * 0.24
           nodes.push({ id: `${kid}s${k}`, label: s, x: clampX(cx + Math.cos(sa) * 440), y: clampY(cy + Math.sin(sa) * 440), color, kind: 'sub', parent: kid })
         })
       })
     })
     return nodes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, seed])
 
-  const [pos, setPos] = useState<Record<string, { x: number; y: number }>>({})
-  useEffect(() => {
-    setPos(Object.fromEntries(initial.map(nd => [nd.id, { x: nd.x, y: nd.y }])))
-  }, [initial])
+  // Node positions start from the computed layout; drags are kept per layout,
+  // so a new layout (new data or seed) starts clean without an effect.
+  const layoutPos = useMemo(
+    () => Object.fromEntries(initial.map(nd => [nd.id, { x: nd.x, y: nd.y }])) as Record<string, { x: number; y: number }>,
+    [initial],
+  )
+  const [dragged, setDragged] = useState<{ layout: typeof initial; pos: Record<string, { x: number; y: number }> }>(
+    () => ({ layout: initial, pos: {} }),
+  )
+  const pos = dragged.layout === initial ? { ...layoutPos, ...dragged.pos } : layoutPos
+  const setPos = (update: (prev: Record<string, { x: number; y: number }>) => Record<string, { x: number; y: number }>) =>
+    setDragged(d => ({ layout: initial, pos: update(d.layout === initial ? d.pos : {}) }))
 
   const svgRef = useRef<SVGSVGElement>(null)
   const dragRef = useRef<{ id: string; dx: number; dy: number } | null>(null)
@@ -395,15 +409,15 @@ function MindMapInteractive({ data, seed }: { data: any; seed: number }) {
 
 // Two-sided mind map: dark root in the centre, colour-coded branches splitting
 // left/right, rounded pills, connector stubs — no mermaid involved.
-function MindMapRenderer({ data }: { data: any }) {
+function MindMapRenderer({ data }: { data: StudyData }) {
   if (data.mermaid) return <MermaidDiagram code={String(data.mermaid)} />   // legacy docs
-  const branches: any[] = Array.isArray(data.branches) ? data.branches : []
+  const branches = recs(data.branches)
   if (!branches.length) return <div className="ss-mermaid-loading">No branches to draw.</div>
 
   // The user can pin a look (creative organic / clean pills / interactive drag);
   // otherwise each doc gets its own seeded surprise — mostly organic.
-  const seed = hashStr(`${data.root ?? ''}|${data.title ?? ''}|${branches.length}|${branches[0]?.label ?? ''}`)
-  const look = ['creative', 'clean', 'interactive'].includes(data.look) ? data.look : (mulberry32(seed)() > 0.3 ? 'creative' : 'clean')
+  const seed = hashStr(`${S(data.root)}|${S(data.title)}|${branches.length}|${S(branches[0]?.label)}`)
+  const look = typeof data.look === 'string' && ['creative', 'clean', 'interactive'].includes(data.look) ? data.look : (mulberry32(seed)() > 0.3 ? 'creative' : 'clean')
   if (look === 'interactive') return <MindMapInteractive data={data} seed={seed} />
   if (look === 'creative') return <MindMapOrganic data={data} seed={seed} />
 
@@ -411,41 +425,47 @@ function MindMapRenderer({ data }: { data: any }) {
   const right = branches.slice(0, rightCount)
   const left = branches.slice(rightCount)
 
-  const renderBranch = (b: any, colorIndex: number) => (
-    <div className="mm-branch" key={colorIndex} style={{ '--mm-c': MM_COLORS[colorIndex % MM_COLORS.length] } as any}>
-      <div className="mm-pill mm-branch-pill">{b.label}</div>
-      {Array.isArray(b.children) && b.children.length > 0 && (
-        <div className="mm-kids">
-          {b.children.map((c: any, j: number) => (
-            <div className="mm-kid" key={j}>
-              <div className="mm-pill mm-kid-pill">{c.label}</div>
-              {Array.isArray(c.subitems) && c.subitems.length > 0 && (
-                <div className="mm-kids">
-                  {c.subitems.map((s: string, k: number) => (
-                    <div className="mm-kid" key={k}><div className="mm-pill mm-sub-pill">{s}</div></div>
-                  ))}
+  const renderBranch = (b: Loose, colorIndex: number) => {
+    const kids = recs(b.children)
+    return (
+      <div className="mm-branch" key={colorIndex} style={{ '--mm-c': MM_COLORS[colorIndex % MM_COLORS.length] } as React.CSSProperties}>
+        <div className="mm-pill mm-branch-pill">{S(b.label)}</div>
+        {kids.length > 0 && (
+          <div className="mm-kids">
+            {kids.map((c, j) => {
+              const subs = arr(c.subitems)
+              return (
+                <div className="mm-kid" key={j}>
+                  <div className="mm-pill mm-kid-pill">{S(c.label)}</div>
+                  {subs.length > 0 && (
+                    <div className="mm-kids">
+                      {subs.map((s, k) => (
+                        <div className="mm-kid" key={k}><div className="mm-pill mm-sub-pill">{S(s)}</div></div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
+              )
+            })}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="mm-wrap">
       <div className="mm-side mm-left">{left.map((b, i) => renderBranch(b, rightCount + i))}</div>
-      <div className="mm-root">{data.root || data.title}</div>
+      <div className="mm-root">{S(data.root || data.title)}</div>
       <div className="mm-side mm-right">{right.map((b, i) => renderBranch(b, i))}</div>
     </div>
   )
 }
 
-function TimelineRenderer({ data }: { data: any }) {
+function TimelineRenderer({ data }: { data: StudyData }) {
   return (
     <div className="ss-timeline">
-      {arr(data.events).map((e: any, i: number) => (
+      {recs(data.events).map((e, i) => (
         <div className="ss-event" key={i}>
           <span className="ss-event-label">{S(e.label)}</span>
           <h3>{S(e.heading)}</h3>
@@ -456,7 +476,7 @@ function TimelineRenderer({ data }: { data: any }) {
   )
 }
 
-function VennRenderer({ data }: { data: any }) {
+function VennRenderer({ data }: { data: StudyData }) {
   return (
     <div>
       <div className="ss-venn-circles">
@@ -464,25 +484,25 @@ function VennRenderer({ data }: { data: any }) {
         <span className="ss-venn-b">{S(data.bLabel)}</span>
       </div>
       <div className="ss-venn-cols">
-        <div className="ss-venn-col"><h4>Only {S(data.aLabel)}</h4><ul>{arr(data.aOnly).map((x: any, i: number) => <li key={i}>{S(x)}</li>)}</ul></div>
-        <div className="ss-venn-col"><h4>Both</h4><ul>{arr(data.shared).map((x: any, i: number) => <li key={i}>{S(x)}</li>)}</ul></div>
-        <div className="ss-venn-col"><h4>Only {S(data.bLabel)}</h4><ul>{arr(data.bOnly).map((x: any, i: number) => <li key={i}>{S(x)}</li>)}</ul></div>
+        <div className="ss-venn-col"><h4>Only {S(data.aLabel)}</h4><ul>{arr(data.aOnly).map((x, i) => <li key={i}>{S(x)}</li>)}</ul></div>
+        <div className="ss-venn-col"><h4>Both</h4><ul>{arr(data.shared).map((x, i) => <li key={i}>{S(x)}</li>)}</ul></div>
+        <div className="ss-venn-col"><h4>Only {S(data.bLabel)}</h4><ul>{arr(data.bOnly).map((x, i) => <li key={i}>{S(x)}</li>)}</ul></div>
       </div>
     </div>
   )
 }
 
-function MatrixRenderer({ data }: { data: any }) {
+function MatrixRenderer({ data }: { data: StudyData }) {
   return (
     <table className="ss-matrix">
       <thead>
-        <tr><th></th>{arr(data.columns).map((c: any, i: number) => <th key={i}>{S(c)}</th>)}</tr>
+        <tr><th></th>{arr(data.columns).map((c, i) => <th key={i}>{S(c)}</th>)}</tr>
       </thead>
       <tbody>
-        {arr(data.rows).map((r: any, i: number) => (
+        {recs(data.rows).map((r, i) => (
           <tr key={i}>
             <td>{S(r.label)}</td>
-            {arr(r.cells).map((c: any, j: number) => <td key={j}>{S(c)}</td>)}
+            {arr(r.cells).map((c, j) => <td key={j}>{S(c)}</td>)}
           </tr>
         ))}
       </tbody>
@@ -490,11 +510,11 @@ function MatrixRenderer({ data }: { data: any }) {
   )
 }
 
-function CardsRenderer({ data }: { data: any }) {
+function CardsRenderer({ data }: { data: StudyData }) {
   const [flipped, setFlipped] = useState<Record<number, boolean>>({})
   return (
     <div className="ss-cards">
-      {arr(data.cards).map((c: any, i: number) => (
+      {recs(data.cards).map((c, i) => (
         <div
           key={i}
           className={`ss-card${flipped[i] ? ' is-flipped' : ''}`}
@@ -508,7 +528,7 @@ function CardsRenderer({ data }: { data: any }) {
   )
 }
 
-const isCorrectOption = (option: string, index: number, answer: any): boolean => {
+const isCorrectOption = (option: string, index: number, answer: unknown): boolean => {
   const a = S(answer).trim()
   if (!a) return false
   if (a === option) return true
@@ -518,17 +538,17 @@ const isCorrectOption = (option: string, index: number, answer: any): boolean =>
   return a.replace(/^[A-Z][.)]s*/i, '') === option
 }
 
-function WorksheetRenderer({ data }: { data: any }) {
+function WorksheetRenderer({ data }: { data: StudyData }) {
   const [showAnswers, setShowAnswers] = useState(false)
   return (
     <div className={showAnswers ? 'ss-show-answers' : ''}>
       <button type="button" className="ss-answers-toggle" onClick={() => setShowAnswers(s => !s)}>
         <PhosphorIcon className={`bi ${showAnswers ? 'bi-eye-slash' : 'bi-eye'}`} /> {showAnswers ? 'Hide answers' : 'Show answers'}
       </button>
-      {arr(data.questions).map((q: any, i: number) => (
+      {recs(data.questions).map((q, i) => (
         <div className="ss-q" key={i}>
           <div className="ss-q-text">{i + 1}. {S(q.q)}</div>
-          {arr(q.options).map((o: any, j: number) => (
+          {arr(q.options).map((o, j) => (
             <div key={j} className={`ss-opt${showAnswers && isCorrectOption(S(o), j, q.answer) ? ' correct' : ''}`}>
               {String.fromCharCode(65 + j)}. {S(o)}
             </div>
@@ -548,7 +568,7 @@ export function StudyRenderer({ doc }: { doc: StudyDoc }) {
   switch (meta?.archetype) {
     case 'board': return <BoardRenderer data={data} />
     case 'sheet': return <SheetRenderer data={data} styleId={doc.styleId} />
-    case 'diagram': return <MermaidDiagram code={String(data.mermaid ?? '')} sketch={['sketch', 'casual', 'playful'].includes(data.tone)} />
+    case 'diagram': return <MermaidDiagram code={String(data.mermaid ?? '')} sketch={typeof data.tone === 'string' && ['sketch', 'casual', 'playful'].includes(data.tone)} />
     case 'mindmap': return <MindMapRenderer data={data} />
     case 'timeline': return <TimelineRenderer data={data} />
     case 'venn': return <VennRenderer data={data} />

@@ -1,6 +1,6 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import { compressImage } from '../utils/imageCompress'
@@ -29,7 +29,7 @@ function due(d?: string | null): { label: string; cls: string } | null {
 export default function BillTracker() {
   const { setBreadcrumbs } = useLayoutControls()
   const { stageProps } = useFieldView('bills')
-  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Bill Tracker' }]); return () => setBreadcrumbs([]) }, [])
+  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Bill Tracker' }]); return () => setBreadcrumbs([]) }, [setBreadcrumbs])
 
   const [bills, setBills] = useState<Bill[]>([])
   const [loading, setLoading] = useState(true)
@@ -102,7 +102,7 @@ export default function BillTracker() {
           module's own list is directly below and would repeat every row. */}
       <UpcomingDates exclude={['bill']} title="Also coming up" />
 
-      {loading ? <div className="st-empty"><span className="st-spin" style={{ borderTopColor: '#126f78' }} /> Loading…</div>
+      {loading ? <div className="st-empty"><span className="st-spin" style={{ borderTopColor: 'var(--color-accent, #126f78)' }} /> Loading…</div>
         : bills.length === 0 ? <div className="st-empty"><PhosphorIcon className="bi bi-file-earmark-text" /><p>No bills yet — snap a utility bill, invoice, or subscription statement to start tracking.</p></div>
         : (
           <div className="st-list">

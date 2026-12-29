@@ -45,7 +45,7 @@ public class PdfRedactionService
     private static readonly Regex NationalIdRx = new(@"\b\d{3}-\d{2}-\d{4}\b", RegexOptions.Compiled);
     private static readonly Regex IbanRx = new(@"\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b", RegexOptions.Compiled);
 
-    public async Task<RedactionResult> RedactAsync(byte[] pdfBytes, RedactionOptions options)
+    public async Task<RedactionResult> RedactAsync(byte[] pdfBytes, RedactionOptions options, CancellationToken ct = default)
     {
         var terms = new List<string>(options.Terms.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim()));
         var byCategory = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -66,7 +66,7 @@ public class PdfRedactionService
                     fullText.Append(page.Text).Append('\n');
                     if (fullText.Length > 15000) break;
                 }
-                terms.AddRange(await FindAiPiiTermsAsync(fullText.ToString()));
+                terms.AddRange(await FindAiPiiTermsAsync(fullText.ToString(), ct: ct));
             }
 
             foreach (var page in doc.GetPages())
@@ -114,7 +114,7 @@ public class PdfRedactionService
         var total = byCategory.Values.Sum();
         if (total == 0) return new RedactionResult(pdfBytes, 0, byCategory);
 
-        var redacted = RebuildWithRedactions(pdfBytes, boxes, pageSizes);
+        var redacted = await RebuildWithRedactions(pdfBytes, boxes, pageSizes);
         return new RedactionResult(redacted, total, byCategory);
     }
 
@@ -145,7 +145,7 @@ public class PdfRedactionService
         return sum % 10 == 0;
     }
 
-    private async Task<List<string>> FindAiPiiTermsAsync(string text)
+    private async Task<List<string>> FindAiPiiTermsAsync(string text, CancellationToken ct = default)
     {
         try
         {
@@ -153,7 +153,7 @@ public class PdfRedactionService
                 "You are a PII detector for document redaction. From the text, list every occurrence of: person names, " +
                 "street/postal addresses, and dates of birth. Return ONLY minified JSON {\"terms\": string[]} where each term " +
                 "is the EXACT string as it appears in the text (max 60 items). No commentary.",
-                text, maxTokens: 1200);
+                text, maxTokens: 1200, ct: ct);
             var start = raw.IndexOf('{');
             var end = raw.LastIndexOf('}');
             if (start < 0 || end <= start) return new List<string>();
@@ -179,12 +179,12 @@ public class PdfRedactionService
     /// rebuild a PDF at the original page dimensions. Painting happens on the
     /// bitmap, so no text object from a redacted region survives into the output.
     /// </summary>
-    private byte[] RebuildWithRedactions(
+    private async Task<byte[]> RebuildWithRedactions(
         byte[] pdfBytes,
         Dictionary<int, List<(double Left, double Bottom, double Right, double Top)>> boxes,
         Dictionary<int, (double Width, double Height)> pageSizes)
     {
-        var pageImages = _conversion.ConvertPdfToImages(pdfBytes, "jpg").GetAwaiter().GetResult();
+        var pageImages = await _conversion.ConvertPdfToImages(pdfBytes, "jpg");
 
         using var output = new PdfDocument();
         for (var i = 0; i < pageImages.Count; i++)

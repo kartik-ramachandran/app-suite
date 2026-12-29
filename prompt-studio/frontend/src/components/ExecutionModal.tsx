@@ -30,8 +30,9 @@ function ExecutionModal({ isOpen, onClose, prompt, executionId: initialExecution
   const [userInput, setUserInput] = useState('')
   const [isStreaming, setIsStreaming] = useState(false)
   const [streamingContent, setStreamingContent] = useState('')
-  // Model preference read from localStorage; backend will use its active provider
-  const selectedModel = localStorage.getItem('preferred_model') || 'anthropic.claude-3-haiku-20240307-v1:0'
+  // No model pinned: the server runs this on its preferred configured provider
+  // (and on the user's own key, when they have stored one under Settings).
+  const selectedModel: string | undefined = undefined
   const [executionId, setExecutionId] = useState<string | null>(initialExecutionId || null)
   const [totalTokens, setTotalTokens] = useState(0)
   const [toast, setToast] = useState<{ message: string; visible: boolean }>({ message: '', visible: false })
@@ -57,19 +58,12 @@ function ExecutionModal({ isOpen, onClose, prompt, executionId: initialExecution
     }
   }, [prompt.content])
 
-  useEffect(() => {
-    if (initialExecutionId) loadExecution(initialExecutionId)
-  }, [initialExecutionId])
+  const showToast = useCallback((message: string) => {
+    setToast({ message, visible: true })
+    setTimeout(() => setToast({ message: '', visible: false }), 2000)
+  }, [])
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, streamingContent])
-
-  useEffect(() => {
-    if (placeholdersFilled && !isStreaming) inputRef.current?.focus()
-  }, [placeholdersFilled, isStreaming])
-
-  const loadExecution = async (id: string) => {
+  const loadExecution = useCallback(async (id: string) => {
     try {
       const response = await getExecution(id)
       const exec = response.data
@@ -81,7 +75,19 @@ function ExecutionModal({ isOpen, onClose, prompt, executionId: initialExecution
     } catch {
       showToast('Failed to load conversation')
     }
-  }
+  }, [showToast])
+
+  useEffect(() => {
+    if (initialExecutionId) loadExecution(initialExecutionId)
+  }, [initialExecutionId, loadExecution])
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, streamingContent])
+
+  useEffect(() => {
+    if (placeholdersFilled && !isStreaming) inputRef.current?.focus()
+  }, [placeholdersFilled, isStreaming])
 
   const getResolvedSystemPrompt = useCallback(() => {
     let resolved = prompt.content
@@ -90,11 +96,6 @@ function ExecutionModal({ isOpen, onClose, prompt, executionId: initialExecution
     }
     return resolved
   }, [prompt.content, placeholderValues])
-
-  const showToast = (message: string) => {
-    setToast({ message, visible: true })
-    setTimeout(() => setToast({ message: '', visible: false }), 2000)
-  }
 
   const handleSend = async () => {
     if (!userInput.trim() || isStreaming) return
@@ -112,7 +113,6 @@ function ExecutionModal({ isOpen, onClose, prompt, executionId: initialExecution
     setStreamingContent('')
 
     const systemPrompt = getResolvedSystemPrompt()
-    const userApiKey = localStorage.getItem('openai_key') || undefined
 
     let fullContent = ''
     let tokensUsed = 0
@@ -123,7 +123,6 @@ function ExecutionModal({ isOpen, onClose, prompt, executionId: initialExecution
           systemPrompt,
           messages: updatedMessages.map(m => ({ role: m.role, content: m.content })),
           model: selectedModel,
-          userApiKey: userApiKey || undefined,
           language: i18n.language
         },
         (token) => { fullContent += token; setStreamingContent(fullContent) },
@@ -214,7 +213,7 @@ function ExecutionModal({ isOpen, onClose, prompt, executionId: initialExecution
             </div>
             <div className="em-header-info">
               <div className="em-prompt-name">{prompt.name}</div>
-              <span className="em-model-badge"><PhosphorIcon className="bi bi-cpu" /> Claude via Bedrock</span>
+              <span className="em-model-badge"><PhosphorIcon className="bi bi-cpu" /> Server default model</span>
             </div>
           </div>
           <div className="em-header-right">

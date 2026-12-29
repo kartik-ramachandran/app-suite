@@ -1,0 +1,300 @@
+/* PromptCalendar.tsx */
+
+.pcal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.pcal-button {
+  flex-direction: column;
+  height: auto;
+  padding: 20px 12px;
+  gap: 6px;
+}
+
+.pcal-icon {
+  font-size: 1.6rem;
+}
+
+.pcal-note {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.pcal-block {
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+
+.pcal-button-2 {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  font-weight: 700;
+  padding: 9px 22px;
+}
+
+.pcal-icon-2 {
+  margin-right: 6px;
+}
+
+.pcal-card {
+  max-width: 720px;
+}
+
+.pcal-panel {
+  width: 100%;
+  border-radius: 12px;
+  background: #000;
+  max-height: 46vh;
+}
+
+.pcal-card-2 {
+  text-align: center;
+  padding: 30px;
+}
+
+.pcal-text {
+  margin-top: 12px;
+}
+
+.pcal-card-3 {
+  max-width: 560px;
+}
+
+.pcal-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.pcal-label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color,#e5e7eb);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.pcal-field {
+  margin-top: 3px;
+}
+
+.pcal-block-2 {
+  min-width: 0;
+}
+
+.pcal-note-2 {
+  font-size: 12px;
+  color: var(--text-muted,#94a3b8);
+}
+
+.pcal-block-3 {
+  width: 14px;
+  height: 14px;
+}
+
+.pcal-button-3 {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pcal-chip {
+  margin-left: 8px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: rgba(255,255,255,0.25);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.pcal-button-4 {
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.pcal-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.pcal-block-4 {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.pcal-chip-2 {
+  background: #22c55e;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+
+.pcal-block-5 {
+  flex: 1;
+}
+
+.pcal-note-3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.pcal-row-2 {
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pcal-icon-3 {
+  margin-right: 3px;
+}
+
+.pcal-note-4 {
+  color: var(--primary);
+}
+
+.pcal-note-5 {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.pcal-note-6 {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.pcal-row-3 {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pcal-chip-3 {
+  font-size: 10px;
+  background: rgba(99,102,241,0.1);
+  color: var(--primary);
+  padding: 2px 6px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.pcal-icon-4 {
+  margin-right: 2px;
+}
+
+.pcal-chip-4 {
+  font-size: 10px;
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+
+.pcal-icon-5 {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.pcal-block-6 {
+  margin-bottom: 8px;
+}
+
+.pcal-note-7 {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f59e0b;
+  margin-bottom: 4px;
+}
+
+.pcal-icon-6 {
+  margin-right: 4px;
+}
+
+.pcal-note-8 {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
+.pcal-block-7 {
+  margin-top: 10px;
+}
+
+.pcal-note-9 {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.pcal-note-10 {
+  color: var(--primary);
+  margin-right: 4px;
+}
+
+.pcal-note-11 {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.pcal-row-4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pcal-note-12 {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pcal-note-13 {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.pcal-button-5 {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  padding: 2px;
+}
+
+.pcal-button-6 {
+  font-size: 11px;
+  height: 28px;
+  opacity: 0.6;
+}
+
+.pcal-button-7 {
+  font-size: 11px;
+  height: 28px;
+}
+
+.pcal-stack-2 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pcal-icon-7 {
+  color: var(--primary);
+}

@@ -14,6 +14,7 @@ public class ChainExecutionService
     private readonly IAIService _aiService;
     private readonly WebSearchService _webSearchService;
     private readonly ILogger<ChainExecutionService> _logger;
+    private readonly IHttpClientFactory _httpFactory;
     private const int MaxNodes = 20;
     private const int NodeTimeoutMs = 30000;
 
@@ -21,8 +22,10 @@ public class ChainExecutionService
         PromptDbContext context,
         IAIService aiService,
         WebSearchService webSearchService,
-        ILogger<ChainExecutionService> logger)
+        ILogger<ChainExecutionService> logger,
+        IHttpClientFactory httpFactory)
     {
+        _httpFactory = httpFactory;
         _context = context;
         _aiService = aiService;
         _webSearchService = webSearchService;
@@ -33,7 +36,7 @@ public class ChainExecutionService
     private static readonly HashSet<string> ToolNodeTypes = new(StringComparer.OrdinalIgnoreCase)
         { "web_search", "http_request", "code", "mcp", "file_search" };
 
-    public async Task<ChainExecutionResult> ExecuteChainAsync(Guid chainId, string initialInput, string userId, string permissionMode = "auto")
+    public async Task<ChainExecutionResult> ExecuteChainAsync(Guid chainId, string initialInput, string userId, string permissionMode = "auto", CancellationToken ct = default)
     {
         var chain = await _context.PromptChains
             .Include(c => c.Nodes).ThenInclude(n => n.Prompt)
@@ -45,6 +48,24 @@ public class ChainExecutionService
 
         if (chain.Nodes.Count > MaxNodes)
             throw new InvalidOperationException($"Chain exceeds maximum of {MaxNodes} nodes");
+
+        // A node's PromptId is client-supplied. Only run prompts the chain owner
+        // may read — their own, public ones, or their teams' — never someone
+        // else's private prompt that happens to be referenced by id.
+        var memberTeams = await _context.TeamMembers
+            .Where(m => m.UserId == userId && m.Status == "active")
+            .Select(m => m.TeamId)
+            .Concat(_context.Teams.Where(t => t.OwnerId == userId).Select(t => t.Id))
+            .ToListAsync();
+        foreach (var n in chain.Nodes)
+        {
+            if (n.Prompt != null && n.Prompt.UserId != userId && !n.Prompt.IsPublic
+                && !(n.Prompt.TeamId != null && memberTeams.Contains(n.Prompt.TeamId)))
+            {
+                _logger.LogWarning("Chain {ChainId} references prompt {PromptId} the owner cannot read; ignoring it", chainId, n.Prompt.Id);
+                n.Prompt = null;
+            }
+        }
 
         var startTime = DateTime.UtcNow;
         var stepResults = new List<ChainStepResult>();
@@ -137,7 +158,7 @@ public class ChainExecutionService
                         var promptContent = node.InlinePrompt ?? node.Prompt?.Content ?? "";
                         var promptFull = promptContent.Replace("{{input}}", nodeInput);
                         var testRequest = new PromptTestRequest { PromptContent = promptFull, UserInput = nodeInput };
-                        var response = await _aiService.TestPromptAsync(testRequest);
+                        var response = await _aiService.TestPromptAsync(testRequest, ct);
                         stepResult.Output = response.Result;
                         stepResult.TokensUsed = response.TokensUsed;
                         totalTokens += response.TokensUsed;
@@ -151,7 +172,7 @@ public class ChainExecutionService
                             PromptContent = $"[System]: {agentSystem}\n\n{agentPrompt}",
                             UserInput = nodeInput
                         };
-                        var agentResponse = await _aiService.TestPromptAsync(agentRequest);
+                        var agentResponse = await _aiService.TestPromptAsync(agentRequest, ct);
                         stepResult.Output = agentResponse.Result;
                         stepResult.TokensUsed = agentResponse.TokensUsed;
                         totalTokens += agentResponse.TokensUsed;
@@ -164,7 +185,7 @@ public class ChainExecutionService
                             PromptContent = $"Classify the following text into exactly one of these categories: {labels}. Respond with only the category name, nothing else.",
                             UserInput = nodeInput
                         };
-                        var classifyResponse = await _aiService.TestPromptAsync(classifyRequest);
+                        var classifyResponse = await _aiService.TestPromptAsync(classifyRequest, ct);
                         stepResult.Output = classifyResponse.Result.Trim();
                         stepResult.TokensUsed = classifyResponse.TokensUsed;
                         totalTokens += classifyResponse.TokensUsed;
@@ -421,7 +442,9 @@ public class ChainExecutionService
         if (string.IsNullOrEmpty(url)) return "[HTTP Request] No URL configured";
         try
         {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            if (!Security.OutboundHttp.TryValidateUrl(url, out _, out var urlError)) return $"[HTTP Error] {urlError}";
+            var client = _httpFactory.CreateClient(Security.OutboundHttp.ClientName);
+            client.Timeout = TimeSpan.FromSeconds(15);
             var method = (node.HttpMethod ?? "GET").ToUpper();
             var body = node.HttpBody?.Replace("{{input}}", nodeInput);
             HttpResponseMessage result;
@@ -440,7 +463,7 @@ public class ChainExecutionService
                     _ => await client.PostAsync(url, content)
                 };
             }
-            var responseText = await result.Content.ReadAsStringAsync();
+            var responseText = await Security.OutboundHttp.ReadLimitedStringAsync(result, 2 * 1024 * 1024);
             return responseText.Length > 2000 ? responseText.Substring(0, 2000) + "..." : responseText;
         }
         catch (Exception ex)
@@ -484,12 +507,14 @@ public class ChainExecutionService
                 }
             };
 
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            if (!Security.OutboundHttp.TryValidateUrl(node.McpServerUrl, out _, out var mcpUrlError)) return $"[MCP Error] {mcpUrlError}";
+            var client = _httpFactory.CreateClient(Security.OutboundHttp.ClientName);
+            client.Timeout = TimeSpan.FromSeconds(30);
             client.DefaultRequestHeaders.Add("Accept", "application/json, text/event-stream");
 
             var content = new StringContent(rpcRequest.ToJsonString(), Encoding.UTF8, "application/json");
             var response = await client.PostAsync(node.McpServerUrl, content);
-            var rawBody = await response.Content.ReadAsStringAsync();
+            var rawBody = await Security.OutboundHttp.ReadLimitedStringAsync(response, 2 * 1024 * 1024);
 
             // Handle SSE response format (data: {...}\n\n)
             var jsonBody = rawBody.TrimStart();

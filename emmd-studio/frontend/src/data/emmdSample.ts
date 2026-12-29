@@ -11,17 +11,17 @@ export const EMMD_SAMPLE = {
   theme: 'proposal',
 
   styleCss: `/* Document-scoped CSS — sanitised and applied only inside this document. */
-.toc { background: rgba(131,58,180,.05); border: 1px solid rgba(131,58,180,.25); border-radius: 12px; padding: 14px 20px; }
+.toc { background: rgba(12, 90, 99,.05); border: 1px solid rgba(12, 90, 99,.25); border-radius: 12px; padding: 14px 20px; }
 .toc a { text-decoration: none; font-weight: 600; }
 .toc li { margin: .2em 0; }
 
-.callout { border-left: 4px solid #833ab4; background: rgba(131,58,180,.06); padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 16px 0; }
+.callout { border-left: 4px solid #0f565e; background: rgba(12, 90, 99,.06); padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 16px 0; }
 .callout-warn { border-left-color: #b45309; background: rgba(180,83,9,.08); }
 
 .tag { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #42115f; color: #fff; font-size: .78em; margin: 0 4px 4px 0; }
 
 .price th:last-child, .price td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
-.price .total td { font-weight: 700; border-top: 2px solid #42115f; background: rgba(131,58,180,.05); }
+.price .total td { font-weight: 700; border-top: 2px solid #42115f; background: rgba(12, 90, 99,.05); }
 
 .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 28px; }
 .sig { border-top: 1.5px solid #0f172a; padding-top: 6px; font-size: .88em; color: #475569; }

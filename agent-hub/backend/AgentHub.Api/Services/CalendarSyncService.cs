@@ -44,13 +44,15 @@ public class CalendarSyncService
     private readonly IHttpClientFactory _http;
     private readonly IConfiguration _config;
     private readonly ILogger<CalendarSyncService> _logger;
+    private readonly SecretProtector _secrets;
 
     // Marker stored in RawPayloadJson so we know an event originated in GenPrompt and
     // may therefore be edited/deleted on the provider (we never mutate purely-synced events).
     private const string GenPromptSource = "genprompt-premium";
 
-    public CalendarSyncService(PromptDbContext db, IHttpClientFactory http, IConfiguration config, ILogger<CalendarSyncService> logger)
+    public CalendarSyncService(PromptDbContext db, IHttpClientFactory http, IConfiguration config, ILogger<CalendarSyncService> logger, SecretProtector secrets)
     {
+        _secrets = secrets;
         _db = db;
         _http = http;
         _config = config;
@@ -172,6 +174,9 @@ public class CalendarSyncService
 
     private async Task<int> UpsertConnectionAsync(string userId, string provider, string accessToken, string refreshToken, string expiresAt, string email, string name)
     {
+        // OAuth tokens are credentials: encrypted at rest (AES-GCM via SecretProtector).
+        accessToken = Protect(accessToken);
+        refreshToken = Protect(refreshToken);
         var now = NowIso();
         var existing = await _db.Database.SqlQuery<int>(
             $@"SELECT ""Id"" AS ""Value"" FROM ""CalendarConnections"" WHERE ""UserId""={userId} AND ""Provider""={provider} AND ""CalendarEmail""={email}"
@@ -398,8 +403,9 @@ public class CalendarSyncService
         var expiresIn = doc.RootElement.TryGetProperty("expires_in", out var ei) ? ei.GetInt32() : 3600;
         var newExpiry = DateTime.UtcNow.AddSeconds(expiresIn).ToString("o");
         var now = NowIso();
+        var storedToken = Protect(newToken);
         await _db.Database.ExecuteSqlInterpolatedAsync(
-            $@"UPDATE ""CalendarConnections"" SET ""AccessToken""={newToken}, ""TokenExpiresAt""={newExpiry}, ""UpdatedAt""={now} WHERE ""Id""={conn.Id}");
+            $@"UPDATE ""CalendarConnections"" SET ""AccessToken""={storedToken}, ""TokenExpiresAt""={newExpiry}, ""UpdatedAt""={now} WHERE ""Id""={conn.Id}");
         return newToken;
     }
 
@@ -431,8 +437,9 @@ public class CalendarSyncService
         var expiresIn = doc.RootElement.TryGetProperty("expires_in", out var ei) ? ei.GetInt32() : 3600;
         var newExpiry = DateTime.UtcNow.AddSeconds(expiresIn).ToString("o");
         var now = NowIso();
+        var storedToken = Protect(newToken);
         await _db.Database.ExecuteSqlInterpolatedAsync(
-            $@"UPDATE ""CalendarConnections"" SET ""AccessToken""={newToken}, ""TokenExpiresAt""={newExpiry}, ""UpdatedAt""={now} WHERE ""Id""={conn.Id}");
+            $@"UPDATE ""CalendarConnections"" SET ""AccessToken""={storedToken}, ""TokenExpiresAt""={newExpiry}, ""UpdatedAt""={now} WHERE ""Id""={conn.Id}");
         return newToken;
     }
 
@@ -685,20 +692,54 @@ public class CalendarSyncService
         ).ToListAsync();
 
     private async Task<ConnectionWithToken?> GetConnectionAsync(int id)
-        => (await _db.Database.SqlQuery<ConnectionWithToken>(
+        => await RevealAsync((await _db.Database.SqlQuery<ConnectionWithToken>(
             $@"SELECT ""Id"", ""Provider"", ""AccessToken"", ""RefreshToken"", ""TokenExpiresAt"" FROM ""CalendarConnections"" WHERE ""Id""={id} AND ""IsActive""={1}"
-        ).ToListAsync()).FirstOrDefault();
+        ).ToListAsync()).FirstOrDefault());
 
     private async Task<ConnectionWithToken?> GetOwnedConnectionAsync(int id, string userId)
-        => (await _db.Database.SqlQuery<ConnectionWithToken>(
+        => await RevealAsync((await _db.Database.SqlQuery<ConnectionWithToken>(
             $@"SELECT ""Id"", ""Provider"", ""AccessToken"", ""RefreshToken"", ""TokenExpiresAt"" FROM ""CalendarConnections"" WHERE ""Id""={id} AND ""UserId""={userId} AND ""IsActive""={1}"
-        ).ToListAsync()).FirstOrDefault();
+        ).ToListAsync()).FirstOrDefault());
 
+    private string Protect(string? token) => string.IsNullOrEmpty(token) ? string.Empty : _secrets.Protect(token);
+
+    /// <summary>
+    /// Decrypts a connection's tokens in place. Rows written before encryption
+    /// hold plaintext: those are used as-is and re-saved encrypted, so the table
+    /// converges without a migration. A token that no longer decrypts (key
+    /// rotated or lost) comes back empty, which the sync treats as "reconnect".
+    /// </summary>
+    private async Task<ConnectionWithToken?> RevealAsync(ConnectionWithToken? conn)
+    {
+        if (conn == null) return null;
+        var legacy = (!string.IsNullOrEmpty(conn.AccessToken) && !SecretProtector.IsProtected(conn.AccessToken))
+                     || (!string.IsNullOrEmpty(conn.RefreshToken) && !SecretProtector.IsProtected(conn.RefreshToken));
+
+        conn.AccessToken = _secrets.UnprotectOrPlain(conn.AccessToken) ?? string.Empty;
+        conn.RefreshToken = _secrets.UnprotectOrPlain(conn.RefreshToken) ?? string.Empty;
+
+        if (legacy)
+        {
+            try
+            {
+                var a = Protect(conn.AccessToken);
+                var r = Protect(conn.RefreshToken);
+                await _db.Database.ExecuteSqlInterpolatedAsync(
+                    $@"UPDATE ""CalendarConnections"" SET ""AccessToken""={a}, ""RefreshToken""={r} WHERE ""Id""={conn.Id}");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not re-save calendar connection {Id} with encrypted tokens", conn.Id);
+            }
+        }
+        return conn;
+    }
     public async Task SyncAllForUserAsync(string userId)
     {
         var connections = await _db.Database.SqlQuery<ConnectionWithToken>(
             $@"SELECT ""Id"", ""Provider"", ""AccessToken"", ""RefreshToken"", ""TokenExpiresAt"" FROM ""CalendarConnections"" WHERE ""UserId""={userId} AND ""IsActive""={1}"
         ).ToListAsync();
+        foreach (var c in connections) await RevealAsync(c);
 
         foreach (var conn in connections)
         {

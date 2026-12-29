@@ -2,7 +2,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using AgentHub.Api.Data;
 using AgentHub.Api.Models;
 
@@ -11,6 +10,7 @@ namespace AgentHub.Api.Services;
 public class AgentRunnerService
 {
     private readonly IAIService _aiService;
+    private readonly IAIProviderFactory _providers;
     private readonly WebSearchService _webSearchService;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _config;
@@ -98,6 +98,7 @@ public class AgentRunnerService
 
     public AgentRunnerService(
         IAIService aiService,
+        IAIProviderFactory providers,
         WebSearchService webSearchService,
         IHttpClientFactory httpClientFactory,
         IConfiguration config,
@@ -107,6 +108,7 @@ public class AgentRunnerService
         IEmailService emailService)
     {
         _aiService = aiService;
+        _providers = providers;
         _webSearchService = webSearchService;
         _httpClientFactory = httpClientFactory;
         _config = config;
@@ -118,13 +120,13 @@ public class AgentRunnerService
 
     public bool IsServiceAvailable => _aiService.IsAvailable;
 
-    public Task<AgentLoopResult> RunAsync(
+    public async Task<AgentLoopResult> RunAsync(
         Agent agent,
         string input,
         string userId = "",
         string? userApiKey = null,
         string? userModel = null,
-        Action<AgentRunStep>? onStep = null,
+        Func<AgentRunStep, Task>? onStep = null,
         CancellationToken ct = default,
         IAIService? serviceOverride = null)
     {
@@ -134,7 +136,7 @@ public class AgentRunnerService
         var blockedTopics = ReadStringArray(guardrails, "blockedTopics");
         if (blockedTopics.Any(topic => input.Contains(topic, StringComparison.OrdinalIgnoreCase)))
         {
-            return Task.FromResult(new AgentLoopResult(
+            return (new AgentLoopResult(
                 $"Request blocked by agent guardrails. Matched blocked topic: {blockedTopics.First(topic => input.Contains(topic, StringComparison.OrdinalIgnoreCase))}",
                 new List<AgentRunStep> { new("error", "Blocked by configured topic guardrails.") },
                 0,
@@ -144,7 +146,7 @@ public class AgentRunnerService
         var piiPolicy = ReadString(governance, "piiPolicy") ?? ReadString(guardrails, "piiPolicy");
         if (string.Equals(piiPolicy, "block", StringComparison.OrdinalIgnoreCase) && ContainsSensitiveData(input))
         {
-            return Task.FromResult(new AgentLoopResult(
+            return (new AgentLoopResult(
                 "Request blocked because PII detection is enabled for this agent.",
                 new List<AgentRunStep> { new("error", "Input appears to contain sensitive data and the current policy is block.") },
                 0,
@@ -164,17 +166,10 @@ public class AgentRunnerService
 
         var modelOverride = userModel ?? agent.Model;
 
-        IAIService service = serviceOverride ?? _aiService;
-        if (serviceOverride == null && !string.IsNullOrWhiteSpace(userApiKey))
-        {
-            var cfg = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["OpenAI:ApiKey"] = userApiKey,
-                    ["OpenAI:DefaultModel"] = modelOverride ?? "gpt-4o"
-                }).Build();
-            service = new OpenAIService(cfg, NullLogger<OpenAIService>.Instance);
-        }
+        // The user's own provider when they saved a key (or sent one), else the platform's.
+        var settings = string.IsNullOrEmpty(userId) || serviceOverride != null ? null
+            : await _providers.GetSettingsAsync(userId, ct);
+        IAIService ServiceFor(string? model) => serviceOverride ?? _providers.ForUser(settings, userApiKey, model);
 
         var routedModels = ReadStringArray(ParseObject(agent.ModelRoutingJson), "models");
         var routingMode = ReadString(ParseObject(agent.ModelRoutingJson), "mode");
@@ -182,10 +177,10 @@ public class AgentRunnerService
 
         if (benchmarkEnabled && routedModels.Count > 1)
         {
-            return RunBenchmarkedAsync(agent, input, userId, toolPermissions, toolDefs, routedModels, userApiKey, onStep, ct, serviceOverride);
+            return await RunBenchmarkedAsync(agent, input, userId, toolPermissions, toolDefs, routedModels, ServiceFor, onStep, ct);
         }
 
-        return ExecuteSingleModelAsync(service, agent, input, userId, toolPermissions, toolDefs, modelOverride, onStep, ct);
+        return await ExecuteSingleModelAsync(ServiceFor(modelOverride), agent, input, userId, toolPermissions, toolDefs, modelOverride, onStep, ct);
     }
 
     private async Task<AgentLoopResult> RunBenchmarkedAsync(
@@ -195,10 +190,9 @@ public class AgentRunnerService
         Dictionary<string, string> toolPermissions,
         List<AgentToolDefinition> toolDefs,
         List<string> routedModels,
-        string? userApiKey,
-        Action<AgentRunStep>? onStep,
-        CancellationToken ct,
-        IAIService? serviceOverride)
+        Func<string?, IAIService> serviceFor,
+        Func<AgentRunStep, Task>? onStep,
+        CancellationToken ct)
     {
         var steps = new List<AgentRunStep>();
         var outputs = new List<string>();
@@ -207,20 +201,8 @@ public class AgentRunnerService
 
         foreach (var model in routedModels.Distinct())
         {
-            var service = serviceOverride ?? _aiService;
-            if (serviceOverride == null && !string.IsNullOrWhiteSpace(userApiKey))
-            {
-                var cfg = new ConfigurationBuilder()
-                    .AddInMemoryCollection(new Dictionary<string, string?>
-                    {
-                        ["OpenAI:ApiKey"] = userApiKey,
-                        ["OpenAI:DefaultModel"] = model
-                    }).Build();
-                service = new OpenAIService(cfg, NullLogger<OpenAIService>.Instance);
-            }
-
-            onStep?.Invoke(new AgentRunStep("thinking", $"Benchmarking model {model}"));
-            var result = await ExecuteSingleModelAsync(service, agent, input, userId, toolPermissions, toolDefs, model, null, ct);
+            if (onStep != null) await onStep(new AgentRunStep("thinking", $"Benchmarking model {model}"));
+            var result = await ExecuteSingleModelAsync(serviceFor(model), agent, input, userId, toolPermissions, toolDefs, model, null, ct);
             outputs.Add($"## {model}\n{result.FinalOutput}");
             steps.AddRange(result.Steps);
             totalTokens += result.TokensUsed;
@@ -238,7 +220,7 @@ public class AgentRunnerService
         Dictionary<string, string> toolPermissions,
         List<AgentToolDefinition> toolDefs,
         string? modelOverride,
-        Action<AgentRunStep>? onStep,
+        Func<AgentRunStep, Task>? onStep,
         CancellationToken ct)
     {
         var result = await service.RunWithToolsAsync(
@@ -307,7 +289,8 @@ public class AgentRunnerService
                 var method = args.TryGetProperty("method", out var m) ? m.GetString() ?? "GET" : "GET";
                 var body   = args.TryGetProperty("body", out var b) ? b.GetString() : null;
 
-                var client = _httpClientFactory.CreateClient();
+                if (!Security.OutboundHttp.TryValidateUrl(url, out _, out var urlError)) return urlError;
+                var client = _httpClientFactory.CreateClient(Security.OutboundHttp.ClientName);
                 client.Timeout = TimeSpan.FromSeconds(15);
 
                 HttpResponseMessage resp;
@@ -316,7 +299,7 @@ public class AgentRunnerService
                 else
                     resp = await client.GetAsync(url, ct);
 
-                var content = await resp.Content.ReadAsStringAsync(ct);
+                var content = await Security.OutboundHttp.ReadLimitedStringAsync(resp, 2 * 1024 * 1024, ct);
                 return content[..Math.Min(3000, content.Length)];
             }
 
@@ -326,14 +309,15 @@ public class AgentRunnerService
                 var promptId = args.TryGetProperty("promptId", out var pid) ? pid.GetString() ?? "" : "";
                 var input    = args.TryGetProperty("input", out var inp) ? inp.GetString() ?? "" : "";
 
-                var prompt = await _db.Prompts.FindAsync(new object[] { promptId }, ct);
-                if (prompt == null) return $"Prompt '{promptId}' not found.";
+                // Only the caller's own prompts or public ones: the id comes from the model.
+                var prompt = await _db.Prompts.FirstOrDefaultAsync(p => p.Id == promptId && (p.UserId == userId || p.IsPublic), ct);
+                if (prompt == null) return $"Prompt '{promptId}' not found or access denied.";
 
                 var result = await _aiService.TestPromptAsync(new PromptTestRequest
                 {
                     PromptContent = prompt.Content,
                     UserInput = input
-                });
+                }, ct);
                 return result.Result;
             }
 
@@ -344,7 +328,7 @@ public class AgentRunnerService
                 var input   = args.TryGetProperty("input", out var inp) ? inp.GetString() ?? "" : "";
 
                 if (!Guid.TryParse(chainIdValue, out var chainId)) return "Invalid chainId.";
-                var chainResult = await _chainService.ExecuteChainAsync(chainId, input, userId);
+                var chainResult = await _chainService.ExecuteChainAsync(chainId, input, userId, ct: ct);
                 return chainResult.FinalOutput ?? "Chain produced no output.";
             }
 

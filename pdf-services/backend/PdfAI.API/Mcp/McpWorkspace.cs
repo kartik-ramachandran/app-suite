@@ -1,3 +1,5 @@
+using PdfAI.API.Services;
+
 namespace PdfAI.API.Mcp;
 
 /// <summary>
@@ -25,9 +27,9 @@ public class McpWorkspace
         var fullPath = Resolve(path);
         var info = new FileInfo(fullPath);
         if (!info.Exists)
-            throw new FileNotFoundException($"File not found: {path}");
+            throw new UserFacingException($"File not found: {path}");
         if (info.Length > _maxFileSizeBytes)
-            throw new InvalidOperationException($"{path} is larger than the {_maxFileSizeBytes / (1024 * 1024)} MB limit.");
+            throw new UserFacingException($"{path} is larger than the {_maxFileSizeBytes / (1024 * 1024)} MB limit.");
 
         return await File.ReadAllBytesAsync(fullPath, cancellationToken);
     }
@@ -62,7 +64,7 @@ public class McpWorkspace
             }
         }
 
-        throw new IOException($"Could not find a free file name for {requested}.");
+        throw new UserFacingException($"Could not find a free file name for {requested}.");
     }
 
     public string Resolve(string path)
@@ -75,11 +77,11 @@ public class McpWorkspace
 
         var relative = Path.GetRelativePath(Root, fullPath);
         if (relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) || Path.IsPathRooted(relative))
-            throw new UnauthorizedAccessException("Path is outside the workspace.");
+            throw new UserFacingException("Path is outside the workspace.");
 
         // Blocks NTFS alternate data streams, such as "report.pdf:hidden".
         if (relative.Contains(':'))
-            throw new UnauthorizedAccessException("Path contains an invalid character.");
+            throw new UserFacingException("Path contains an invalid character.");
 
         // A link inside the workspace could otherwise point anywhere on the machine.
         var current = Root;
@@ -89,7 +91,7 @@ public class McpWorkspace
             if ((File.Exists(current) && new FileInfo(current).LinkTarget is not null)
                 || (Directory.Exists(current) && new DirectoryInfo(current).LinkTarget is not null))
             {
-                throw new UnauthorizedAccessException("Symbolic links are not allowed in workspace paths.");
+                throw new UserFacingException("Symbolic links are not allowed in workspace paths.");
             }
         }
 

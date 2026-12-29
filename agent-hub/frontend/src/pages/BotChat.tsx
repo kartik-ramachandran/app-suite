@@ -3,18 +3,16 @@ import { useState, useEffect, useRef, useCallback, useLayoutEffect, useMemo } fr
 import { useParams, useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, bubble } from '../gamefield'
 import type { FieldModel } from '../gamefield'
 import { usePageMeta } from '../utils/usePageMeta'
-import { BOT_AGENTS } from './BotAgents'
-import api from '../services/api'
+import { BOT_AGENTS } from '../data/botAgents'
+import api, { apiFetch } from '../services/api'
 import './AgentChat.css'
 import './BotChat.css'
+import { isAbortError } from '../utils/errors'
 
-// Same origin: the app's own server forwards /api to its backend (Vite proxy in
-// development, the backend itself in a build), on this computer or a paired phone.
-const API = import.meta.env.VITE_API_URL ?? ''
 
 interface Message {
   role: 'user' | 'assistant'
@@ -56,7 +54,7 @@ export default function BotChat() {
       { label: bot?.name ?? 'Bot Chat' },
     ])
     return () => setBreadcrumbs([])
-  }, [bot])
+  }, [bot, setBreadcrumbs])
 
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
@@ -72,9 +70,6 @@ export default function BotChat() {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
-
-  const token = localStorage.getItem('authToken')
-  const authHeader = { Authorization: `Bearer ${token ?? ''}` }
 
   useEffect(() => {
     const container = messagesContainerRef.current
@@ -145,9 +140,8 @@ export default function BotChat() {
     abortRef.current = new AbortController()
 
     try {
-      const res = await fetch(`${API}/api/agentchat/send`, {
+      const res = await apiFetch('/agentchat/send', {
         method: 'POST',
-        headers: authHeader,
         body: form,
         signal: abortRef.current.signal,
       })
@@ -186,8 +180,8 @@ export default function BotChat() {
           } catch { /* skip */ }
         }
       }
-    } catch (err: any) {
-      if (err.name !== 'AbortError') {
+    } catch (err) {
+      if (!isAbortError(err)) {
         setMessages(prev => {
           const updated = [...prev]
           const last = updated[updated.length - 1]
@@ -201,6 +195,40 @@ export default function BotChat() {
       void loadSessions()
     }
   }, [input, files, sending, sessionId, botType, loadSessions])
+
+  // Gamefield: the bot at its desk with the conversation as the work in hand.
+  const field = useMemo<FieldModel>(() => {
+    const turns = messages.slice(-6)
+    const lastReply = [...messages].reverse().find(m => m.role === 'assistant')
+
+    return {
+      title: bot?.name ?? 'Bot chat',
+      subtitle: bot?.tagline ?? '',
+      running: sending,
+      agents: [
+        ...turns.map((m, i) => ({
+          id: `turn-${i}`,
+          name: m.role === 'user' ? 'You' : 'Reply',
+          role: m.role === 'user' ? 'asked' : 'answered',
+          status: 'done' as const,
+          detail: bubble(m.content),
+          output: m.content,
+        })),
+        {
+          id: 'bot',
+          name: bot?.name ?? 'Bot',
+          role: `${messages.length} messages${files.length ? ` · ${files.length} files` : ''}`,
+          status: (sending ? 'working' : lastReply ? 'done' : 'idle') as 'working' | 'done' | 'idle',
+          detail: sending ? 'Typing a reply…' : bubble(lastReply?.content),
+          output: lastReply?.content,
+          boss: true,
+        },
+      ],
+      messages: turns
+        .map((m, i) => (m.role === 'user' ? { id: `to-bot-${i}`, from: `turn-${i}`, to: 'bot' } : { id: `from-bot-${i}`, from: 'bot', to: `turn-${i}` })),
+      events: [],
+    }
+  }, [messages, sending, files, bot])
 
   if (!bot) {
     return (
@@ -216,39 +244,6 @@ export default function BotChat() {
 
   const isEmpty = messages.length === 0
 
-  // Gamefield: the bot at its desk with the conversation as the work in hand.
-  const field = useMemo<FieldModel>(() => {
-    const turns = messages.slice(-6)
-    const lastReply = [...messages].reverse().find(m => m.role === 'assistant')
-
-    return {
-      title: bot.name,
-      subtitle: bot.tagline,
-      running: sending,
-      agents: [
-        ...turns.map((m, i) => ({
-          id: `turn-${i}`,
-          name: m.role === 'user' ? 'You' : 'Reply',
-          role: m.role === 'user' ? 'asked' : 'answered',
-          status: 'done' as const,
-          detail: bubble(m.content),
-          output: m.content,
-        })),
-        {
-          id: 'bot',
-          name: bot.name,
-          role: `${messages.length} messages${files.length ? ` · ${files.length} files` : ''}`,
-          status: (sending ? 'working' : lastReply ? 'done' : 'idle') as 'working' | 'done' | 'idle',
-          detail: sending ? 'Typing a reply…' : bubble(lastReply?.content),
-          output: lastReply?.content,
-          boss: true,
-        },
-      ],
-      messages: turns
-        .map((m, i) => (m.role === 'user' ? { id: `to-bot-${i}`, from: `turn-${i}`, to: 'bot' } : { id: `from-bot-${i}`, from: 'bot', to: `turn-${i}` })),
-      events: [],
-    }
-  }, [messages, sending, files])
 
   return (
     <div className="bc-root">

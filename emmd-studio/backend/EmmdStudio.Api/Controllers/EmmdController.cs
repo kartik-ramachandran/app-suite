@@ -33,15 +33,16 @@ public class EmmdController : ControllerBase
 
     // ── List ─────────────────────────────────────────────────────────────────
     [HttpGet("documents")]
-    public async Task<ActionResult<IEnumerable<EmmdDocumentSummaryDto>>> List()
+    public async Task<ActionResult<IEnumerable<EmmdDocumentSummaryDto>>> List([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetUserId();
         var membership = await _orgs.GetActiveMembershipAsync(userId);
         var orgId = membership?.OrganizationId;
 
-        var docs = await _context.EmmdDocuments
+        var docs = await _context.EmmdDocuments.AsNoTracking()
             .Where(d => d.UserId == userId || (orgId != null && d.OrganizationId == orgId))
             .OrderByDescending(d => d.UpdatedAt)
+            .Page(skip, take)
             .ToListAsync();
 
         return Ok(docs.Select(d => new EmmdDocumentSummaryDto

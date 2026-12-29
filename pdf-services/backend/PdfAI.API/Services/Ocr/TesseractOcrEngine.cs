@@ -52,9 +52,9 @@ public sealed partial class TesseractOcrEngine : IOcrEngine
             if (result.ExitCode != 0)
             {
                 var missing = MissingLanguage().Match(result.Error);
-                throw new InvalidOperationException(missing.Success
-                    ? $"The OCR language '{missing.Groups[1].Value}' isn't installed on this server. Install its Tesseract language pack, such as tesseract-ocr-{missing.Groups[1].Value.Replace('_', '-')}."
-                    : $"Tesseract failed with exit code {result.ExitCode}. {result.Error}".Trim());
+                throw missing.Success
+                    ? new UserFacingException($"The OCR language '{missing.Groups[1].Value}' isn't installed on this server. Install its Tesseract language pack, such as tesseract-ocr-{missing.Groups[1].Value.Replace('_', '-')}.")
+                    : new InvalidOperationException($"Tesseract failed with exit code {result.ExitCode}. {result.Error}".Trim());
             }
 
             return new OcrResult(EngineName, ParseTsv(await File.ReadAllTextAsync($"{outputBase}.tsv", cancellationToken)), []);

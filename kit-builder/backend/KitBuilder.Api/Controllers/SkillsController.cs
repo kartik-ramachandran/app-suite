@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using KitBuilder.Api.Data;
+using KitBuilder.Api.Services;
 using KitBuilder.Api.Models;
 using System.Security.Claims;
 
@@ -121,13 +122,14 @@ public class SkillsController : ControllerBase
 
     [Authorize]
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<PublicSkillDto>>> GetMySkills()
+    public async Task<ActionResult<IEnumerable<PublicSkillDto>>> GetMySkills([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetCurrentUserId();
-        var skills = await _context.Skills
+        var skills = await _context.Skills.AsNoTracking()
             .Include(s => s.User)
             .Where(s => s.UserId == userId && s.IsActive)
             .OrderByDescending(s => s.CreatedAt)
+            .Page(skip, take)
             .ToListAsync();
 
         var dtos = skills.Select(s => new PublicSkillDto(

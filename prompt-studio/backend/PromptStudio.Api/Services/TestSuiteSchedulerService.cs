@@ -39,7 +39,7 @@ public class TestSuiteSchedulerService : BackgroundService
                 await RunDueSuitesAsync(ct);
                 await EvaluateAlertRulesAsync(ct);
             }
-            catch (OperationCanceledException) { break; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
                 // One bad tick must not kill the loop for the process lifetime.
@@ -65,6 +65,20 @@ public class TestSuiteSchedulerService : BackgroundService
 
         foreach (var suite in due)
         {
+            ct.ThrowIfCancellationRequested();
+
+            // Claim the suite before running it, so a second instance polling at
+            // the same time skips it: only one conditional UPDATE can match the
+            // NextRunAt we read.
+            var observed = suite.NextRunAt;
+            var next = TestSuiteRunner.NextRunFor(suite);
+            var claimed = await db.TestSuites
+                .Where(s => s.Id == suite.Id && s.NextRunAt == observed)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.NextRunAt, next), ct);
+            if (claimed != 1) continue;
+            suite.NextRunAt = next;
+            db.Entry(suite).Property(x => x.NextRunAt).IsModified = false;
+
             try
             {
                 _logger.LogInformation("Running scheduled test suite {Suite}", suite.Id);

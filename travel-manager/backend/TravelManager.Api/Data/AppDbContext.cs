@@ -21,6 +21,12 @@ public class AppDbContext : DbContext
         {
             e.HasKey(u => u.Id);
             e.HasIndex(u => u.Email).IsUnique();
+            // Database defaults, so SchemaReconciler fills these in for users who already
+            // exist: still active, and on version 0 like tokens issued without a "tv" claim.
+            // ValueGeneratedNever: always write the value on insert, because a column that was
+            // already there (IsActive) has no default in databases made by earlier versions.
+            e.Property(u => u.IsActive).HasDefaultValue(true).ValueGeneratedNever();
+            e.Property(u => u.TokenVersion).HasDefaultValue(0).ValueGeneratedNever();
         });
     }
 }

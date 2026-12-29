@@ -1,14 +1,10 @@
 import { useLayoutEffect } from 'react'
 import type { ReactNode } from 'react'
-import { useLayoutControls } from './AppShell'
-import type { Breadcrumb } from './AppShell'
+import { useLayoutControls, type Breadcrumb } from './layoutContext'
 
 // The parent app's AuthenticatedLayout, reduced to a compatible shim: the
 // standalone AppShell already renders the header and nav, so pages that wrap
 // themselves in <AuthenticatedLayout> just forward their crumbs and actions.
-export { useLayoutControls, LayoutContext } from './AppShell'
-export type { Breadcrumb } from './AppShell'
-
 interface AuthenticatedLayoutProps {
   children?: ReactNode
   pageTitle?: string

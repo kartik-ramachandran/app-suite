@@ -1,12 +1,13 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useState, useLayoutEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, bubble } from '../gamefield'
 import type { FieldModel } from '../gamefield'
 import api from '../services/api'
 import { createAgent } from '../services/api'
 import '../App.css'
+import './KitBuilder.css'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -55,22 +56,14 @@ const STEPS = [
 
 function StepBar({ current }: { current: number }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 0, marginBottom: 24 }}>
+    <div className="kb-flex-items-center-gap0">
       {STEPS.map((s, i) => {
         const done = current > s.n
         const active = current === s.n
         return (
-          <div key={s.n} style={{ display: 'flex', alignItems: 'center', flex: i < STEPS.length - 1 ? 1 : 'none' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-              <div style={{
-                width: 28, height: 28, borderRadius: 14,
-                background: done ? '#22c55e' : active ? 'var(--primary)' : 'var(--bg-secondary)',
-                border: done ? 'none' : active ? 'none' : '1.5px solid var(--border)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 12, fontWeight: 700,
-                color: done || active ? '#fff' : 'var(--text-muted)',
-                transition: 'background 0.2s',
-              }}>
+          <div className="kb-flex-items-center" key={s.n} style={{ flex: i < STEPS.length - 1 ? 1 : 'none' }}>
+            <div className="kb-flex-items-center-gap7">
+              <div className="kb-h28-r14-flex" style={{ width: 28, background: done ? '#22c55e' : active ? 'var(--primary)' : 'var(--bg-secondary)', border: done ? 'none' : active ? 'none' : '1.5px solid var(--border)', color: done || active ? '#fff' : 'var(--text-muted)' }}>
                 {done ? <PhosphorIcon className="bi bi-check" /> : s.n}
               </div>
               <span style={{
@@ -81,11 +74,7 @@ function StepBar({ current }: { current: number }) {
               </span>
             </div>
             {i < STEPS.length - 1 && (
-              <div style={{
-                flex: 1, height: 2, margin: '0 12px',
-                background: done ? '#22c55e' : 'var(--border)',
-                transition: 'background 0.3s',
-              }} />
+              <div className="kb-flex1-h2-m-0-12px" style={{ background: done ? '#22c55e' : 'var(--border)' }} />
             )}
           </div>
         )
@@ -133,7 +122,7 @@ export default function KitBuilder() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Kit Builder' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [description, setDescription] = useState('')
@@ -208,7 +197,8 @@ export default function KitBuilder() {
 
   const toggle = (set: Set<string>, name: string, setter: (s: Set<string>) => void) => {
     const next = new Set(set)
-    next.has(name) ? next.delete(name) : next.add(name)
+    if (next.has(name)) next.delete(name)
+    else next.add(name)
     setter(next)
   }
 
@@ -264,15 +254,15 @@ export default function KitBuilder() {
   }, [kit, summary, loading, creating, error, step, description])
 
   return (
-    <div style={{ padding: '24px', maxWidth: 900, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 0 }}>
+    <div className="kb-p-24px-maxw900-m-0-auto">
 
       {/* Header */}
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}>
-          <PhosphorIcon className="bi bi-boxes" style={{ marginRight: 8, color: 'var(--primary)' }} />
+      <div className="kb-mb20">
+        <h1 className="kb-m-0-0-4px" style={{ fontSize: 22, fontWeight: 700 }}>
+          <PhosphorIcon className="bi bi-boxes kb-mr8-c-primary" />
           Kit Builder
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0 }}>
+        <p className="kb-c-text-secondary-fs13-m0">
           Describe what you want to accomplish — AI suggests the right personas, agents, and skills, then creates them in your library.
         </p>
       </div>
@@ -280,9 +270,9 @@ export default function KitBuilder() {
       <StepBar current={step} />
 
       {error && (
-        <div style={{ padding: '10px 14px', background: '#ef444410', border: '1px solid #ef444430', borderRadius: 8, color: '#ef4444', fontSize: 13, display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+        <div className="kb-p-10px-14px-bg-ef444410-bd-1px-sol">
           <PhosphorIcon className="bi bi-exclamation-circle" />{error}
-          <button onClick={() => setError('')} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', display: 'flex' }}><PhosphorIcon className="bi bi-x" /></button>
+          <button className="kb-ml-auto-bg-none-cur-pointer" onClick={() => setError('')} style={{ border: 'none' }}><PhosphorIcon className="bi bi-x" /></button>
         </div>
       )}
 
@@ -290,15 +280,15 @@ export default function KitBuilder() {
 
       {/* ── STEP 1: Intent ── */}
       {step === 1 && (
-        <div className="card" style={{ padding: '24px 28px' }}>
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>What do you want to build?</div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Describe your use case, team, or workflow in plain language.</div>
+        <div className="card kb-p-24px-28px">
+          <div className="kb-mb16">
+            <div className="kb-fs16-fw700-mb4">What do you want to build?</div>
+            <div className="kb-fs13-c-text-secondary">Describe your use case, team, or workflow in plain language.</div>
           </div>
 
           <textarea
-            className="form-textarea"
-            style={{ minHeight: 110, fontSize: 15, lineHeight: 1.65, marginBottom: 12 }}
+            className="form-textarea kb-minheight110-lh1_65-mb12"
+            style={{ fontSize: 15 }}
             placeholder="e.g. A customer support team for a SaaS product that handles billing, onboarding, and technical issues…"
             value={description}
             onChange={e => setDescription(e.target.value)}
@@ -307,17 +297,14 @@ export default function KitBuilder() {
             autoFocus
           />
 
-          <div style={{ marginBottom: 18 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.8, marginBottom: 8 }}>EXAMPLES — click to fill</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <div className="kb-mb18">
+            <div className="kb-fs11-fw700-c-text-muted">EXAMPLES — click to fill</div>
+            <div className="kb-flex-wrap-gap6">
               {EXAMPLES.map(ex => (
-                <button
+                <button className="kb-bg-bg-secondary-p-4px-12px-cur-poi"
                   key={ex}
                   onClick={() => setDescription(ex)}
-                  style={{
-                    background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: 20,
-                    padding: '4px 12px', fontSize: 12, cursor: 'pointer', color: 'var(--text-secondary)',
-                  }}
+                  style={{ border: '1px solid var(--border)', borderRadius: 20, fontSize: 12 }}
                 >
                   {ex}
                 </button>
@@ -325,16 +312,16 @@ export default function KitBuilder() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div className="kb-flex-justify-end">
             <button
-              className="btn btn-primary"
-              style={{ height: 38, fontSize: 14, minWidth: 160 }}
+              className="btn btn-primary kb-h38-minw160"
+              style={{ fontSize: 14 }}
               onClick={handleGenerate}
               disabled={loading || !description.trim()}
             >
               {loading
                 ? <><div className="spinner" />Generating kit…</>
-                : <><PhosphorIcon className="bi bi-stars" />Generate Kit<PhosphorIcon className="bi bi-arrow-right" style={{ marginLeft: 4 }} /></>
+                : <><PhosphorIcon className="bi bi-stars" />Generate Kit<PhosphorIcon className="bi bi-arrow-right kb-ml4" /></>
               }
             </button>
           </div>
@@ -343,78 +330,69 @@ export default function KitBuilder() {
 
       {/* Loading overlay during generation */}
       {loading && (
-        <div className="card" style={{ padding: 28, marginTop: 12, textAlign: 'center' }}>
+        <div className="card kb-p28-mt12-text-center">
           <div className="spinner" style={{ width: 24, height: 24, margin: '0 auto 12px', borderWidth: 3 }} />
-          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>Building your workspace kit…</div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>AI is designing personas, agents, and skills tailored to your use case.</div>
+          <div className="kb-fs14-fw600-mb4">Building your workspace kit…</div>
+          <div className="kb-fs13-c-text-secondary">AI is designing personas, agents, and skills tailored to your use case.</div>
         </div>
       )}
 
       {/* ── STEP 2: Review Kit ── */}
       {step === 2 && kit && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div className="kb-flex-column-gap20">
 
           {/* Intent recap */}
-          <div style={{ padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: 8, fontSize: 13, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <PhosphorIcon className="bi bi-lightbulb" style={{ color: 'var(--primary)', flexShrink: 0 }} />
-            <span><strong style={{ color: 'var(--text-primary)' }}>Intent:</strong> {description}</span>
-            <button onClick={() => setStep(1)} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', fontSize: 12, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
+          <div className="kb-p-10px-14px-bg-bg-secondary-r8">
+            <PhosphorIcon className="bi bi-lightbulb kb-c-primary-flexshrink0" />
+            <span><strong className="kb-c-text-primary">Intent:</strong> {description}</span>
+            <button className="kb-ml-auto-bg-none-cur-pointer-2" onClick={() => setStep(1)} style={{ border: 'none', fontSize: 12 }}>
               <PhosphorIcon className="bi bi-pencil" />Edit
             </button>
           </div>
 
           {/* Instructions */}
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-            <strong style={{ color: 'var(--text-primary)' }}>Review and select</strong> what to add to your library. Deselect anything you don't need, then click <strong>Create Selected</strong>.
+          <div className="kb-fs13-c-text-secondary">
+            <strong className="kb-c-text-primary">Review and select</strong> what to add to your library. Deselect anything you don't need, then click <strong>Create Selected</strong>.
           </div>
 
           {/* Personas */}
           {kit.personas.length > 0 && (
             <section>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <h3 style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1, textTransform: 'uppercase', margin: 0 }}>
-                  <PhosphorIcon className="bi bi-person-badge" style={{ marginRight: 5 }} />Personas
+              <div className="kb-flex-items-center-gap8">
+                <h3 className="kb-fs12-fw700-c-text-secondary">
+                  <PhosphorIcon className="bi bi-person-badge kb-mr5" />Personas
                 </h3>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{selectedPersonas.size} of {kit.personas.length} selected</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
+              <div className="kb-grid-cols-repeat-auto-fi-gap10">
                 {kit.personas.map(p => {
                   const selected = selectedPersonas.has(p.name)
                   return (
                     <div
                       key={p.name}
                       onClick={() => toggle(selectedPersonas, p.name, setSelectedPersonas)}
-                      className="card"
-                      style={{
-                        padding: '12px 14px', cursor: 'pointer', userSelect: 'none',
-                        border: selected ? '2px solid var(--primary)' : '1.5px solid var(--border)',
-                        opacity: selected ? 1 : 0.55, transition: 'all 0.15s',
-                      }}
+                      className="card kb-p-12px-14px-cur-pointer-userselect"
+                      style={{ border: selected ? '2px solid var(--primary)' : '1.5px solid var(--border)', opacity: selected ? 1 : 0.55 }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
-                        <div style={{
-                          width: 20, height: 20, borderRadius: 4, flexShrink: 0, marginTop: 1,
-                          background: selected ? 'var(--primary)' : 'var(--bg-secondary)',
-                          border: selected ? 'none' : '1.5px solid var(--border)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
-                          {selected && <PhosphorIcon className="bi bi-check" style={{ color: '#fff', fontSize: 12 }} />}
+                      <div className="kb-flex-items-start-gap8">
+                        <div className="kb-h20-r4-flexshrink0" style={{ width: 20, background: selected ? 'var(--primary)' : 'var(--bg-secondary)', border: selected ? 'none' : '1.5px solid var(--border)' }}>
+                          {selected && <PhosphorIcon className="bi bi-check kb-c-fff" style={{ fontSize: 12 }} />}
                         </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>{p.name}</div>
-                          <div style={{ display: 'flex', gap: 4 }}>
-                            <span style={{ fontSize: 10, background: 'var(--bg-secondary)', padding: '1px 6px', borderRadius: 8, color: 'var(--text-muted)' }}>{p.category}</span>
-                            <span style={{ fontSize: 10, background: 'var(--bg-secondary)', padding: '1px 6px', borderRadius: 8, color: 'var(--text-muted)' }}>{p.tone}</span>
+                        <div className="kb-flex1">
+                          <div className="kb-fs13-fw600-mb2">{p.name}</div>
+                          <div className="kb-flex-gap4">
+                            <span className="kb-p-1px-6px" style={{ fontSize: 10, background: 'var(--bg-secondary)', borderRadius: 8, color: 'var(--text-muted)' }}>{p.category}</span>
+                            <span className="kb-p-1px-6px" style={{ fontSize: 10, background: 'var(--bg-secondary)', borderRadius: 8, color: 'var(--text-muted)' }}>{p.tone}</span>
                           </div>
                         </div>
                       </div>
-                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '0 0 4px', lineHeight: 1.5 }}>{p.description}</p>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                        <PhosphorIcon className="bi bi-lightning-charge" style={{ marginRight: 3 }} />{p.expertise}
+                      <p className="kb-fs12-c-text-secondary-m-0-0-4px">{p.description}</p>
+                      <div className="kb-fs11-c-text-muted-fontstyle-italic">
+                        <PhosphorIcon className="bi bi-lightning-charge kb-mr3" />{p.expertise}
                       </div>
-                      <details onClick={e => e.stopPropagation()} style={{ marginTop: 8 }}>
-                        <summary style={{ fontSize: 11, color: 'var(--primary)', cursor: 'pointer' }}>View system prompt</summary>
-                        <pre style={{ fontSize: 11, lineHeight: 1.5, margin: '6px 0 0', background: 'var(--bg-secondary)', padding: '8px 10px', borderRadius: 6, whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'var(--text-primary)', maxHeight: 140, overflow: 'auto' }}>{p.systemPrompt}</pre>
+                      <details className="kb-mt8" onClick={e => e.stopPropagation()}>
+                        <summary className="kb-fs11-c-primary-cur-pointer">View system prompt</summary>
+                        <pre className="kb-fs11-lh1_5-m-6px-0-0">{p.systemPrompt}</pre>
                       </details>
                     </div>
                   )
@@ -426,50 +404,41 @@ export default function KitBuilder() {
           {/* Agents */}
           {kit.agents.length > 0 && (
             <section>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <h3 style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1, textTransform: 'uppercase', margin: 0 }}>
-                  <PhosphorIcon className="bi bi-robot" style={{ marginRight: 5 }} />Agents
+              <div className="kb-flex-items-center-gap8">
+                <h3 className="kb-fs12-fw700-c-text-secondary">
+                  <PhosphorIcon className="bi bi-robot kb-mr5" />Agents
                 </h3>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{selectedAgents.size} of {kit.agents.length} selected</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
+              <div className="kb-grid-cols-repeat-auto-fi-gap10">
                 {kit.agents.map(a => {
                   const selected = selectedAgents.has(a.name)
                   return (
                     <div
                       key={a.name}
                       onClick={() => toggle(selectedAgents, a.name, setSelectedAgents)}
-                      className="card"
-                      style={{
-                        padding: '12px 14px', cursor: 'pointer', userSelect: 'none',
-                        border: selected ? '2px solid var(--primary)' : '1.5px solid var(--border)',
-                        opacity: selected ? 1 : 0.55, transition: 'all 0.15s',
-                      }}
+                      className="card kb-p-12px-14px-cur-pointer-userselect"
+                      style={{ border: selected ? '2px solid var(--primary)' : '1.5px solid var(--border)', opacity: selected ? 1 : 0.55 }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
-                        <div style={{
-                          width: 20, height: 20, borderRadius: 4, flexShrink: 0, marginTop: 1,
-                          background: selected ? 'var(--primary)' : 'var(--bg-secondary)',
-                          border: selected ? 'none' : '1.5px solid var(--border)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
-                          {selected && <PhosphorIcon className="bi bi-check" style={{ color: '#fff', fontSize: 12 }} />}
+                      <div className="kb-flex-items-start-gap8">
+                        <div className="kb-h20-r4-flexshrink0" style={{ width: 20, background: selected ? 'var(--primary)' : 'var(--bg-secondary)', border: selected ? 'none' : '1.5px solid var(--border)' }}>
+                          {selected && <PhosphorIcon className="bi bi-check kb-c-fff" style={{ fontSize: 12 }} />}
                         </div>
-                        <div style={{ fontSize: 13, fontWeight: 600 }}>{a.name}</div>
+                        <div className="kb-fs13-fw600">{a.name}</div>
                       </div>
-                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '0 0 8px', lineHeight: 1.5 }}>{a.description}</p>
+                      <p className="kb-fs12-c-text-secondary-m-0-0-8px">{a.description}</p>
                       {a.enabledTools.length > 0 && (
-                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
+                        <div className="kb-flex-gap4-wrap">
                           {a.enabledTools.map(t => (
-                            <span key={t} style={{ fontSize: 10, background: 'rgba(99,102,241,0.1)', color: 'var(--primary)', padding: '2px 6px', borderRadius: 8, fontWeight: 600 }}>
-                              <PhosphorIcon className={`bi ${TOOL_ICON[t] ?? 'bi-gear'}`} style={{ marginRight: 3 }} />{t}
+                            <span className="kb-p-2px-6px" key={t} style={{ fontSize: 10, background: 'rgba(99,102,241,0.1)', color: 'var(--primary)', borderRadius: 8, fontWeight: 600 }}>
+                              <PhosphorIcon className={`bi ${TOOL_ICON[t] ?? 'bi-gear'} kb-mr3`} />{t}
                             </span>
                           ))}
                         </div>
                       )}
                       <details onClick={e => e.stopPropagation()}>
-                        <summary style={{ fontSize: 11, color: 'var(--primary)', cursor: 'pointer' }}>View instructions</summary>
-                        <pre style={{ fontSize: 11, lineHeight: 1.5, margin: '6px 0 0', background: 'var(--bg-secondary)', padding: '8px 10px', borderRadius: 6, whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'var(--text-primary)', maxHeight: 140, overflow: 'auto' }}>{a.instructions}</pre>
+                        <summary className="kb-fs11-c-primary-cur-pointer">View instructions</summary>
+                        <pre className="kb-fs11-lh1_5-m-6px-0-0">{a.instructions}</pre>
                       </details>
                     </div>
                   )
@@ -481,51 +450,42 @@ export default function KitBuilder() {
           {/* Skills */}
           {kit.skills.length > 0 && (
             <section>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <h3 style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1, textTransform: 'uppercase', margin: 0 }}>
-                  <PhosphorIcon className="bi bi-lightning-charge" style={{ marginRight: 5 }} />Skills
+              <div className="kb-flex-items-center-gap8">
+                <h3 className="kb-fs12-fw700-c-text-secondary">
+                  <PhosphorIcon className="bi bi-lightning-charge kb-mr5" />Skills
                 </h3>
                 <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{selectedSkills.size} of {kit.skills.length} selected</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
+              <div className="kb-grid-cols-repeat-auto-fi-gap10">
                 {kit.skills.map(s => {
                   const selected = selectedSkills.has(s.name)
                   return (
                     <div
                       key={s.name}
                       onClick={() => toggle(selectedSkills, s.name, setSelectedSkills)}
-                      className="card"
-                      style={{
-                        padding: '12px 14px', cursor: 'pointer', userSelect: 'none',
-                        border: selected ? '2px solid var(--primary)' : '1.5px solid var(--border)',
-                        opacity: selected ? 1 : 0.55, transition: 'all 0.15s',
-                      }}
+                      className="card kb-p-12px-14px-cur-pointer-userselect"
+                      style={{ border: selected ? '2px solid var(--primary)' : '1.5px solid var(--border)', opacity: selected ? 1 : 0.55 }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
-                        <div style={{
-                          width: 20, height: 20, borderRadius: 4, flexShrink: 0, marginTop: 1,
-                          background: selected ? 'var(--primary)' : 'var(--bg-secondary)',
-                          border: selected ? 'none' : '1.5px solid var(--border)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
-                          {selected && <PhosphorIcon className="bi bi-check" style={{ color: '#fff', fontSize: 12 }} />}
+                      <div className="kb-flex-items-start-gap8">
+                        <div className="kb-h20-r4-flexshrink0" style={{ width: 20, background: selected ? 'var(--primary)' : 'var(--bg-secondary)', border: selected ? 'none' : '1.5px solid var(--border)' }}>
+                          {selected && <PhosphorIcon className="bi bi-check kb-c-fff" style={{ fontSize: 12 }} />}
                         </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 3 }}>{s.name}</div>
-                          <span style={{ fontSize: 10, background: 'var(--bg-secondary)', padding: '1px 6px', borderRadius: 8, color: 'var(--text-muted)' }}>
-                            <PhosphorIcon className={`bi ${SKILL_CAT_ICON[s.category] ?? 'bi-stars'}`} style={{ marginRight: 3 }} />{s.category}
+                        <div className="kb-flex1">
+                          <div className="kb-fs13-fw600-mb3">{s.name}</div>
+                          <span className="kb-p-1px-6px" style={{ fontSize: 10, background: 'var(--bg-secondary)', borderRadius: 8, color: 'var(--text-muted)' }}>
+                            <PhosphorIcon className={`bi ${SKILL_CAT_ICON[s.category] ?? 'bi-stars'} kb-mr3`} />{s.category}
                           </span>
                         </div>
                       </div>
-                      <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '0 0 6px', lineHeight: 1.5 }}>{s.description}</p>
+                      <p className="kb-fs12-c-text-secondary-m-0-0-6px">{s.description}</p>
                       {s.tags.length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
-                          {s.tags.map(t => <span key={t} style={{ fontSize: 10, background: 'var(--bg-secondary)', border: '1px solid var(--border)', padding: '1px 5px', borderRadius: 8, color: 'var(--text-muted)' }}>#{t}</span>)}
+                        <div className="kb-flex-wrap-gap4">
+                          {s.tags.map(t => <span className="kb-p-1px-5px" key={t} style={{ fontSize: 10, background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text-muted)' }}>#{t}</span>)}
                         </div>
                       )}
                       <details onClick={e => e.stopPropagation()}>
-                        <summary style={{ fontSize: 11, color: 'var(--primary)', cursor: 'pointer' }}>View instruction</summary>
-                        <pre style={{ fontSize: 11, lineHeight: 1.5, margin: '6px 0 0', background: 'var(--bg-secondary)', padding: '8px 10px', borderRadius: 6, whiteSpace: 'pre-wrap', wordBreak: 'break-word', color: 'var(--text-primary)', maxHeight: 140, overflow: 'auto' }}>{s.instruction}</pre>
+                        <summary className="kb-fs11-c-primary-cur-pointer">View instruction</summary>
+                        <pre className="kb-fs11-lh1_5-m-6px-0-0">{s.instruction}</pre>
                       </details>
                     </div>
                   )
@@ -535,8 +495,8 @@ export default function KitBuilder() {
           )}
 
           {/* Footer actions */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, flexWrap: 'wrap', gap: 8 }}>
-            <div style={{ display: 'flex', gap: 8 }}>
+          <div className="kb-flex-items-center-justify-between">
+            <div className="kb-flex-gap8">
               <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => setStep(1)}>
                 <PhosphorIcon className="bi bi-arrow-left" />Back
               </button>
@@ -545,14 +505,14 @@ export default function KitBuilder() {
               </button>
             </div>
             <button
-              className="btn btn-primary"
-              style={{ height: 38, fontSize: 14, minWidth: 200 }}
+              className="btn btn-primary kb-h38-minw200"
+              style={{ fontSize: 14 }}
               onClick={handleCreate}
               disabled={creating || selectedCount === 0}
             >
               {creating
                 ? <><div className="spinner" />Creating…</>
-                : <><PhosphorIcon className="bi bi-cloud-upload" />Create Selected ({selectedCount})<PhosphorIcon className="bi bi-arrow-right" style={{ marginLeft: 4 }} /></>
+                : <><PhosphorIcon className="bi bi-cloud-upload" />Create Selected ({selectedCount})<PhosphorIcon className="bi bi-arrow-right kb-ml4" /></>
               }
             </button>
           </div>
@@ -561,52 +521,52 @@ export default function KitBuilder() {
 
       {/* ── STEP 3: Created ── */}
       {step === 3 && summary && kit && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="kb-flex-column-gap16">
 
           {/* Success banner */}
-          <div style={{ padding: '20px 24px', background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.25)', borderRadius: 10, textAlign: 'center' }}>
-            <div style={{ fontSize: 32, marginBottom: 8 }}>
-              <PhosphorIcon className="bi bi-check-circle-fill" style={{ color: '#22c55e' }} />
+          <div className="kb-p-20px-24px-bg-rgba-34-197-94-bd-1">
+            <div className="kb-fs32-mb8">
+              <PhosphorIcon className="bi bi-check-circle-fill kb-c-22c55e" />
             </div>
-            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Workspace kit created!</div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            <div className="kb-fs16-fw700-mb4">Workspace kit created!</div>
+            <div className="kb-fs13-c-text-secondary">
               {summary.personas} persona{summary.personas !== 1 ? 's' : ''}, {summary.agents} agent{summary.agents !== 1 ? 's' : ''}, and {summary.skills} skill{summary.skills !== 1 ? 's' : ''} added to your library.
             </div>
           </div>
 
           {/* Links to library sections */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+          <div className="kb-grid-cols-repeat-3-1fr-gap12">
             {summary.personas > 0 && (
               <Link to="/personas" style={{ textDecoration: 'none' }}>
-                <div className="card" style={{ padding: '16px 18px', textAlign: 'center', cursor: 'pointer', transition: 'border-color 0.15s' }}>
-                  <PhosphorIcon className="bi bi-person-badge" style={{ fontSize: 22, color: 'var(--primary)', display: 'block', marginBottom: 6 }} />
-                  <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>{summary.personas} Persona{summary.personas !== 1 ? 's' : ''}</div>
-                  <div style={{ fontSize: 11, color: 'var(--primary)' }}>View in Personas →</div>
+                <div className="card kb-p-16px-18px-text-center-cur-pointe">
+                  <PhosphorIcon className="bi bi-person-badge kb-c-primary-mb6" style={{ fontSize: 22, display: 'block' }} />
+                  <div className="kb-fs13-fw600-mb2">{summary.personas} Persona{summary.personas !== 1 ? 's' : ''}</div>
+                  <div className="kb-fs11-c-primary">View in Personas →</div>
                 </div>
               </Link>
             )}
             {summary.agents > 0 && (
               <Link to="/agents" style={{ textDecoration: 'none' }}>
-                <div className="card" style={{ padding: '16px 18px', textAlign: 'center', cursor: 'pointer' }}>
-                  <PhosphorIcon className="bi bi-robot" style={{ fontSize: 22, color: 'var(--primary)', display: 'block', marginBottom: 6 }} />
-                  <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>{summary.agents} Agent{summary.agents !== 1 ? 's' : ''}</div>
-                  <div style={{ fontSize: 11, color: 'var(--primary)' }}>View in Agents →</div>
+                <div className="card kb-p-16px-18px-text-center-cur-pointe-2">
+                  <PhosphorIcon className="bi bi-robot kb-c-primary-mb6" style={{ fontSize: 22, display: 'block' }} />
+                  <div className="kb-fs13-fw600-mb2">{summary.agents} Agent{summary.agents !== 1 ? 's' : ''}</div>
+                  <div className="kb-fs11-c-primary">View in Agents →</div>
                 </div>
               </Link>
             )}
             {summary.skills > 0 && (
               <Link to="/skills" style={{ textDecoration: 'none' }}>
-                <div className="card" style={{ padding: '16px 18px', textAlign: 'center', cursor: 'pointer' }}>
-                  <PhosphorIcon className="bi bi-lightning-charge" style={{ fontSize: 22, color: 'var(--primary)', display: 'block', marginBottom: 6 }} />
-                  <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>{summary.skills} Skill{summary.skills !== 1 ? 's' : ''}</div>
-                  <div style={{ fontSize: 11, color: 'var(--primary)' }}>View in Skills →</div>
+                <div className="card kb-p-16px-18px-text-center-cur-pointe-2">
+                  <PhosphorIcon className="bi bi-lightning-charge kb-c-primary-mb6" style={{ fontSize: 22, display: 'block' }} />
+                  <div className="kb-fs13-fw600-mb2">{summary.skills} Skill{summary.skills !== 1 ? 's' : ''}</div>
+                  <div className="kb-fs11-c-primary">View in Skills →</div>
                 </div>
               </Link>
             )}
           </div>
 
           {/* Bottom actions */}
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', paddingTop: 4 }}>
+          <div className="kb-flex-gap8-justify-center">
             <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => downloadMd(description, kit, selectedPersonas, selectedAgents, selectedSkills)}>
               <PhosphorIcon className="bi bi-download" />Download .md
             </button>

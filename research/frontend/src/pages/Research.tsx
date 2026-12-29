@@ -1,18 +1,20 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useState, useLayoutEffect, useRef, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, bubble } from '../gamefield'
 import type { FieldModel } from '../gamefield'
-import api from '../services/api'
+import api, { apiFetch } from '../services/api'
 import { STUDY_STYLES } from '../data/studyStyles'
 import PromptPicker from '../components/PromptPicker'
 import AgentFileUpload from '../components/AgentFileUpload'
-import UnsavedOutputNotice, { useUnsavedOutputWarning } from '../components/UnsavedOutputNotice'
+import UnsavedOutputNotice from '../components/UnsavedOutputNotice'
+import { useUnsavedOutputWarning } from '../hooks/useUnsavedOutputWarning'
 import ExportButtons from '../components/ExportButtons'
 import { consumeCosmosHandoff } from '../utils/cosmosHandoff'
 import '../App.css'
 import './AITools.css'
+import './Research.css'
 
 const SCENARIO_TEMPLATES = [
   { value: '', label: '— Scenario template —' },
@@ -72,9 +74,9 @@ function SummaryBullets({ text }: { text: string }) {
   if (points.length === 0) return null
 
   return (
-    <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <ul className="rs-m0-paddingleft18-flex">
       {points.map((point, i) => (
-        <li key={i} style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-primary)', paddingLeft: 2 }}>
+        <li className="rs-fs13-lh1_6-c-text-primary" key={i}>
           {point}
         </li>
       ))}
@@ -88,7 +90,7 @@ export default function Research() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Research' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const [template, setTemplate] = useState('')
   const [scenario, setScenario] = useState('')
@@ -216,16 +218,10 @@ export default function Research() {
     setError('')
     setStatusMsg(`Spawning ${horizons.length * agentsPerHorizon} agents across ${horizons.length} horizons…`)
 
-    const authToken = localStorage.getItem('authToken')
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
-
     try {
-      const resp = await fetch(`${baseUrl}/research/run`, {
+      const resp = await apiFetch('/research/run', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           scenario,
           horizons,
@@ -352,7 +348,7 @@ export default function Research() {
   }, [log, summaries, finalSummary, running, error, statusMsg, horizons, agentsPerHorizon, scenario])
 
   return (
-    <div className="ai-tool-page ai-tool-page-research" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="ai-tool-page ai-tool-page-research rs-flex-column-gap16" style={{ padding: '24px' }}>
 
       <div className="ai-tool-hero">
         <div>
@@ -368,36 +364,27 @@ export default function Research() {
 
       {/* Top input panel */}
       <div className="card ai-tool-input-card" style={{ padding: '20px 24px' }}>
-        <div style={{ marginBottom: 14 }}>
-          <select
+        <div className="rs-mb14">
+          <select className="rs-p-5px-12px-bd-1_5px-solid-bo-r8"
             value={template}
             onChange={e => handleTemplateChange(e.target.value)}
-            style={{
-              fontSize: 13, padding: '5px 12px', border: '1.5px solid var(--border)',
-              borderRadius: 8, background: 'var(--bg-secondary)', color: 'var(--text-primary)',
-              cursor: 'pointer', outline: 'none'
-            }}
+            style={{ fontSize: 13, background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}
           >
             {SCENARIO_TEMPLATES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-          <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1 }}>SCENARIO</label>
+        <div className="rs-flex-items-center-justify-between">
+          <label className="rs-fs11-fw700-c-text-secondary" style={{ letterSpacing: 1 }}>SCENARIO</label>
           <PromptPicker onSelect={p => setScenario(p.content)} />
         </div>
-        <textarea
+        <textarea className="rs-p-10px-14px-lh1_6-resize-none"
           rows={3}
           placeholder="Describe a scenario to predict… e.g. 'Will AI coding assistants make junior software engineers redundant?'"
           value={scenario}
           onChange={e => setScenario(e.target.value)}
           disabled={running}
-          style={{
-            width: '100%', border: '1.5px solid var(--border)', borderRadius: 8,
-            padding: '10px 14px', fontSize: 14, lineHeight: 1.6, resize: 'none',
-            background: 'var(--bg-secondary)', color: 'var(--text-primary)',
-            fontFamily: 'inherit', outline: 'none', marginBottom: 8, boxSizing: 'border-box'
-          }}
+          style={{ width: '100%', border: '1.5px solid var(--border)', borderRadius: 8, fontSize: 14, background: 'var(--bg-secondary)', color: 'var(--text-primary)', fontFamily: 'inherit' }}
         />
 
         <AgentFileUpload
@@ -405,66 +392,62 @@ export default function Research() {
           onFilesChange={(ctx) => setFileContext(ctx)}
         />
 
-        <div className="ai-tool-controls" style={{ display: 'flex', alignItems: 'flex-end', gap: 24, flexWrap: 'wrap', marginTop: 16 }}>
+        <div className="ai-tool-controls rs-flex-items-end-gap24">
           {/* Time horizons */}
-          <div style={{ flex: 1, minWidth: 280 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1, display: 'block', marginBottom: 8 }}>TIME HORIZONS</label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="rs-flex1-minw280">
+            <label className="rs-fs11-fw700-c-text-secondary-2" style={{ letterSpacing: 1 }}>TIME HORIZONS</label>
+            <div className="rs-flex-gap8-wrap">
               {horizons.map(h => (
-                <span key={h} style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 6,
-                  padding: '4px 12px', border: '1.5px solid var(--border)',
-                  borderRadius: 20, fontSize: 13, background: 'var(--card-bg)', fontWeight: 500
-                }}>
+                <span className="rs-items-center-gap6-p-4px-12px" key={h} style={{ display: 'inline-flex', border: '1.5px solid var(--border)', borderRadius: 20, fontSize: 13, background: 'var(--card-bg)', fontWeight: 500 }}>
                   {h}
-                  <button onClick={() => removeHorizon(h)} aria-label="Remove horizon" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, lineHeight: 1, color: 'var(--text-muted)', fontSize: 16, display: 'flex' }}><PhosphorIcon className="bi bi-x" /></button>
+                  <button className="rs-bg-none-cur-pointer-p0" onClick={() => removeHorizon(h)} aria-label="Remove horizon" style={{ border: 'none', fontSize: 16 }}><PhosphorIcon className="bi bi-x" /></button>
                 </span>
               ))}
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+              <span className="rs-items-center-gap6" style={{ display: 'inline-flex', fontSize: 13 }}>
                 <input
                   value={newHorizon}
                   onChange={e => setNewHorizon(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && addHorizon()}
                   placeholder="e.g. 10 years"
-                  className="form-input"
-                  style={{ width: 130, fontSize: 12, height: 30, padding: '4px 10px' }}
+                  className="form-input rs-h30-p-4px-10px"
+                  style={{ width: 130, fontSize: 12 }}
                 />
-                <button onClick={addHorizon} className="btn btn-primary" style={{ height: 30, fontSize: 12, padding: '0 14px' }}>+ Add</button>
+                <button onClick={addHorizon} className="btn btn-primary rs-h30-p-0-14px" style={{ fontSize: 12 }}>+ Add</button>
               </span>
             </div>
           </div>
 
           {/* Agents + perspectives + tools + run */}
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', flexShrink: 0 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div className="rs-flex-items-end-gap12">
+            <div className="rs-flex-column-gap2">
               <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.8 }}>AGENTS</span>
-              <input type="number" min={1} max={10} className="form-input"
-                style={{ fontSize: 12, padding: '4px 8px', height: 30, width: 64, textAlign: 'center' }}
+              <input type="number" min={1} max={10} className="form-input rs-p-4px-8px-h30-text-center"
+                style={{ fontSize: 12, width: 64 }}
                 value={agentsPerHorizon}
                 onChange={e => setAgentsPerHorizon(Math.max(1, Math.min(10, parseInt(e.target.value) || 1)))}
                 disabled={running} />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 200 }}>
+            <div className="rs-flex-column-gap2-2">
               <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.8 }}>PERSPECTIVES (comma-separated, optional)</span>
               <input type="text" placeholder="Optimistic, Pessimistic, Technical…"
                 value={perspectives} onChange={e => setPerspectives(e.target.value)}
-                disabled={running} className="form-input"
-                style={{ height: 30, fontSize: 12, padding: '4px 8px' }} />
+                disabled={running} className="form-input rs-h30-p-4px-8px"
+                style={{ fontSize: 12 }} />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div className="rs-flex-column-gap2">
               <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.8 }}>TOOLS</span>
-              <select className="form-input" value={tools} onChange={e => setTools(e.target.value)}
-                disabled={running} style={{ fontSize: 12, height: 30, padding: '4px 8px', width: 'auto' }}>
+              <select className="form-input rs-h30-p-4px-8px" value={tools} onChange={e => setTools(e.target.value)}
+                disabled={running} style={{ fontSize: 12, width: 'auto' }}>
                 <option value="auto">Auto (web search)</option>
                 <option value="none">No tools</option>
               </select>
             </div>
             {running ? (
-              <button className="btn btn-danger" onClick={handleStop} style={{ height: 34, fontSize: 13 }}>
+              <button className="btn btn-danger rs-h34" onClick={handleStop} style={{ fontSize: 13 }}>
                 <PhosphorIcon className="bi bi-stop-fill" /> Stop
               </button>
             ) : (
-              <button className="btn btn-primary" onClick={handleRun} disabled={!scenario.trim()} style={{ height: 34, fontSize: 13 }}>
+              <button className="btn btn-primary rs-h34" onClick={handleRun} disabled={!scenario.trim()} style={{ fontSize: 13 }}>
                 <PhosphorIcon className="bi bi-play-fill" /> Run Research
               </button>
             )}
@@ -473,7 +456,7 @@ export default function Research() {
       </div>
 
       {error && (
-        <div style={{ color: '#ef4444', fontSize: 13, padding: '8px 12px', background: '#ef444410', borderRadius: 8, border: '1px solid #ef444430' }}>
+        <div className="rs-c-ef4444-fs13" style={{ padding: '8px 12px', background: '#ef444410', borderRadius: 8, border: '1px solid #ef444430' }}>
           {error}
         </div>
       )}
@@ -481,13 +464,13 @@ export default function Research() {
       {hasGeneratedContent && <UnsavedOutputNotice />}
 
       {(running || statusMsg) && !error && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', background: running ? 'rgba(99,102,241,0.08)' : 'rgba(34,197,94,0.08)', borderRadius: 8, border: `1px solid ${running ? 'rgba(99,102,241,0.2)' : 'rgba(34,197,94,0.2)'}`, fontSize: 13 }}>
-          {running && <div className="spinner" style={{ width: 14, height: 14, borderColor: 'rgba(99,102,241,0.3)', borderTopColor: '#0f565e', margin: 0 }} />}
-          {!running && <PhosphorIcon className="bi bi-check2-circle" style={{ color: '#22c55e' }} />}
-          <span style={{ color: running ? '#0f565e' : '#16a34a', fontWeight: 500 }}>{statusMsg}</span>
+        <div className="rs-flex-items-center-gap10" style={{ padding: '8px 14px', background: running ? 'rgba(99,102,241,0.08)' : 'rgba(34,197,94,0.08)', borderRadius: 8, border: `1px solid ${running ? 'rgba(99,102,241,0.2)' : 'rgba(34,197,94,0.2)'}` }}>
+          {running && <div className="spinner" style={{ width: 14, height: 14, borderColor: 'rgba(99,102,241,0.3)', borderTopColor: 'var(--ig-purple)', margin: 0 }} />}
+          {!running && <PhosphorIcon className="bi bi-check2-circle rs-c-22c55e" />}
+          <span style={{ color: running ? 'var(--ig-purple)' : '#16a34a', fontWeight: 500 }}>{statusMsg}</span>
           {running && (
-            <div style={{ flex: 1, height: 3, background: 'rgba(99,102,241,0.15)', borderRadius: 2, overflow: 'hidden' }}>
-              <div style={{ height: '100%', background: '#0f565e', borderRadius: 2, width: `${Math.min(progressRef.current * 100, 95)}%`, transition: 'width 0.4s ease' }} />
+            <div className="rs-flex1-h3-ov-hidden" style={{ background: 'rgba(99,102,241,0.15)', borderRadius: 2 }}>
+              <div className="rs-h-100-transition-width-0_4s-eas" style={{ background: 'var(--ig-purple)', borderRadius: 2, width: `${Math.min(progressRef.current * 100, 95)}%` }} />
             </div>
           )}
         </div>
@@ -504,19 +487,19 @@ export default function Research() {
       {/* Results: Agent Log + Horizon Summaries */}
       {(log.length > 0 || summaries.length > 0 || running) && (
         <>
-        <div className="ai-tool-results-grid research-results-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 16 }}>
+        <div className="ai-tool-results-grid research-results-grid rs-grid-cols-1fr-1_5fr-gap16">
 
           {/* Agent Log */}
           <div className="card ai-tool-result-card" style={{ padding: '16px 20px' }}>
-            <h4 style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1, marginBottom: 16 }}>AGENT LOG</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h4 className="rs-fs11-fw700-c-text-secondary-3" style={{ letterSpacing: 1 }}>AGENT LOG</h4>
+            <div className="rs-flex-column-gap12">
               {log.length === 0 && running && (
                 <>
                   {[1, 2, 3].map(i => (
-                    <div key={i} style={{ borderLeft: `3px solid ${HORIZON_COLORS[i % HORIZON_COLORS.length]}`, paddingLeft: 12, opacity: 0.4 }}>
-                      <div style={{ height: 10, background: 'var(--border)', borderRadius: 4, width: '40%', marginBottom: 6 }} />
-                      <div style={{ height: 8, background: 'var(--border)', borderRadius: 4, width: '90%', marginBottom: 4 }} />
-                      <div style={{ height: 8, background: 'var(--border)', borderRadius: 4, width: '70%' }} />
+                    <div className="rs-o0_4" key={i} style={{ borderLeft: `3px solid ${HORIZON_COLORS[i % HORIZON_COLORS.length]}`, paddingLeft: 12 }}>
+                      <div className="rs-h10-mb6" style={{ background: 'var(--border)', borderRadius: 4, width: '40%' }} />
+                      <div className="rs-h8-mb4" style={{ background: 'var(--border)', borderRadius: 4, width: '90%' }} />
+                      <div className="rs-h8" style={{ background: 'var(--border)', borderRadius: 4, width: '70%' }} />
                     </div>
                   ))}
                 </>
@@ -525,16 +508,16 @@ export default function Research() {
                 const color = HORIZON_COLORS[entry.horizonIndex % HORIZON_COLORS.length]
                 return (
                   <div key={i} style={{ borderLeft: `3px solid ${color}`, paddingLeft: 12 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                    <div className="rs-flex-justify-between-items-center">
                       <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>{entry.agent}</span>
                       <span style={{ fontSize: 11, padding: '1px 6px', borderRadius: 8, background: color + '22', color, fontWeight: 700 }}>{entry.horizon}</span>
                     </div>
-                    <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--text-secondary)', display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    <p className="rs-m0-fs12-c-text-secondary" style={{ lineHeight: 1.5, WebkitLineClamp: 4, WebkitBoxOrient: 'vertical' }}>
                       {entry.content}
                     </p>
-                    <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <div style={{ flex: 1, height: 2, background: 'var(--border)', borderRadius: 1 }}>
-                        <div style={{ width: `${entry.confidence * 100}%`, height: '100%', background: color, borderRadius: 1 }} />
+                    <div className="rs-mt4-flex-items-center">
+                      <div className="rs-flex1-h2" style={{ background: 'var(--border)', borderRadius: 1 }}>
+                        <div className="rs-h-100" style={{ width: `${entry.confidence * 100}%`, background: color, borderRadius: 1 }} />
                       </div>
                       <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{Math.round(entry.confidence * 100)}%</span>
                     </div>
@@ -542,7 +525,7 @@ export default function Research() {
                 )
               })}
               {running && log.length > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 12, fontStyle: 'italic' }}>
+                <div className="rs-flex-items-center-gap8">
                   <div className="spinner" style={{ width: 14, height: 14 }} /> Agents running…
                 </div>
               )}
@@ -552,27 +535,27 @@ export default function Research() {
 
           {/* Horizon Summaries */}
           <div className="card ai-tool-result-card" style={{ padding: '16px 20px' }}>
-            <h4 style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1, marginBottom: 16 }}>HORIZON SUMMARIES</h4>
+            <h4 className="rs-fs11-fw700-c-text-secondary-3" style={{ letterSpacing: 1 }}>HORIZON SUMMARIES</h4>
             {summaries.length === 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="rs-flex-column-gap12">
                 {horizons.map((h, i) => (
                   <div key={h} style={{ padding: '12px 16px', border: '1px solid var(--border)', borderRadius: 8, borderLeft: `3px solid ${HORIZON_COLORS[i % HORIZON_COLORS.length]}` }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    <div className="rs-flex-items-center-gap8-2">
                       <span style={{ fontSize: 12, fontWeight: 700, color: HORIZON_COLORS[i % HORIZON_COLORS.length] }}>{h}</span>
                       {running && <div className="spinner" style={{ width: 12, height: 12 }} />}
                     </div>
-                    <div style={{ height: 8, background: 'var(--border)', borderRadius: 4, width: '80%', marginBottom: 4 }} />
-                    <div style={{ height: 8, background: 'var(--border)', borderRadius: 4, width: '60%' }} />
+                    <div className="rs-h8-mb4" style={{ background: 'var(--border)', borderRadius: 4, width: '80%' }} />
+                    <div className="rs-h8" style={{ background: 'var(--border)', borderRadius: 4, width: '60%' }} />
                   </div>
                 ))}
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="rs-flex-column-gap14">
                 {summaries.map((s, i) => {
                   const color = HORIZON_COLORS[s.horizonIndex % HORIZON_COLORS.length]
                   return (
                     <div key={i} style={{ padding: '14px 16px', border: '1px solid var(--border)', borderRadius: 8, borderLeft: `3px solid ${color}` }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                      <div className="rs-flex-items-center-justify-between-2">
                         <span style={{ fontSize: 12, fontWeight: 700, color }}>{s.horizon}</span>
                         <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                           {Math.round(s.averageConfidence * 100)}% avg confidence
@@ -583,7 +566,7 @@ export default function Research() {
                   )
                 })}
                 {running && summaries.length < horizons.length && (
-                  <div style={{ padding: '14px 16px', border: '1px dashed var(--border)', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div className="rs-flex-items-center-gap10-2" style={{ padding: '14px 16px', border: '1px dashed var(--border)', borderRadius: 8 }}>
                     <div className="spinner" style={{ width: 14, height: 14 }} />
                     <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Synthesising next horizon…</span>
                   </div>
@@ -598,21 +581,21 @@ export default function Research() {
         {(finalSummary || (!running && summaries.length > 0 && !finalSummary)) && (
           <>
           {finalSummary && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+            <div className="rs-flex-justify-end-items-center">
               {/* Present the findings in any Study Studio learning style. */}
-              <select
+              <select className="rs-p-6px-10px-r8-bd-1_5px-solid-bo"
                 value={presentStyle}
                 onChange={e => setPresentStyle(e.target.value)}
                 disabled={presenting}
-                style={{ padding: '6px 10px', borderRadius: 8, border: '1.5px solid var(--border)', background: 'var(--card-bg)', color: 'var(--text)', fontSize: 13 }}
+                style={{ background: 'var(--card-bg)', color: 'var(--text)', fontSize: 13 }}
                 aria-label="Present findings as"
               >
                 {STUDY_STYLES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select>
               <button
                 type="button"
-                className="btn btn-secondary"
-                style={{ fontSize: 13, padding: '6px 12px' }}
+                className="btn btn-secondary rs-p-6px-12px"
+                style={{ fontSize: 13 }}
                 onClick={presentAs}
                 disabled={presenting}
               >
@@ -620,8 +603,8 @@ export default function Research() {
               </button>
               <button
                 type="button"
-                className="btn btn-secondary"
-                style={{ fontSize: 13, padding: '6px 12px' }}
+                className="btn btn-secondary rs-p-6px-12px"
+                style={{ fontSize: 13 }}
                 onClick={saveToCosmos}
                 disabled={savingToCosmos || savedToCosmos}
                 title="Add these findings to your knowledge cosmos"
@@ -642,10 +625,10 @@ export default function Research() {
             </div>
           )}
           <div ref={exportRef} className="card ai-tool-result-card" style={{ padding: '24px 28px', border: '1px solid #22c55e30', background: 'var(--card-bg)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, paddingBottom: 14, borderBottom: '1px solid var(--border)' }}>
-              <div style={{ width: 28, height: 28, borderRadius: 14, background: '#22c55e15', border: '1.5px solid #22c55e50', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <div className="rs-flex-items-center-gap10-3" style={{ paddingBottom: 14, borderBottom: '1px solid var(--border)' }}>
+              <div className="rs-h28-flex-items-center" style={{ width: 28, borderRadius: 14, background: '#22c55e15', border: '1.5px solid #22c55e50' }}>
                 {finalSummary
-                  ? <PhosphorIcon className="bi bi-check2" style={{ fontSize: 13, color: '#22c55e' }} />
+                  ? <PhosphorIcon className="bi bi-check2 rs-c-22c55e" style={{ fontSize: 13 }} />
                   : <div className="spinner" style={{ width: 14, height: 14 }} />}
               </div>
               <span style={{ fontSize: 13, fontWeight: 700, color: '#22c55e', letterSpacing: 0.5 }}>
@@ -653,7 +636,7 @@ export default function Research() {
               </span>
             </div>
             {finalSummary && (
-              <div style={{ fontSize: 14, lineHeight: 1.8 }}>
+              <div className="rs-fs14-lh1_8">
                 <SummaryBullets text={finalSummary} />
               </div>
             )}

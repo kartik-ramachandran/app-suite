@@ -104,9 +104,10 @@ public class NativeBotCaptureSource : IMeetingCaptureSource
 
     /// <summary>
     /// The bot leaves on its own when the call ends or it is removed, and the
-    /// container goes with it, so there is nothing to tear down from here.
+    /// --rm container goes with it; this is only a best-effort nudge.
     /// </summary>
-    public Task StopAsync(MeetingSession session, CancellationToken ct = default) => Task.CompletedTask;
+    public Task StopAsync(MeetingSession session, CancellationToken ct = default)
+        => _launcher.StopAsync(session.ExternalId, ct);
 }
 
 /// <summary>Finds the source responsible for a meeting.</summary>

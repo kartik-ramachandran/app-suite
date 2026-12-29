@@ -1,7 +1,7 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import EmmdRenderer from '../components/EmmdRenderer'
 import { parseEmmd, stripSeal, type EmmdSealInfo } from '../utils/emmd'
 import { downloadEmmdHtml, downloadEmmdPdf, downloadEmmdSource, exportStamp, printEmmd } from '../utils/emmdExport'
@@ -56,7 +56,7 @@ export default function EmmdViewer() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Enhanced MMD', path: '/emmd' }, { label: 'Reader' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const loadStored = useCallback(async (docId: string) => {
     setLoading(true); setError('')

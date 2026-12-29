@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using Research.Api.Data;
 using Research.Api.Models;
 using Research.Api.Services;
@@ -17,12 +16,14 @@ namespace Research.Api.Controllers;
 [EnableRateLimiting("ai-generation")]
 public class SwarmController : ControllerBase
 {
+    private readonly IAIProviderFactory _providers;
     private readonly SwarmService _swarmService;
     private readonly PromptDbContext _context;
     private readonly ILogger<SwarmController> _logger;
 
-    public SwarmController(SwarmService swarmService, PromptDbContext context, ILogger<SwarmController> logger)
+    public SwarmController(SwarmService swarmService, PromptDbContext context, ILogger<SwarmController> logger, IAIProviderFactory providers)
     {
+        _providers = providers;
         _swarmService = swarmService;
         _context = context;
         _logger = logger;
@@ -38,25 +39,11 @@ public class SwarmController : ControllerBase
 
         // Resolve BYOK
         var userId = GetUserId();
-        var userSettings = await _context.UserAiSettings.FirstOrDefaultAsync(s => s.UserId == userId);
-        var apiKey = !string.IsNullOrWhiteSpace(req.UserApiKey) ? req.UserApiKey
-            : !string.IsNullOrWhiteSpace(userSettings?.OpenAiKey) ? userSettings!.OpenAiKey
-            : null;
+        var userSettings = await _providers.GetSettingsAsync(userId);
         var model = req.ModelId ?? userSettings?.ModelId;
-
-        IAIService? serviceOverride = null;
-        if (!string.IsNullOrWhiteSpace(userSettings?.AzureOpenAiEndpoint) &&
-            !string.IsNullOrWhiteSpace(userSettings?.AzureOpenAiKey))
-        {
-            var cfg = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["AzureOpenAI:Endpoint"] = userSettings.AzureOpenAiEndpoint,
-                    ["AzureOpenAI:ApiKey"] = userSettings.AzureOpenAiKey,
-                    ["AzureOpenAI:DeploymentName"] = userSettings.AzureOpenAiDeployment ?? model ?? "gpt-4o",
-                }).Build();
-            serviceOverride = new AzureOpenAIService(cfg, NullLogger<AzureOpenAIService>.Instance);
-        }
+        // The user's own provider (saved key, or one sent by an older client), else the platform's.
+        string? apiKey = null;
+        IAIService? serviceOverride = _providers.ForUser(userSettings, req.UserApiKey, model);
 
         try
         {
@@ -70,7 +57,7 @@ public class SwarmController : ControllerBase
                 req.UseWebSearch,
                 serviceOverride,
                 req.Perspectives,
-                req.FileContext);
+                req.FileContext, ct: HttpContext.RequestAborted);
 
             // Save as execution record
             await _context.PromptExecutions.AddAsync(new PromptExecution
@@ -78,7 +65,7 @@ public class SwarmController : ControllerBase
                 UserId = userId,
                 PromptName = $"Swarm: {req.Intent[..Math.Min(req.Intent.Length, 50)]}",
                 SystemPrompt = "Swarm generation",
-                Model = model ?? "gpt-4o",
+                Model = model ?? "default",
                 MessagesJson = JsonSerializer.Serialize(new { intent = req.Intent, goals = req.SelectedGoals }),
                 TotalTokensUsed = 0
             });

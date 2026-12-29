@@ -20,8 +20,6 @@ public class PromptDbContext : DbContext
     public DbSet<PromptChain> PromptChains { get; set; }
     public DbSet<ChainNode> ChainNodes { get; set; }
     public DbSet<ChainEdge> ChainEdges { get; set; }
-    public DbSet<PromptExecution> PromptExecutions { get; set; }
-    public DbSet<Skill> Skills { get; set; }
     public DbSet<UserMemory> UserMemories { get; set; }
     public DbSet<ScheduledJob> ScheduledJobs { get; set; }
     public DbSet<JobRun> JobRuns { get; set; }
@@ -186,6 +184,10 @@ public class PromptDbContext : DbContext
             entity.Property(e => e.GoogleId).HasMaxLength(255);
             entity.HasIndex(e => e.Email).IsUnique();
             entity.HasIndex(e => e.GoogleId).IsUnique();
+            entity.Property(e => e.MicrosoftSubject).HasMaxLength(255);
+            entity.HasIndex(e => e.MicrosoftSubject).IsUnique();
+            entity.Property(e => e.EmailVerificationTokenHash).HasMaxLength(128);
+            entity.HasIndex(e => e.EmailVerificationTokenHash);
             entity.HasIndex(e => e.ReferralCode).IsUnique();
         });
 
@@ -257,47 +259,6 @@ public class PromptDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(e => e.TargetNodeId)
                   .OnDelete(DeleteBehavior.NoAction);
-        });
-
-        modelBuilder.Entity<PromptExecution>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.PromptName).IsRequired().HasMaxLength(200);
-            entity.Property(e => e.SystemPrompt).IsRequired();
-            entity.Property(e => e.Model).IsRequired().HasMaxLength(50);
-            entity.Property(e => e.MessagesJson).IsRequired();
-            entity.Property(e => e.RatingNote).HasMaxLength(1000);
-
-            entity.HasOne(e => e.Prompt)
-                  .WithMany()
-                  .HasForeignKey(e => e.PromptId)
-                  .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(e => e.User)
-                  .WithMany()
-                  .HasForeignKey(e => e.UserId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasIndex(e => new { e.UserId, e.CreatedAt })
-                  .IsDescending(false, true);
-        });
-
-        modelBuilder.Entity<Skill>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
-            entity.Property(e => e.Instruction).IsRequired();
-            entity.Property(e => e.Category).HasMaxLength(100);
-            entity.Property(e => e.Description).HasMaxLength(500);
-            entity.Property(e => e.Tags).HasMaxLength(500);
-
-            entity.HasOne(e => e.User)
-                  .WithMany()
-                  .HasForeignKey(e => e.UserId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
-            entity.HasIndex(e => e.IsPublic);
-            entity.HasIndex(e => e.Category);
         });
 
         modelBuilder.Entity<UserMemory>(entity =>

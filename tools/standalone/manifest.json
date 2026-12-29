@@ -1,4 +1,91 @@
 {
+  "startup": {
+    "_doc": "Startup wiring pulled from the parent (gen_startup, gen_pipeline and gen_seeders in extract.py). Per app: 'seeders'/'excludeSeeders', 'middleware'/'excludeMiddleware', 'allowUnserved' (['/prefix' or '/full/route']). 'rewrites' are literal replacements in copied parent files, applied before the namespace changes.",
+    "denySeeders": [
+      "DatabaseSeeder"
+    ],
+    "seederArgs": {
+      "curator.Id": "seedUserId"
+    },
+    "rewrites": {
+      "Data/PersonaTemplateSeeder.cs": [
+        [
+          "context.Users.Where(u => u.IsAdmin).OrderBy(u => u.CreatedAt).FirstOrDefaultAsync()",
+          "context.Users.FirstOrDefaultAsync(u => u.Email == SeedUser.Email)"
+        ],
+        [
+          "// Templates need an owner (UserId is required): the first administrator.",
+          "// Templates need an owner (UserId is required): the library user."
+        ]
+      ],
+      "Services/AI/AIProviderUnavailableException.cs": [
+        [
+          "Add an API key in Settings → AI Provider, or ask the administrator to configure one.",
+          "Add a key for Claude, Azure OpenAI or OpenAI, or turn on Ollama (App Launcher settings, or appsettings.json)."
+        ],
+        [
+          "Configure Azure OpenAI, OpenAI, Amazon Bedrock (Claude), or an Ollama vision model.",
+          "Configure Claude, Azure OpenAI, OpenAI, or an Ollama vision model."
+        ]
+      ],
+      "Services/DataPaths.cs": [
+        [
+          "\"data\")",
+          "\"App_Data\")"
+        ],
+        [
+          "&lt;content root&gt;/data",
+          "&lt;content root&gt;/App_Data"
+        ]
+      ]
+    },
+    "denyMiddleware": [
+      "ApiKeyAuthMiddleware",
+      "PdfApiKeyMiddleware"
+    ],
+    "extraSettings": {
+      "BraveSearch": {
+        "ApiKey": ""
+      },
+      "Colony": {
+        "OwnerUserId": ""
+      },
+      "Tools": {
+        "Browser": {
+          "Path": ""
+        },
+        "Ffmpeg": {
+          "Path": "ffmpeg"
+        },
+        "Ghostscript": {
+          "Path": ""
+        },
+        "LibreOffice": {
+          "Path": ""
+        },
+        "Poppler": {
+          "PdfToTextPath": "pdftotext",
+          "PdfToPpmPath": "pdftoppm"
+        }
+      },
+      "Emmd": {
+        "SealerName": "GenPrompt Platform",
+        "SealPrivateKeyPem": "",
+        "SealPublicKeyPem": "",
+        "SealKeyPath": ""
+      },
+      "FreeTier": {
+        "RateLimitPerMin": 15
+      }
+    },
+    "allowUnserved": [
+      "/auth/forgot-password",
+      "/auth/reset-password",
+      "/auth/google-login",
+      "/auth/exchange-code",
+      "/auth/resend-verification"
+    ]
+  },
  "apps": [
   {
    "slug": "plant-doctor",
@@ -594,6 +681,9 @@
   },
   {
    "slug": "cosmos",
+   "excludeSeeders": [
+    "LibraryContentSeeder"
+   ],
    "title": "Cosmos",
    "namespace": "Cosmos.Api",
    "controllers": [
@@ -625,6 +715,9 @@
   },
   {
    "slug": "research",
+   "excludeSeeders": [
+    "LibraryContentSeeder"
+   ],
    "title": "Research Lab",
    "namespace": "Research.Api",
    "controllers": [
@@ -661,6 +754,9 @@
   },
   {
    "slug": "agent-hub",
+   "excludeSeeders": [
+    "LibraryContentSeeder"
+   ],
    "title": "Agent Hub",
    "namespace": "AgentHub.Api",
    "controllers": [
@@ -888,6 +984,9 @@
   },
   {
    "slug": "content-studio",
+   "excludeSeeders": [
+    "LibraryContentSeeder"
+   ],
    "title": "Content Studio",
    "namespace": "ContentStudio.Api",
    "controllers": [

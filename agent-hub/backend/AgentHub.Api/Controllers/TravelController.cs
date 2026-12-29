@@ -77,6 +77,7 @@ public class TravelController : ControllerBase
 
         try
         {
+            // Saved for the user, so leaving the page must not cancel it.
             var guide = await _travel.BuildGuideAsync(
                 req.Destination.Trim(), req.StartDate, req.EndDate,
                 req.TripType, dietary, req.Notes);
@@ -93,29 +94,8 @@ public class TravelController : ControllerBase
     // ── Saved plans (last 5 per user) ─────────────────────────────────────────
 
     private static readonly JsonSerializerOptions GuideJsonOpts = new(JsonSerializerDefaults.Web);
-    private static bool _guidesTableEnsured;
-
-    // Startup table creation silently fails for this table on the prod Postgres
-    // connection, so ensure it here on the (working) request connection. Idempotent.
-    private async Task EnsureGuidesTableAsync()
-    {
-        if (_guidesTableEnsured) return;
-        try
-        {
-            var isSqlite = _db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) ?? false;
-            if (isSqlite)
-                await _db.Database.ExecuteSqlRawAsync(@"CREATE TABLE IF NOT EXISTS ""TravelGuides"" (""Id"" INTEGER PRIMARY KEY AUTOINCREMENT, ""UserId"" TEXT NOT NULL, ""Destination"" TEXT, ""StartDate"" TEXT, ""EndDate"" TEXT, ""GuideJson"" TEXT, ""CreatedAt"" TEXT)");
-            else
-                await _db.Database.ExecuteSqlRawAsync(@"CREATE TABLE IF NOT EXISTS ""TravelGuides"" (""Id"" SERIAL PRIMARY KEY, ""UserId"" TEXT NOT NULL, ""Destination"" TEXT, ""StartDate"" TEXT, ""EndDate"" TEXT, ""GuideJson"" TEXT, ""CreatedAt"" TEXT)");
-            await _db.Database.ExecuteSqlRawAsync(@"CREATE INDEX IF NOT EXISTS ""IX_TravelGuides_UserId"" ON ""TravelGuides"" (""UserId"", ""Id"")");
-            _guidesTableEnsured = true;
-        }
-        catch (Exception ex) { _logger.LogWarning(ex, "EnsureGuidesTable failed"); }
-    }
-
     private async Task SaveGuideAsync(TravelGuide guide)
     {
-        await EnsureGuidesTableAsync();
         var json = JsonSerializer.Serialize(guide, GuideJsonOpts);
         var now = DateTime.UtcNow.ToString("o");
         await _db.Database.ExecuteSqlInterpolatedAsync($@"
@@ -130,7 +110,6 @@ public class TravelController : ControllerBase
     [HttpGet("guides")]
     public async Task<IActionResult> GetGuides()
     {
-        await EnsureGuidesTableAsync();
         var rows = await _db.Database.SqlQuery<GuideSummaryRow>($@"
             SELECT ""Id"", ""Destination"", ""StartDate"", ""EndDate"", ""CreatedAt""
             FROM ""TravelGuides"" WHERE ""UserId""={UserId} ORDER BY ""Id"" DESC LIMIT 5").ToListAsync();
@@ -140,7 +119,6 @@ public class TravelController : ControllerBase
     [HttpGet("guides/{id:int}")]
     public async Task<IActionResult> GetGuide(int id)
     {
-        await EnsureGuidesTableAsync();
         var rows = await _db.Database.SqlQuery<string?>($@"
             SELECT ""GuideJson"" AS ""Value"" FROM ""TravelGuides"" WHERE ""Id""={id} AND ""UserId""={UserId}").ToListAsync();
         var json = rows.FirstOrDefault();

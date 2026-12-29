@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using PdfAI.API.Services;
 using PdfAI.API.Models;
+using Prism.Api.Services;
 
 namespace PdfAI.API.Controllers;
 
@@ -65,7 +66,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error merging PDFs");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem merging PDFs. Check the file and try again.") });
         }
     }
 
@@ -92,7 +93,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error splitting PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem splitting PDF. Check the file and try again.") });
         }
     }
 
@@ -108,7 +109,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error inspecting PDF for split");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem inspecting PDF for split. Check the file and try again.") });
         }
     }
 
@@ -127,7 +128,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error compressing PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem compressing PDF. Check the file and try again.") });
         }
     }
 
@@ -140,13 +141,13 @@ public class PdfController : ControllerBase
             await file.CopyToAsync(ms);
             var pdfBytes = ms.ToArray();
 
-            var result = await _pdfService.ConvertPdfToWord(pdfBytes);
+            var result = await _pdfService.ConvertPdfToWord(pdfBytes, HttpContext.RequestAborted);
             return File(result, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "converted.docx");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting to Word");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting to Word. Check the file and try again.") });
         }
     }
 
@@ -159,13 +160,13 @@ public class PdfController : ControllerBase
             await file.CopyToAsync(ms);
             var pdfBytes = ms.ToArray();
 
-            var result = await _pdfService.ConvertPdfToExcel(pdfBytes);
+            var result = await _pdfService.ConvertPdfToExcel(pdfBytes, HttpContext.RequestAborted);
             return File(result, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "converted.xlsx");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting to Excel");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting to Excel. Check the file and try again.") });
         }
     }
 
@@ -178,13 +179,13 @@ public class PdfController : ControllerBase
             await file.CopyToAsync(ms);
             var pdfBytes = ms.ToArray();
 
-            var result = await _pdfService.ConvertPdfToPowerPoint(pdfBytes);
+            var result = await _pdfService.ConvertPdfToPowerPoint(pdfBytes, HttpContext.RequestAborted);
             return File(result, "application/vnd.openxmlformats-officedocument.presentationml.presentation", "converted.pptx");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting to PowerPoint");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting to PowerPoint. Check the file and try again.") });
         }
     }
 
@@ -223,7 +224,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting to images");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting to images. Check the file and try again.") });
         }
     }
 
@@ -233,13 +234,13 @@ public class PdfController : ControllerBase
         try
         {
             var pdfBytes = await ReadBytes(file);
-            var result = _pdfService.ConvertPdfToHtml(pdfBytes);
+            var result = await _pdfService.ConvertPdfToHtml(pdfBytes, HttpContext.RequestAborted);
             return File(result, "text/html; charset=utf-8", "converted.html");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting to HTML");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting to HTML. Check the file and try again.") });
         }
     }
 
@@ -249,14 +250,14 @@ public class PdfController : ControllerBase
         try
         {
             var pdfBytes = await ReadBytes(file);
-            var result = _pdfService.ConvertPdfToMarkdown(pdfBytes);
+            var result = await _pdfService.ConvertPdfToMarkdown(pdfBytes, HttpContext.RequestAborted);
             // Text-first Markdown plus an images/ folder, bundled as a ZIP.
             return File(result, "application/zip", "converted-markdown.zip");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting to Markdown");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting to Markdown. Check the file and try again.") });
         }
     }
 
@@ -266,13 +267,13 @@ public class PdfController : ControllerBase
         try
         {
             var pdfBytes = await ReadBytes(file);
-            var result = _pdfService.ConvertPdfToText(pdfBytes);
+            var result = await _pdfService.ConvertPdfToText(pdfBytes, HttpContext.RequestAborted);
             return File(result, "text/plain; charset=utf-8", "converted.txt");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting to Text");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting to Text. Check the file and try again.") });
         }
     }
 
@@ -292,7 +293,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting Word to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting Word to PDF. Check the file and try again.") });
         }
     }
 
@@ -312,7 +313,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting Excel to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting Excel to PDF. Check the file and try again.") });
         }
     }
 
@@ -332,7 +333,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting PowerPoint to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting PowerPoint to PDF. Check the file and try again.") });
         }
     }
 
@@ -343,14 +344,14 @@ public class PdfController : ControllerBase
         try
         {
             var result = await ConvertFilesToSinglePdf(files, async file =>
-                _pdfService.ConvertHtmlToPdf(await ReadBytes(file)));
+                await _pdfService.ConvertHtmlToPdf(await ReadBytes(file), HttpContext.RequestAborted));
             result = await ApplyOverlayIfRequested(result, overlayOptions, overlayImages, files.FirstOrDefault()?.FileName);
             return File(result, "application/pdf", files.Count > 1 ? "converted-merged.pdf" : "converted.pdf");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting HTML to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting HTML to PDF. Check the file and try again.") });
         }
     }
 
@@ -361,14 +362,14 @@ public class PdfController : ControllerBase
         try
         {
             var result = await ConvertFilesToSinglePdf(files, async file =>
-                _pdfService.ConvertMarkdownToPdf(await ReadBytes(file)));
+                await _pdfService.ConvertMarkdownToPdf(await ReadBytes(file), HttpContext.RequestAborted));
             result = await ApplyOverlayIfRequested(result, overlayOptions, overlayImages, files.FirstOrDefault()?.FileName);
             return File(result, "application/pdf", files.Count > 1 ? "converted-merged.pdf" : "converted.pdf");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting Markdown to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting Markdown to PDF. Check the file and try again.") });
         }
     }
 
@@ -386,7 +387,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting text to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting text to PDF. Check the file and try again.") });
         }
     }
 
@@ -409,7 +410,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting images to PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting images to PDF. Check the file and try again.") });
         }
     }
 
@@ -425,7 +426,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error adding page numbers");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem adding page numbers. Check the file and try again.") });
         }
     }
 
@@ -466,7 +467,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error applying PDF overlay");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem applying PDF overlay. Check the file and try again.") });
         }
     }
 
@@ -482,7 +483,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error repairing PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem repairing PDF. Check the file and try again.") });
         }
     }
 
@@ -501,7 +502,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error adding watermark");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem adding watermark. Check the file and try again.") });
         }
     }
 
@@ -520,7 +521,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error rotating PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem rotating PDF. Check the file and try again.") });
         }
     }
 
@@ -539,7 +540,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error performing OCR");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem performing OCR. Check the file and try again.") });
         }
     }
 
@@ -565,7 +566,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error comparing PDFs");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem comparing PDFs. Check the file and try again.") });
         }
     }
 
@@ -594,7 +595,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error validating PDF outcome");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem validating PDF outcome. Check the file and try again.") });
         }
     }
 
@@ -613,7 +614,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error unlocking PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem unlocking PDF. Check the file and try again.") });
         }
     }
 
@@ -635,7 +636,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error protecting PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem protecting PDF. Check the file and try again.") });
         }
     }
 
@@ -653,7 +654,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error listing form fields");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem listing form fields. Check the file and try again.") });
         }
     }
 
@@ -700,7 +701,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error filling PDF form");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem filling PDF form. Check the file and try again.") });
         }
     }
 
@@ -742,7 +743,7 @@ public class PdfController : ControllerBase
 
             var result = await _redactionService.RedactAsync(await ReadBytes(file), new PdfRedactionService.RedactionOptions(
                 parsed.Emails, parsed.Phones, parsed.CreditCards, parsed.NationalIds, parsed.Ibans,
-                parsed.Terms ?? new List<string>(), parsed.UseAiPii));
+                parsed.Terms ?? new List<string>(), parsed.UseAiPii), ct: HttpContext.RequestAborted);
 
             Response.Headers["X-Redaction-Count"] = result.MatchCount.ToString();
             Response.Headers["X-Redaction-Summary"] = string.Join(", ", result.ByCategory.Select(kv => $"{kv.Key}:{kv.Value}"));
@@ -751,7 +752,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error redacting PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem redacting PDF. Check the file and try again.") });
         }
     }
 
@@ -769,7 +770,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting to PDF/A");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem converting to PDF/A. Check the file and try again.") });
         }
     }
 
@@ -784,7 +785,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error validating PDF/A");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem validating PDF/A. Check the file and try again.") });
         }
     }
 
@@ -800,7 +801,7 @@ public class PdfController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error stripping PDF metadata");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex, "Sorry, there was a problem stripping PDF metadata. Check the file and try again.") });
         }
     }
 

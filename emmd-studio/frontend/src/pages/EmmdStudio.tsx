@@ -1,7 +1,7 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import EmmdRenderer from '../components/EmmdRenderer'
 import { buildContent, parseEmmd } from '../utils/emmd'
 import { EMMD_THEMES } from '../utils/emmdThemes'
@@ -68,7 +68,7 @@ export default function EmmdStudio() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Enhanced MMD' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   // Consume a pending Cosmos handoff (AI-routed from the knowledge graph) —
   // its prepared text replaces the starter body. Prefill only, never auto-run.

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="JobHunt.Api.Tests/JobHunt.Api.Tests.csproj" />
+  <Project Path="JobHunt.Api/JobHunt.Api.csproj" />
+</Solution>

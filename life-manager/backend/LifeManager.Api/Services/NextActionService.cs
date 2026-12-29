@@ -95,7 +95,7 @@ public class NextActionService
     /// <param name="domain">Decides the disclaimer and whether output is screened.</param>
     /// <param name="itemDescription">What was scanned, already extracted — never the raw image.</param>
     /// <param name="context">Optional extra facts (dates, amounts) that make advice specific.</param>
-    public async Task<Suggestion> SuggestAsync(Domain domain, string itemDescription, string? context = null)
+    public async Task<Suggestion> SuggestAsync(Domain domain, string itemDescription, string? context = null, CancellationToken ct = default)
     {
         var disclaimer = DisclaimerFor(domain);
 
@@ -139,7 +139,7 @@ useful to do, return [].";
             raw = await _ai.CompleteTextAsync(
                 "You suggest concrete next actions. You return only JSON.",
                 prompt,
-                maxTokens: 400);
+                maxTokens: 400, ct: ct);
         }
         catch (Exception ex)
         {
@@ -174,9 +174,7 @@ useful to do, return [].";
         var result = new List<NextAction>();
         if (string.IsNullOrWhiteSpace(raw)) return result;
 
-        var t = raw.Trim();
-        if (t.StartsWith("```"))
-            t = string.Join("\n", t.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
+        var t = LlmJson.StripFence(raw);
 
         var start = t.IndexOf('[');
         var end = t.LastIndexOf(']');

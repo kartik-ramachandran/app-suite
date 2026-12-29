@@ -1,6 +1,6 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import { consumeCosmosHandoff } from '../utils/cosmosHandoff'
@@ -12,7 +12,7 @@ interface Idea { name: string; why: string; priceHint?: string; whereToBuy?: str
 export default function GiftFinder() {
   const { setBreadcrumbs } = useLayoutControls()
   const { stageProps } = useFieldView('gift-finder')
-  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Gift Finder' }]); return () => setBreadcrumbs([]) }, [])
+  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Gift Finder' }]); return () => setBreadcrumbs([]) }, [setBreadcrumbs])
 
   const [recipient, setRecipient] = useState('')
   const [occasion, setOccasion] = useState('')

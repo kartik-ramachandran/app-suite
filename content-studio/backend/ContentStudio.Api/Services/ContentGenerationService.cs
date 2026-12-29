@@ -7,6 +7,7 @@ public record ContentPhaseUpdate(string Phase, string Content, bool IsFinal = fa
 
 public class ContentGenerationService
 {
+    private readonly IAIProviderFactory _providers;
     private readonly IAIService _aiService;
     private readonly WebSearchService _webSearchService;
     private readonly IHttpClientFactory _httpFactory;
@@ -16,8 +17,10 @@ public class ContentGenerationService
         IAIService aiService,
         WebSearchService webSearchService,
         IHttpClientFactory httpFactory,
-        ILogger<ContentGenerationService> logger)
+        ILogger<ContentGenerationService> logger,
+        IAIProviderFactory providers)
     {
+        _providers = providers;
         _aiService = aiService;
         _webSearchService = webSearchService;
         _httpFactory = httpFactory;
@@ -32,7 +35,8 @@ public class ContentGenerationService
         bool includeWebSearch,
         string? userApiKey = null,
         string? userModel = null,
-        IAIService? serviceOverride = null)
+        IAIService? serviceOverride = null,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
     {
         var service = GetService(userApiKey, userModel, serviceOverride);
         var searchContext = "";
@@ -71,7 +75,7 @@ public class ContentGenerationService
                 "You are a research analyst. Extract the 5 most important points to cover in the content. " +
                 "Output a numbered list only.",
             UserInput = $"Topic: {topic}\n\n{searchContext}"
-        });
+        }, ct);
         var keyPoints = researchResp.Result.Trim();
         yield return new ContentPhaseUpdate("research", keyPoints);
 
@@ -83,7 +87,7 @@ public class ContentGenerationService
                 $"Create a clear outline for a {contentType} on the topic. Target ~{targetLength} words. " +
                 "Output ONLY the outline with headings and bullet sub-points.",
             UserInput = $"Topic: {topic}\n\nKey points:\n{keyPoints}"
-        });
+        }, ct);
         var outline = outlineResp.Result.Trim();
         yield return new ContentPhaseUpdate("outline", outline);
 
@@ -100,7 +104,7 @@ public class ContentGenerationService
         await foreach (var token in service.StreamExecuteAsync(
             writingSystem,
             new List<ConversationMessage> { new("user", writingUser) },
-            userModel))
+            userModel, ct))
         {
             yield return new ContentPhaseUpdate("writing", token);
         }
@@ -133,7 +137,7 @@ public class ContentGenerationService
         string? userApiKey = null,
         string? userModel = null,
         IAIService? serviceOverride = null,
-        bool includeWebSearch = true)
+        bool includeWebSearch = true, CancellationToken ct = default)
     {
         var service = GetService(userApiKey, userModel, serviceOverride);
 
@@ -177,19 +181,10 @@ public class ContentGenerationService
         };
 
         var sb = new System.Text.StringBuilder();
-        await foreach (var chunk in service.StreamExecuteAsync(systemPrompt, messages, userModel))
+        await foreach (var chunk in service.StreamExecuteAsync(systemPrompt, messages, userModel, ct))
             sb.Append(chunk);
 
-        var json = sb.ToString().Trim();
-        if (json.StartsWith("```"))
-        {
-            var start = json.IndexOf('\n') + 1;
-            var end = json.LastIndexOf("```");
-            if (start > 0 && end > start) json = json[start..end].Trim();
-        }
-        var brace = json.IndexOf('{');
-        var lastBrace = json.LastIndexOf('}');
-        if (brace >= 0 && lastBrace > brace) json = json[brace..(lastBrace + 1)];
+        var json = LlmJson.ExtractJsonBlock(sb.ToString());
 
         var result = new Dictionary<string, string>();
         try
@@ -253,10 +248,13 @@ public class ContentGenerationService
     {
         try
         {
-            var client = _httpFactory.CreateClient();
+            if (!Security.OutboundHttp.TryValidateUrl(url, out var uri, out _)) return "";
+            var client = _httpFactory.CreateClient(Security.OutboundHttp.ClientName);
             client.Timeout = TimeSpan.FromSeconds(12);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 GenPrompt-SocialPack/1.0");
-            var html = await client.GetStringAsync(url);
+            using var resp = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
+            resp.EnsureSuccessStatusCode();
+            var html = await Security.OutboundHttp.ReadLimitedStringAsync(resp, 5 * 1024 * 1024);
             return ExtractTextFromHtml(html);
         }
         catch (Exception ex)
@@ -282,7 +280,7 @@ public class ContentGenerationService
         string tone,
         string? userApiKey = null,
         string? userModel = null,
-        IAIService? serviceOverride = null)
+        IAIService? serviceOverride = null, CancellationToken ct = default)
     {
         var service = GetService(userApiKey, userModel, serviceOverride);
 
@@ -303,17 +301,10 @@ public class ContentGenerationService
         };
 
         var sb = new System.Text.StringBuilder();
-        await foreach (var chunk in service.StreamExecuteAsync(systemPrompt, messages, userModel))
+        await foreach (var chunk in service.StreamExecuteAsync(systemPrompt, messages, userModel, ct))
             sb.Append(chunk);
 
-        var json = sb.ToString().Trim();
-        if (json.StartsWith("```"))
-        {
-            var start = json.IndexOf('\n') + 1;
-            var end = json.LastIndexOf("```");
-            if (start > 0 && end > start)
-                json = json[start..end].Trim();
-        }
+        var json = LlmJson.ExtractJsonBlock(sb.ToString());
 
         using var doc = System.Text.Json.JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -327,16 +318,7 @@ public class ContentGenerationService
     private IAIService GetService(string? userApiKey, string? userModel, IAIService? serviceOverride = null)
     {
         if (serviceOverride != null) return serviceOverride;
-        if (!string.IsNullOrWhiteSpace(userApiKey))
-        {
-            var cfg = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["OpenAI:ApiKey"] = userApiKey,
-                    ["OpenAI:DefaultModel"] = userModel ?? "gpt-4o"
-                }).Build();
-            return new OpenAIService(cfg, Microsoft.Extensions.Logging.Abstractions.NullLogger<OpenAIService>.Instance);
-        }
-        return _aiService;
+        // A key sent with the request: that user's own OpenAI account (see IAIProviderFactory).
+        return string.IsNullOrWhiteSpace(userApiKey) ? _aiService : _providers.ForUser(null, userApiKey, userModel);
     }
 }

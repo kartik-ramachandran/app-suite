@@ -48,11 +48,29 @@ public class BookProcessingService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await foreach (var bookId in _queue.ReadAllAsync(stoppingToken))
+        try
         {
+            await foreach (var bookId in _queue.ReadAllAsync(stoppingToken))
+                await ProcessOneAsync(bookId, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Shutting down.
+        }
+    }
+
+    private async Task ProcessOneAsync(Guid bookId, CancellationToken stoppingToken)
+    {
             try
             {
                 await ProcessAsync(bookId, stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                // The queue is in memory, so this book will not be picked up
+                // again by itself; say so rather than leave it "analysing".
+                await MarkFailedAsync(bookId, "Processing was interrupted by a server restart. Please try again.");
+                throw;
             }
             catch (Exception ex)
             {
@@ -70,7 +88,6 @@ public class BookProcessingService : BackgroundService
                     ? ex.Message
                     : "Something went wrong while preparing this book.");
             }
-        }
     }
 
     /// <summary>
@@ -200,7 +217,6 @@ public class BookProcessingService : BackgroundService
                 "Attached {Attached} of {Total} figures to captions",
                 used.Count, figuresByPage.Sum(p => p.Value.Count));
         }
-
 
         // The script — tens of thousands of lines for a novel — is written as
         // one blob. Overwriting it means reprocessing can never double a book.

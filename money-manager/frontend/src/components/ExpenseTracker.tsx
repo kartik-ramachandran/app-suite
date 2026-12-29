@@ -1,6 +1,8 @@
 import PhosphorIcon from './PhosphorIcon'
 import { useEffect, useRef, useState } from 'react'
 import api from '../services/api'
+import { compressImage } from '../utils/imageCompress'
+import { storedImageSrc } from '../utils/storedImage'
 
 interface Receipt {
   id: number
@@ -13,6 +15,7 @@ interface Receipt {
   category: string | null
   itemsJson: string | null
   imageData: string | null
+  imageUrl?: string | null
   createdAt: string | null
 }
 
@@ -24,29 +27,6 @@ const CATEGORY_ICONS: Record<string, string> = {
   groceries: 'bi-cart3', dining: 'bi-cup-hot', transport: 'bi-bus-front', fuel: 'bi-fuel-pump',
   utilities: 'bi-lightning-charge', shopping: 'bi-bag', health: 'bi-heart-pulse',
   entertainment: 'bi-controller', travel: 'bi-airplane', office: 'bi-briefcase', other: 'bi-tag',
-}
-
-function compressImage(file: File, maxDim = 1400, quality = 0.85): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const img = new Image()
-      img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height))
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.round(img.width * scale)
-        canvas.height = Math.round(img.height * scale)
-        const ctx = canvas.getContext('2d')
-        if (!ctx) return reject(new Error('canvas'))
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL('image/jpeg', quality))
-      }
-      img.onerror = () => reject(new Error('image'))
-      img.src = reader.result as string
-    }
-    reader.onerror = () => reject(new Error('read'))
-    reader.readAsDataURL(file)
-  })
 }
 
 const money = (n: number | null | undefined, currency?: string | null) =>
@@ -210,8 +190,8 @@ export default function ExpenseTracker() {
             return (
               <div key={r.id} className="exp-receipt">
                 <div className="exp-receipt-row">
-                  {r.imageData
-                    ? <img src={r.imageData} alt="" className="exp-thumb" onClick={() => setViewImg(r.imageData)} />
+                  {storedImageSrc(r)
+                    ? <img src={storedImageSrc(r)} alt="" className="exp-thumb" onClick={() => setViewImg(storedImageSrc(r) ?? null)} />
                     : <span className="exp-thumb exp-thumb-empty"><PhosphorIcon className="bi bi-receipt" /></span>}
                   <div className="exp-receipt-main">
                     <strong>{r.merchant}</strong>

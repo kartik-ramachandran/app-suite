@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using ContentStudio.Api.Data;
 using ContentStudio.Api.Models;
 using ContentStudio.Api.Services;
@@ -17,12 +16,14 @@ namespace ContentStudio.Api.Controllers;
 [EnableRateLimiting("ai-generation")]
 public class ContentController : ControllerBase
 {
+    private readonly IAIProviderFactory _providers;
     private readonly ContentGenerationService _contentService;
     private readonly PromptDbContext _context;
     private readonly ILogger<ContentController> _logger;
 
-    public ContentController(ContentGenerationService contentService, PromptDbContext context, ILogger<ContentController> logger)
+    public ContentController(ContentGenerationService contentService, PromptDbContext context, ILogger<ContentController> logger, IAIProviderFactory providers)
     {
+        _providers = providers;
         _contentService = contentService;
         _context = context;
         _logger = logger;
@@ -31,7 +32,7 @@ public class ContentController : ControllerBase
     private string GetUserId() => User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
 
     [HttpPost("generate")]
-    public async Task Generate([FromBody] ContentGenerateRequest req)
+    public async Task Generate([FromBody] ContentGenerateRequest req, CancellationToken ct)
     {
         Response.ContentType = "text/event-stream";
         Response.Headers.Append("Cache-Control", "no-cache");
@@ -45,25 +46,11 @@ public class ContentController : ControllerBase
         }
 
         var userId = GetUserId();
-        var userSettings = await _context.UserAiSettings.FirstOrDefaultAsync(s => s.UserId == userId);
-        var apiKey = !string.IsNullOrWhiteSpace(req.UserApiKey) ? req.UserApiKey
-            : !string.IsNullOrWhiteSpace(userSettings?.OpenAiKey) ? userSettings!.OpenAiKey
-            : null;
+        var userSettings = await _providers.GetSettingsAsync(userId);
         var model = req.ModelId ?? userSettings?.ModelId;
-
-        IAIService? serviceOverride = null;
-        if (!string.IsNullOrWhiteSpace(userSettings?.AzureOpenAiEndpoint) &&
-            !string.IsNullOrWhiteSpace(userSettings?.AzureOpenAiKey))
-        {
-            var cfg = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["AzureOpenAI:Endpoint"] = userSettings.AzureOpenAiEndpoint,
-                    ["AzureOpenAI:ApiKey"] = userSettings.AzureOpenAiKey,
-                    ["AzureOpenAI:DeploymentName"] = userSettings.AzureOpenAiDeployment ?? model ?? "gpt-4o",
-                }).Build();
-            serviceOverride = new AzureOpenAIService(cfg, NullLogger<AzureOpenAIService>.Instance);
-        }
+        // The user's own provider (saved key, or one sent by an older client), else the platform's.
+        string? apiKey = null;
+        IAIService? serviceOverride = _providers.ForUser(userSettings, req.UserApiKey, model);
 
         var fullContent = new System.Text.StringBuilder();
 
@@ -75,13 +62,13 @@ public class ContentController : ControllerBase
                 req.Tone ?? "professional",
                 req.TargetLength ?? 800,
                 req.IncludeWebSearch ?? true,
-                apiKey, model, serviceOverride))
+                apiKey, model, serviceOverride, ct))
             {
                 await WriteSse(new { type = update.Phase, content = update.Content, isFinal = update.IsFinal });
 
                 if (update.Phase == "writing" && !update.IsFinal)
                     fullContent.Append(update.Content);
-                else if (update.IsFinal)
+                else if (update.IsFinal && !string.IsNullOrEmpty(update.Content))
                     fullContent.Clear().Append(update.Content);
             }
 
@@ -91,13 +78,14 @@ public class ContentController : ControllerBase
                 UserId = userId,
                 PromptName = $"Content: {req.Topic[..Math.Min(req.Topic.Length, 50)]}",
                 SystemPrompt = $"Content generation: {req.ContentType}, {req.Tone}",
-                Model = model ?? "gpt-4o",
+                Model = model ?? "default",
                 MessagesJson = JsonSerializer.Serialize(new { topic = req.Topic, contentType = req.ContentType }),
                 TotalTokensUsed = 0
             });
             await _context.SaveChangesAsync();
 
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { /* client disconnected: the model call was cancelled */ }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Content generation failed");
@@ -113,11 +101,9 @@ public class ContentController : ControllerBase
             return BadRequest(new { message = "Enter a topic or paste some content to post about." });
 
         var userId = GetUserId();
-        var userSettings = await _context.UserAiSettings.FirstOrDefaultAsync(s => s.UserId == userId);
-        var apiKey = !string.IsNullOrWhiteSpace(req.UserApiKey) ? req.UserApiKey
-            : !string.IsNullOrWhiteSpace(userSettings?.OpenAiKey) ? userSettings!.OpenAiKey
-            : null;
+        var userSettings = await _providers.GetSettingsAsync(userId);
         var model = req.ModelId ?? userSettings?.ModelId;
+        var service = _providers.ForUser(userSettings, req.UserApiKey, model);
 
         try
         {
@@ -125,8 +111,8 @@ public class ContentController : ControllerBase
                 req.Source.Trim(),
                 string.IsNullOrWhiteSpace(req.Tone) ? "professional" : req.Tone!,
                 req.Platforms,
-                apiKey, model,
-                includeWebSearch: req.IncludeWebSearch ?? true);
+                null, model, service,
+                includeWebSearch: req.IncludeWebSearch ?? true, ct: HttpContext.RequestAborted);
             if (posts.Count == 0)
                 return StatusCode(500, new { message = "Could not generate posts — please try again." });
             var topic = req.Source.Trim().Split('\n')[0].Trim();

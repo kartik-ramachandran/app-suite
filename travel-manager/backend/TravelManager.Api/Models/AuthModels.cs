@@ -27,3 +27,9 @@ public class RegisterRequest
     public required string Password { get; set; }
     public required string Name { get; set; }
 }
+
+public class ChangePasswordRequest
+{
+    public required string CurrentPassword { get; set; }
+    public required string NewPassword { get; set; }
+}

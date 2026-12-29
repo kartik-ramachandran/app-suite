@@ -1,11 +1,13 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import RecipeLibrary from '../components/RecipeLibrary'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import ModuleVoiceChat from '../components/ModuleVoiceChat'
 import './Kitchen.css'
+import { compressImage } from '../utils/imageCompress'
+import { storedImageSrc } from '../utils/storedImage'
 
 interface PantryItem {
   id: number; name: string; category: string
@@ -25,7 +27,7 @@ interface PlateResult {
 }
 interface Meal {
   id: number; loggedDate: string; title: string; calories: number; protein: number
-  carbs: number; fat: number; itemsJson: string; healthNote: string; imageData: string | null
+  carbs: number; fat: number; itemsJson: string; healthNote: string; imageData: string | null; imageUrl?: string | null
 }
 interface ShoppingItem { id: number; name: string; checked: number }
 
@@ -41,29 +43,6 @@ const CATEGORY_ICONS: Record<string, string> = {
   produce: 'bi-flower3', dairy: 'bi-egg', meat: 'bi-egg-fried', seafood: 'bi-water',
   grains: 'bi-basket', legumes: 'bi-circle', condiment: 'bi-droplet', spice: 'bi-fire',
   baking: 'bi-cookie', frozen: 'bi-snow', beverage: 'bi-cup-straw', other: 'bi-bag',
-}
-
-function compressImage(file: File, maxDim = 1400, quality = 0.85): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      const img = new Image()
-      img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height))
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.round(img.width * scale)
-        canvas.height = Math.round(img.height * scale)
-        const ctx = canvas.getContext('2d')
-        if (!ctx) return reject(new Error('canvas'))
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL('image/jpeg', quality))
-      }
-      img.onerror = () => reject(new Error('image'))
-      img.src = reader.result as string
-    }
-    reader.onerror = () => reject(new Error('read'))
-    reader.readAsDataURL(file)
-  })
 }
 
 const spiceDots = (s?: string) => s === 'hot' ? '🌶️🌶️🌶️' : s === 'medium' ? '🌶️🌶️' : s === 'mild' ? '🌶️' : ''
@@ -124,7 +103,7 @@ export default function Kitchen() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Kitchen Intelligence' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   // 'recipes' is deep-linkable (?tab=recipes) because the cookbook import
   // banner in Book Reader links straight here, and /recipes redirects in.
@@ -604,7 +583,7 @@ export default function Kitchen() {
                   <em className={`kit-conf kit-conf-${plate.confidence}`}>{plate.confidence} confidence</em>
                 </div>
                 <div className="kit-macros">
-                  {([['Protein', plate.protein, '#16a34a'], ['Carbs', plate.carbs, '#f59e0b'], ['Fat', plate.fat, '#126f78']] as const).map(([label, g, col]) => (
+                  {([['Protein', plate.protein, '#16a34a'], ['Carbs', plate.carbs, '#f59e0b'], ['Fat', plate.fat, 'var(--color-accent, #126f78)']] as const).map(([label, g, col]) => (
                     <div key={label} className="kit-macro">
                       <span className="kit-macro-top"><span>{label}</span><strong>{Math.round(g)}g</strong></span>
                       <div className="kit-macro-bar"><div style={{ width: `${Math.min(100, (g / Math.max(plate.protein, plate.carbs, plate.fat, 1)) * 100)}%`, background: col }} /></div>
@@ -640,7 +619,7 @@ export default function Kitchen() {
               <div className="kit-meals">
                 {meals.map(m => (
                   <div key={m.id} className="kit-meal">
-                    {m.imageData ? <img src={m.imageData} alt="" /> : <span className="kit-meal-noimg"><PhosphorIcon className="bi bi-egg-fried" /></span>}
+                    {storedImageSrc(m) ? <img src={storedImageSrc(m)} alt="" /> : <span className="kit-meal-noimg"><PhosphorIcon className="bi bi-egg-fried" /></span>}
                     <div className="kit-meal-main">
                       <strong>{m.title}</strong>
                       <small>P {Math.round(m.protein)}g · C {Math.round(m.carbs)}g · F {Math.round(m.fat)}g</small>

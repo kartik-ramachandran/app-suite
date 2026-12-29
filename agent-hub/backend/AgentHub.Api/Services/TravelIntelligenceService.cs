@@ -53,14 +53,14 @@ public class TravelIntelligenceService
 
     public async Task<TravelGuide> BuildGuideAsync(
         string destination, DateTime startDate, DateTime endDate,
-        string? tripType, string? dietaryPreferences, string? notes)
+        string? tripType, string? dietaryPreferences, string? notes, CancellationToken ct = default)
     {
         if (endDate < startDate) endDate = startDate;
 
         var geo = await GeocodeAsync(destination);
         var (weather, weatherKind, headline) = await GetWeatherAsync(geo, startDate, endDate);
 
-        var guide = await ComposeGuideAsync(destination, geo, startDate, endDate, tripType, dietaryPreferences, notes, weather, weatherKind, headline);
+        var guide = await ComposeGuideAsync(destination, geo, startDate, endDate, tripType, dietaryPreferences, notes, weather, weatherKind, headline, ct: ct);
         return guide;
     }
 
@@ -200,7 +200,7 @@ public class TravelIntelligenceService
     private async Task<TravelGuide> ComposeGuideAsync(
         string destination, GeoResult? geo, DateTime start, DateTime end,
         string? tripType, string? dietary, string? notes,
-        List<TravelWeatherDay> weather, string weatherKind, string headline)
+        List<TravelWeatherDay> weather, string weatherKind, string headline, CancellationToken ct = default)
     {
         var place = geo != null ? $"{geo.Name}{(geo.Country != null ? ", " + geo.Country : "")}" : destination;
         var nights = Math.Max(0, (end.Date - start.Date).Days);
@@ -254,7 +254,7 @@ Write the guide. Make packing match the weather above, make food picks respect t
 
         try
         {
-            var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user });
+            var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user }, ct);
             return ParseGuide(resp.Result, place, geo?.Country, start, end, weather, weatherKind, headline);
         }
         catch (Exception ex)
@@ -273,10 +273,7 @@ Write the guide. Make packing match the weather above, make food picks respect t
         try
         {
             var json = raw.Trim();
-            if (json.StartsWith("```")) json = string.Join("\n", json.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-            var braceStart = json.IndexOf('{');
-            var braceEnd = json.LastIndexOf('}');
-            if (braceStart >= 0 && braceEnd > braceStart) json = json.Substring(braceStart, braceEnd - braceStart + 1);
+            json = LlmJson.ExtractJsonBlock(json);
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
             return new TravelGuide(

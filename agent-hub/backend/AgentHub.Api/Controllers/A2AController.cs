@@ -67,9 +67,8 @@ public class A2AController : ControllerBase
             return Unauthorized(new { error = "API key required in X-GenPrompt-Header" });
 
         // Find matching API key
-        var keys = await _context.ApiKeys.Where(k => k.IsActive).ToListAsync();
-        var matchedKey = keys.FirstOrDefault(k => BCrypt.Net.BCrypt.Verify(apiKeyHeader, k.Key));
-        if (matchedKey == null) return Unauthorized(new { error = "Invalid API key" });
+        var matchedKey = await AgentHub.Api.Services.Security.UserApiKeys.FindActiveAsync(_context, apiKeyHeader);
+        if (matchedKey == null || string.IsNullOrEmpty(matchedKey.UserId)) return Unauthorized(new { error = "Invalid API key" });
 
         var userId = matchedKey.UserId;
         var input = req.Message?.Parts?.FirstOrDefault()?.Text ?? string.Empty;
@@ -87,18 +86,18 @@ public class A2AController : ControllerBase
             switch (skillId)
             {
                 case "generate-prompt":
-                    result = await _aiService.GeneratePromptFromGoalsAsync(input, new List<string>(), null);
+                    result = await _aiService.GeneratePromptFromGoalsAsync(input, new List<string>(), null, ct: HttpContext.RequestAborted);
                     break;
 
                 case "test-prompt":
-                    var testResp = await _aiService.TestPromptAsync(new PromptTestRequest { PromptContent = input });
+                    var testResp = await _aiService.TestPromptAsync(new PromptTestRequest { PromptContent = input }, HttpContext.RequestAborted);
                     result = testResp.Result;
                     break;
 
                 case "execute-chain":
                     if (!Guid.TryParse(req.Parameters?.GetValueOrDefault("chainId"), out var chainId))
                         return BadRequest(new { error = "chainId parameter required for execute-chain skill" });
-                    var chainResult = await _chainService.ExecuteChainAsync(chainId, input, userId);
+                    var chainResult = await _chainService.ExecuteChainAsync(chainId, input, userId, ct: HttpContext.RequestAborted);
                     result = chainResult.FinalOutput ?? "No output";
                     break;
 
@@ -112,7 +111,7 @@ public class A2AController : ControllerBase
                     break;
 
                 default:
-                    result = await _aiService.GeneratePromptFromGoalsAsync(input, new List<string>(), null);
+                    result = await _aiService.GeneratePromptFromGoalsAsync(input, new List<string>(), null, ct: HttpContext.RequestAborted);
                     break;
             }
 
@@ -128,7 +127,7 @@ public class A2AController : ControllerBase
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new { error = ClientErrors.Message(ex, "The task failed. Please try again.") });
         }
     }
 }

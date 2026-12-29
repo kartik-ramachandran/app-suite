@@ -11,13 +11,15 @@ public record WorkspaceKit(List<WorkspacePersona> Personas, List<WorkspaceAgent>
 
 public class WorkspaceService
 {
+    private readonly IAIProviderFactory _providers;
     private readonly IAIService _aiService;
     private readonly ILogger<WorkspaceService> _logger;
 
     private static readonly JsonSerializerOptions _json = new() { PropertyNameCaseInsensitive = true };
 
-    public WorkspaceService(IAIService aiService, ILogger<WorkspaceService> logger)
+    public WorkspaceService(IAIService aiService, ILogger<WorkspaceService> logger, IAIProviderFactory providers)
     {
+        _providers = providers;
         _aiService = aiService;
         _logger = logger;
     }
@@ -26,7 +28,7 @@ public class WorkspaceService
         string description,
         string? userApiKey = null,
         string? userModel = null,
-        IAIService? serviceOverride = null)
+        IAIService? serviceOverride = null, CancellationToken ct = default)
     {
         var service = GetService(userApiKey, userModel, serviceOverride);
 
@@ -53,11 +55,9 @@ public class WorkspaceService
         {
             PromptContent = systemPrompt,
             UserInput = $"Use case: {description}"
-        });
+        }, ct);
 
-        var raw = response.Result.Trim();
-        if (raw.StartsWith("```"))
-            raw = string.Join("\n", raw.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
+        var raw = LlmJson.ExtractJsonBlock(response.Result);
 
         try
         {
@@ -80,17 +80,8 @@ public class WorkspaceService
     private IAIService GetService(string? userApiKey, string? userModel, IAIService? serviceOverride)
     {
         if (serviceOverride != null) return serviceOverride;
-        if (!string.IsNullOrWhiteSpace(userApiKey))
-        {
-            var cfg = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["OpenAI:ApiKey"] = userApiKey,
-                    ["OpenAI:DefaultModel"] = userModel ?? "gpt-4o"
-                }).Build();
-            return new OpenAIService(cfg, NullLogger<OpenAIService>.Instance);
-        }
-        return _aiService;
+        // A key sent with the request: that user's own OpenAI account (see IAIProviderFactory).
+        return string.IsNullOrWhiteSpace(userApiKey) ? _aiService : _providers.ForUser(null, userApiKey, userModel);
     }
 }
 

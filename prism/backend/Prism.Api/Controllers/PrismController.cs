@@ -20,8 +20,7 @@ namespace Prism.Api.Controllers;
 /// fetch the report and stream the output file when it completes. Results are
 /// kept for 24 hours.
 ///
-/// Metered as a sellable API by PdfApiKeyMiddleware; gated for self-hosted
-/// installs by OnPremLicenceMiddleware.
+/// Also reachable with an org API key (metered by PdfApiKeyMiddleware).
 /// </summary>
 [ApiController]
 [Route("api/prism")]
@@ -34,18 +33,21 @@ public class PrismController : ControllerBase
 
     private readonly JobLogService _jobLog;
     private readonly PromptDbContext _db;
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly PrismJobQueue _queue;
+    private readonly PrismResultStore _results;
     private readonly ILogger<PrismController> _logger;
 
     public PrismController(
         JobLogService jobLog,
         PromptDbContext db,
-        IServiceScopeFactory scopeFactory,
+        PrismJobQueue queue,
+        PrismResultStore results,
         ILogger<PrismController> logger)
     {
         _jobLog = jobLog;
         _db = db;
-        _scopeFactory = scopeFactory;
+        _queue = queue;
+        _results = results;
         _logger = logger;
     }
 
@@ -53,15 +55,22 @@ public class PrismController : ControllerBase
 
     private static bool NoFile(IFormFile? file) => file is null || file.Length == 0;
 
+    private const string BusyMessage = "Prism is busy with other files right now. Please try again in a minute.";
+
     // ── Queueing ─────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Persist the upload (the IFormFile stream dies with this request), log a
-    /// ModuleJob, kick off the work in the background, and return 202 + jobId.
+    /// ModuleJob, put the work on the bounded Prism queue (PrismWorker runs it),
+    /// and return 202 + jobId. 503 when the queue is full.
     /// </summary>
     private async Task<IActionResult> QueueTool(string tool, string title, IFormFile? file, Dictionary<string, string> args)
     {
-        PrismService.CleanupExpiredResults();
+        _results.CleanupExpired();
+
+        // Cheap early refusal before saving a large upload; TryEnqueue below is
+        // the authoritative check.
+        if (_queue.Count >= _queue.Capacity) return Busy();
 
         DirectoryInfo? inputDir = null;
         string? inputPath = null;
@@ -72,76 +81,28 @@ public class PrismController : ControllerBase
             inputDir = Directory.CreateTempSubdirectory("prism-in-");
             inputPath = Path.Combine(inputDir.FullName, "input" + Path.GetExtension(file!.FileName));
             await using var fs = System.IO.File.Create(inputPath);
-            await file.CopyToAsync(fs);
+            await file.CopyToAsync(fs, HttpContext.RequestAborted);
         }
 
         var job = await _jobLog.StartAsync(GetUserId(), ModuleName, tool, title);
 
-        // Fire-and-forget on a fresh DI scope — the request's scoped services are
-        // disposed as soon as we return 202.
-        _ = Task.Run(() => ExecuteJobAsync(job.Id, tool, inputPath, inputDir, originalName, args));
+        if (!_queue.TryEnqueue(new PrismWorkItem(job.Id, tool, inputPath, inputDir?.FullName, originalName, args)))
+        {
+            try { inputDir?.Delete(true); } catch { /* best effort */ }
+            // Remove the job row rather than leave a failed entry the user never asked to see.
+            _db.ModuleJobs.Remove(job);
+            await _db.SaveChangesAsync();
+            _logger.LogWarning("Prism queue full ({Capacity}); refused {Tool}", _queue.Capacity, tool);
+            return Busy();
+        }
 
         return Accepted(new { jobId = job.Id, status = "running" });
     }
 
-    private async Task ExecuteJobAsync(int jobId, string tool, string? inputPath, DirectoryInfo? inputDir, string? originalName, Dictionary<string, string> args)
+    private IActionResult Busy()
     {
-        try
-        {
-            using var scope = _scopeFactory.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<PromptDbContext>();
-            var jobLog = scope.ServiceProvider.GetRequiredService<JobLogService>();
-            var service = scope.ServiceProvider.GetRequiredService<PrismService>();
-
-            var job = await db.ModuleJobs.FindAsync(jobId);
-            if (job == null) return;
-
-            try
-            {
-                var result = await service.RunToolAsync(tool, inputPath, originalName, args);
-                await PrismService.SaveJobResultAsync(jobId, result);
-                await jobLog.CompleteAsync(job, result.Headline);
-
-                // Weave the run's summary (headline/metrics/findings — never the dataset)
-                // into the knowledge cosmos. Resolved from THIS background scope: the
-                // controller's request-scoped services are long gone by now.
-                var weaver = scope.ServiceProvider.GetRequiredService<KnowledgeWeaverService>();
-                await weaver.CaptureAsync(job.UserId, job.Title, PrismSummaryText(result), "prism", "fetched", $"prism-job:{jobId}");
-            }
-            catch (InvalidOperationException ex)
-            {
-                await jobLog.FailAsync(job, ex.Message);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Prism job {JobId} ({Tool}) failed", jobId, tool);
-                await jobLog.FailAsync(job, "Something went wrong processing this file. Make sure it is a valid CSV, TSV, JSON, or XLSX file.");
-            }
-        }
-        catch (Exception ex)
-        {
-            // Scope/DB failure — nothing left to report to but the log.
-            _logger.LogError(ex, "Prism job {JobId} could not record its outcome", jobId);
-        }
-        finally
-        {
-            try { inputDir?.Delete(true); } catch { /* best effort */ }
-        }
-    }
-
-    // Flatten a run's report into plain summary text (headline, metrics, section
-    // findings) — deliberately excludes the preview rows and output file.
-    private static string PrismSummaryText(PrismResult result)
-    {
-        var sb = new System.Text.StringBuilder();
-        if (!string.IsNullOrWhiteSpace(result.Headline)) sb.AppendLine(result.Headline);
-        foreach (var m in result.Metrics) sb.AppendLine($"{m.Label}: {m.Value}");
-        foreach (var s in result.Sections)
-        {
-            if (!string.IsNullOrWhiteSpace(s.Heading)) sb.AppendLine(s.Heading);
-            foreach (var item in s.Items) sb.AppendLine($"- {item}");
-        }
-        return sb.ToString().Trim();
+        Response.Headers.RetryAfter = "60";
+        return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = BusyMessage });
     }
 
     // ── Tool endpoints (all return 202 + jobId) ──────────────────────────────
@@ -236,7 +197,7 @@ public class PrismController : ControllerBase
             .FirstOrDefaultAsync(j => j.Id == id && j.UserId == GetUserId() && j.Module == ModuleName);
         if (job == null) return NotFound(new { error = "Job not found." });
 
-        var report = job.Status == "completed" ? PrismService.LoadJobReport(id) : null;
+        var report = job.Status == "completed" ? _results.LoadReport(id) : null;
         return Ok(new
         {
             jobId = job.Id,
@@ -249,7 +210,7 @@ public class PrismController : ControllerBase
             durationMs = job.DurationMs,
             report,
             resultExpired = job.Status == "completed" && report == null,
-            hasDownload = report?.Download != null && PrismService.GetJobOutputPath(id) != null,
+            hasDownload = report?.Download != null && _results.GetOutputPath(id) != null,
         });
     }
 
@@ -261,8 +222,8 @@ public class PrismController : ControllerBase
             .AnyAsync(j => j.Id == id && j.UserId == GetUserId() && j.Module == ModuleName);
         if (!owns) return NotFound(new { error = "Job not found." });
 
-        var report = PrismService.LoadJobReport(id);
-        var path = PrismService.GetJobOutputPath(id);
+        var report = _results.LoadReport(id);
+        var path = _results.GetOutputPath(id);
         if (report?.Download == null || path == null)
             return NotFound(new { error = "The output file for this job is not available (results are kept for 24 hours)." });
 
@@ -292,7 +253,7 @@ public class PrismController : ControllerBase
             createdAt = j.CreatedAt,
             completedAt = j.CompletedAt,
             durationMs = j.DurationMs,
-            hasResult = j.Status == "completed" && PrismService.LoadJobReport(j.Id) != null,
+            hasResult = j.Status == "completed" && _results.LoadReport(j.Id) != null,
         });
         return Ok(new { items });
     }

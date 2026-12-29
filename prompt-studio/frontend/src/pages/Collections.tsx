@@ -1,11 +1,12 @@
 import PhosphorIcon from '../components/PhosphorIcon'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import ConfirmDialog from '../components/ConfirmDialog'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { usePageMeta } from '../utils/usePageMeta'
 import '../App.css'
+import './Collections.css'
 
 interface CollectionSummary {
   id: string
@@ -63,14 +64,12 @@ function Collections() {
     return () => setHeaderActions(null)
   }, [setHeaderActions])
 
-  useEffect(() => { fetchCollections() }, [])
-
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(''), 2500)
-  }
+  }, [])
 
-  const fetchCollections = async () => {
+  const fetchCollections = useCallback(async () => {
     try {
       const res = await api.get<CollectionSummary[]>('/collections')
       setCollections(res.data)
@@ -79,7 +78,9 @@ function Collections() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [showToast])
+
+  useEffect(() => { fetchCollections() }, [fetchCollections])
 
   const openCollection = async (id: string) => {
     setLoadingDetail(true)
@@ -155,9 +156,9 @@ function Collections() {
       {loading ? (
         <div className="loading">Loading...</div>
       ) : (
-        <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'flex-start' }}>
+        <div className="coll-row">
           {/* Sidebar — collection list */}
-          <div style={{ width: 280, flexShrink: 0 }}>
+          <div className="coll-block">
             {collections.length === 0 ? (
               <div className="empty-state">
                 <PhosphorIcon className="bi bi-folder-plus" style={{ fontSize: '2.5rem', color: '#94a3b8' }} />
@@ -165,7 +166,7 @@ function Collections() {
                 <button className="btn btn-primary" onClick={() => setShowCreate(true)}>Create your first</button>
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div className="coll-stack">
                 {collections.map(c => (
                   <div
                     key={c.id}
@@ -173,7 +174,7 @@ function Collections() {
                     style={{
                       padding: '0.75rem 1rem',
                       borderRadius: 10,
-                      border: `2px solid ${selected?.id === c.id ? '#126f78' : '#e2e8f0'}`,
+                      border: `2px solid ${selected?.id === c.id ? 'var(--color-accent, #126f78)' : '#e2e8f0'}`,
                       background: selected?.id === c.id ? '#fff5fb' : '#fff',
                       cursor: 'pointer',
                       display: 'flex',
@@ -182,18 +183,17 @@ function Collections() {
                       gap: '0.5rem',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
-                      <span style={{ fontSize: '1.2rem' }}>{c.emoji || '📁'}</span>
-                      <div style={{ minWidth: 0 }}>
-                        <p style={{ margin: 0, fontWeight: 600, fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</p>
-                        <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b' }}>{c.itemCount} prompt{c.itemCount !== 1 ? 's' : ''}</p>
+                    <div className="coll-row-2">
+                      <span className="coll-note">{c.emoji || '📁'}</span>
+                      <div className="coll-block-2">
+                        <p className="coll-text">{c.name}</p>
+                        <p className="coll-text-2">{c.itemCount} prompt{c.itemCount !== 1 ? 's' : ''}</p>
                       </div>
                     </div>
                     <button
-                      className="btn-icon-sm"
+                      className="btn-icon-sm coll-button"
                       onClick={(e) => { e.stopPropagation(); setDeleteTarget(c) }}
                       title="Delete collection"
-                      style={{ color: '#ef4444', flexShrink: 0 }}
                     >
                       <PhosphorIcon className="bi bi-trash" />
                     </button>
@@ -204,16 +204,16 @@ function Collections() {
           </div>
 
           {/* Main — collection detail */}
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="coll-block-3">
             {loadingDetail ? (
               <div className="loading">Loading...</div>
             ) : selected ? (
               <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                  <span style={{ fontSize: '1.8rem' }}>{selected.emoji}</span>
+                <div className="coll-row-3">
+                  <span className="coll-note-2">{selected.emoji}</span>
                   <div>
-                    <h3 style={{ margin: 0 }}>{selected.name}</h3>
-                    {selected.description && <p style={{ margin: 0, color: '#64748b', fontSize: '0.875rem' }}>{selected.description}</p>}
+                    <h3 className="coll-heading">{selected.name}</h3>
+                    {selected.description && <p className="coll-text-3">{selected.description}</p>}
                   </div>
                 </div>
 
@@ -228,11 +228,11 @@ function Collections() {
                       <div key={p.id} className="prompt-card">
                         <div className="prompt-card-header">
                           <h4 className="prompt-card-title">{p.name}</h4>
-                          <button className="btn-icon-sm" style={{ color: '#ef4444' }} onClick={() => handleRemovePrompt(p.id)} title="Remove from collection">
+                          <button className="btn-icon-sm coll-button-2" onClick={() => handleRemovePrompt(p.id)} title="Remove from collection">
                             <PhosphorIcon className="bi bi-x-circle" />
                           </button>
                         </div>
-                        <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                        <div className="coll-row-4">
                           {p.category && <span className="prompt-category">{p.category}</span>}
                           {p.difficulty && <span className={`difficulty-badge difficulty-${p.difficulty}`}>{p.difficulty.charAt(0).toUpperCase() + p.difficulty.slice(1)}</span>}
                         </div>
@@ -251,7 +251,7 @@ function Collections() {
                 )}
               </>
             ) : (
-              <div className="empty-state" style={{ marginTop: '3rem' }}>
+              <div className="empty-state coll-block-4">
                 <PhosphorIcon className="bi bi-collection" style={{ fontSize: '2.5rem', color: '#94a3b8' }} />
                 <p>Select a collection to view its prompts.</p>
               </div>
@@ -263,7 +263,7 @@ function Collections() {
       {/* Create collection modal */}
       {showCreate && (
         <div className="modal-overlay" onClick={() => setShowCreate(false)}>
-          <div className="modal-content" style={{ maxWidth: 420 }} onClick={e => e.stopPropagation()}>
+          <div className="modal-content coll-card" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <h2>New Collection</h2>
               <button className="modal-close" onClick={() => setShowCreate(false)} aria-label="Close"><PhosphorIcon className="bi bi-x" /></button>
@@ -271,12 +271,12 @@ function Collections() {
             <form onSubmit={handleCreate} className="modal-body">
               <div className="form-group">
                 <label>Emoji</label>
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                <div className="coll-row-5">
                   {EMOJI_OPTIONS.map(e => (
                     <button
                       key={e} type="button"
                       onClick={() => setNewEmoji(e)}
-                      style={{ fontSize: '1.3rem', padding: '0.25rem 0.4rem', borderRadius: 8, border: newEmoji === e ? '2px solid #126f78' : '2px solid #e2e8f0', background: newEmoji === e ? '#fff5fb' : '#fff', cursor: 'pointer' }}
+                      style={{ fontSize: '1.3rem', padding: '0.25rem 0.4rem', borderRadius: 8, border: newEmoji === e ? '2px solid var(--color-accent, #126f78)' : '2px solid #e2e8f0', background: newEmoji === e ? '#fff5fb' : '#fff', cursor: 'pointer' }}
                     >{e}</button>
                   ))}
                 </div>
@@ -289,11 +289,11 @@ function Collections() {
                 <label htmlFor="col-desc">Description</label>
                 <input id="col-desc" className="form-control" value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder="Optional description" />
               </div>
-              <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div className="form-group coll-row-6">
                 <input type="checkbox" id="col-public" checked={newPublic} onChange={e => setNewPublic(e.target.checked)} />
                 <label htmlFor="col-public" style={{ margin: 0 }}>Make public</label>
               </div>
-              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
+              <div className="coll-row-7">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>Cancel</button>
                 <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Creating...' : 'Create'}</button>
               </div>

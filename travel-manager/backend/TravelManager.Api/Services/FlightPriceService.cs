@@ -86,7 +86,7 @@ public class FlightPriceService
     private async Task<List<FlightPriceMonth>> GetMonthlyPricesAsync(string origin, string destination, string currency, string token)
     {
         using var client = _http.CreateClient();
-        var url = $"https://api.travelpayouts.com/v1/prices/monthly?origin={origin}&destination={destination}&currency={currency}&token={Uri.EscapeDataString(token)}";
+        var url = $"https://api.travelpayouts.com/v1/prices/monthly?origin={Uri.EscapeDataString(origin)}&destination={Uri.EscapeDataString(destination)}&currency={Uri.EscapeDataString(currency)}&token={Uri.EscapeDataString(token)}";
         var resp = await client.GetAsync(url);
         var body = await resp.Content.ReadAsStringAsync();
         if (!resp.IsSuccessStatusCode) return new();

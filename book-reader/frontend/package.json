@@ -11,13 +11,11 @@
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@react-oauth/google": "^0.13.4",
-    "@types/three": "^0.184.1",
     "axios": "^1.19.0",
-    "mermaid": "^11.16.0",
+    "mermaid": "^12.4.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.12.0",
-    "three": "^0.184.0"
+    "react-router-dom": "^7.12.0"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

@@ -1,0 +1,29 @@
+# Backend
+bin/
+obj/
+*.user
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+app-data/
+keys/
+
+# Databases, backups, keys
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.atbackup
+*.pem
+*.key
+
+# Frontend
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.local
+wwwroot/
+
+# Tests
+TestResults/

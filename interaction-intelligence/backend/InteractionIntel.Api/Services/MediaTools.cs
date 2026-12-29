@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 
 namespace InteractionIntel.Api.Services;
 
@@ -145,22 +143,7 @@ public class MediaTools
 
     private static async Task<(int Code, string Out, string Err)> RunAsync(string file, IEnumerable<string> args, TimeSpan timeout)
     {
-        var psi = new ProcessStartInfo(file)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        using var p = Process.Start(psi) ?? throw new InvalidOperationException($"Could not start {file}.");
-        var so = new StringBuilder(); var se = new StringBuilder();
-        var outTask = Task.Run(async () => { string? l; while ((l = await p.StandardOutput.ReadLineAsync()) != null) so.AppendLine(l); });
-        var errTask = Task.Run(async () => { string? l; while ((l = await p.StandardError.ReadLineAsync()) != null) se.AppendLine(l); });
-        using var cts = new CancellationTokenSource(timeout);
-        try { await p.WaitForExitAsync(cts.Token); }
-        catch (OperationCanceledException) { try { p.Kill(true); } catch { } return (-1, so.ToString(), "timed out"); }
-        await Task.WhenAll(outTask, errTask);
-        return (p.ExitCode, so.ToString(), se.ToString());
+        var r = await ProcessRunner.RunAsync(file, args, timeout);
+        return (r.ExitCode, r.StdOut, r.TimedOut ? "timed out" : r.StdErr);
     }
 }

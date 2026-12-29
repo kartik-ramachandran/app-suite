@@ -42,15 +42,17 @@ public class BedrockService : IAIService
     };
 
     public BedrockService(IConfiguration configuration, ILogger<BedrockService> logger)
+        : this(configuration["AWS:AccessKeyId"], configuration["AWS:SecretAccessKey"], configuration["AWS:Region"], configuration, logger)
+    {
+    }
+
+    /// <summary>A Bedrock provider for specific credentials (e.g. a user's own); model settings come from configuration.</summary>
+    public BedrockService(string? accessKey, string? secretKey, string? region, IConfiguration configuration, ILogger<BedrockService> logger)
     {
         _logger = logger;
-        
-        var accessKey = configuration["AWS:AccessKeyId"];
-        var secretKey = configuration["AWS:SecretAccessKey"];
-        var region = configuration["AWS:Region"] ?? "ap-southeast-2";
+        region = string.IsNullOrWhiteSpace(region) ? (configuration["AWS:Region"] ?? "ap-southeast-2") : region;
 
-        // Initialize configuration values first
-        _defaultModel = configuration["AWS:Bedrock:DefaultModel"] ?? "apac.anthropic.claude-3-5-sonnet-20240620-v1:0";
+        _defaultModel = AiModelDefaults.Bedrock(configuration);
         _codeGenerationModel = configuration["AWS:Bedrock:CodeGenerationModel"] ?? _defaultModel;
         _chatModel = configuration["AWS:Bedrock:ChatModel"] ?? _defaultModel;
         _maxTokens = configuration.GetValue<int>("AWS:Bedrock:MaxTokens", 8192);
@@ -60,7 +62,7 @@ public class BedrockService : IAIService
 
         if (string.IsNullOrEmpty(accessKey) || string.IsNullOrEmpty(secretKey))
         {
-            _logger.LogWarning("AWS Bedrock credentials not configured. Service will be unavailable.");
+            _logger.LogInformation("AWS Bedrock credentials not configured. Service will be unavailable.");
             _bedrockClient = null!;
             _supportedModels = new List<string>();
             return;
@@ -70,10 +72,13 @@ public class BedrockService : IAIService
         var regionEndpoint = Amazon.RegionEndpoint.GetBySystemName(region);
         _bedrockClient = new AmazonBedrockRuntimeClient(credentials, regionEndpoint);
 
-        _logger.LogInformation($"AWS Bedrock service initialized with model: {_defaultModel}");
+        _logger.LogDebug("AWS Bedrock service initialized with model: {Model}", _defaultModel);
     }
 
-    private async Task<string> InvokeClaudeAsync(string systemPrompt, string userPrompt, string? modelOverride = null)
+    private async Task<string> InvokeClaudeAsync(string systemPrompt, string userPrompt, CancellationToken ct, string? modelOverride = null)
+        => (await InvokeClaudeWithUsageAsync(systemPrompt, userPrompt, modelOverride, ct)).Text;
+
+    private async Task<(string Text, int Tokens)> InvokeClaudeWithUsageAsync(string systemPrompt, string userPrompt, string? modelOverride, CancellationToken ct)
     {
         var model = modelOverride ?? _defaultModel;
         
@@ -101,18 +106,11 @@ public class BedrockService : IAIService
 
         try
         {
-            var response = await _bedrockClient.InvokeModelAsync(request);
-            
+            var response = await _bedrockClient.InvokeModelAsync(request, ct);
             using var reader = new StreamReader(response.Body);
-            var responseBody = await reader.ReadToEndAsync();
-            
-            var jsonResponse = JsonDocument.Parse(responseBody);
-            var content = jsonResponse.RootElement
-                .GetProperty("content")[0]
-                .GetProperty("text")
-                .GetString();
-
-            return content ?? string.Empty;
+            var responseBody = await reader.ReadToEndAsync(ct);
+            using var jsonResponse = JsonDocument.Parse(responseBody);
+            return (ReadText(jsonResponse.RootElement), ReadUsage(jsonResponse.RootElement));
         }
         catch (Exception ex)
         {
@@ -168,7 +166,7 @@ public class BedrockService : IAIService
         }
     }
 
-    public async Task<PromptTestResponse> TestPromptAsync(PromptTestRequest request)
+    public async Task<PromptTestResponse> TestPromptAsync(PromptTestRequest request, CancellationToken ct = default)
     {
         try
         {
@@ -184,13 +182,14 @@ public class BedrockService : IAIService
                 userPrompt = contextText + "\n\n---\n\n" + userPrompt;
             }
 
-            var result = await InvokeClaudeAsync(systemPrompt, userPrompt);
+            var model = request.Model is { } requested && SupportedModels.Contains(requested) ? requested : _defaultModel;
+            var (result, tokens) = await InvokeClaudeWithUsageAsync(systemPrompt, userPrompt, model, ct);
 
             return new PromptTestResponse
             {
                 Result = result,
-                Model = _defaultModel,
-                TokensUsed = 0
+                Model = model,
+                TokensUsed = tokens
             };
         }
         catch (Exception ex)
@@ -200,7 +199,7 @@ public class BedrockService : IAIService
         }
     }
 
-    public async Task<GoalSuggestionsResult> GenerateGoalSuggestionsAsync(string intent, string mode = "intent")
+    public async Task<GoalSuggestionsResult> GenerateGoalSuggestionsAsync(string intent, string mode = "intent", CancellationToken ct = default)
     {
         try
         {
@@ -233,8 +232,8 @@ public class BedrockService : IAIService
                     ? "Generate 20 intent statements (what should this AI prompt DO?) and suggest the best style."
                     : "Generate 20 goal statements (what outcomes should this prompt ACHIEVE?) and suggest the best style.");
 
-            var result = await InvokeClaudeAsync(systemPrompt, userPrompt);
-            var json = ExtractJson(result);
+            var result = await InvokeClaudeAsync(systemPrompt, userPrompt, ct);
+            var json = LlmJson.ExtractJsonBlock(result);
             var parsed = JsonSerializer.Deserialize<JsonElement>(json);
             var goals = parsed.GetProperty("goals").Deserialize<List<string>>() ?? new List<string>();
             var suggestedStyle = parsed.TryGetProperty("suggestedStyle", out var styleEl)
@@ -250,7 +249,7 @@ public class BedrockService : IAIService
         }
     }
 
-    public async Task<string> GeneratePromptFromGoalsAsync(string intent, List<string> selectedGoals, string? additionalContext)
+    public async Task<string> GeneratePromptFromGoalsAsync(string intent, List<string> selectedGoals, string? additionalContext, CancellationToken ct = default)
     {
         try
         {
@@ -269,7 +268,7 @@ public class BedrockService : IAIService
                 $"The prompt must accomplish these selected goals:\n{goalsText}{contextPart}\n\n" +
                 $"Generate a detailed prompt that addresses the intent and all selected objectives.";
 
-            return await InvokeClaudeAsync(systemPrompt, userPrompt);
+            return await InvokeClaudeAsync(systemPrompt, userPrompt, ct);
         }
         catch (Exception ex)
         {
@@ -278,7 +277,7 @@ public class BedrockService : IAIService
         }
     }
 
-    public async Task<List<string>> GenerateRefinementSuggestionsAsync(string currentPrompt)
+    public async Task<List<string>> GenerateRefinementSuggestionsAsync(string currentPrompt, CancellationToken ct = default)
     {
         try
         {
@@ -298,7 +297,7 @@ public class BedrockService : IAIService
                 $"- Include examples of desired output format\n\n" +
                 $"Make each refinement specific, actionable, and focused on a single improvement.";
 
-            var result = await InvokeClaudeAsync(systemPrompt, userPrompt);
+            var result = await InvokeClaudeAsync(systemPrompt, userPrompt, ct);
             var refinements = JsonSerializer.Deserialize<List<string>>(result) ?? new List<string>();
 
             return refinements;
@@ -310,7 +309,7 @@ public class BedrockService : IAIService
         }
     }
 
-    public async Task<string> RefinePromptAsync(string currentPrompt, List<string> selectedRefinements, string? additionalContext)
+    public async Task<string> RefinePromptAsync(string currentPrompt, List<string> selectedRefinements, string? additionalContext, CancellationToken ct = default)
     {
         try
         {
@@ -329,7 +328,7 @@ public class BedrockService : IAIService
                 $"Apply these refinements:\n{refinementsText}{contextPart}\n\n" +
                 $"Generate the refined prompt that incorporates all selected improvements.";
 
-            return await InvokeClaudeAsync(systemPrompt, userPrompt);
+            return await InvokeClaudeAsync(systemPrompt, userPrompt, ct);
         }
         catch (Exception ex)
         {
@@ -347,7 +346,7 @@ public class BedrockService : IAIService
         return StyleDescriptions[style.ToLower()];
     }
 
-    public async Task<List<string>> GenerateGoalSuggestionsWithPersonaAsync(string intent, string style, string category, string? personaPrompt)
+    public async Task<List<string>> GenerateGoalSuggestionsWithPersonaAsync(string intent, string style, string category, string? personaPrompt, CancellationToken ct = default)
     {
         try
         {
@@ -358,7 +357,7 @@ public class BedrockService : IAIService
 
             var userPrompt = $"User's Intent: {intent}\n\nGenerate 20 different goal/objective suggestions.";
 
-            var result = await InvokeClaudeAsync(systemPrompt, userPrompt);
+            var result = await InvokeClaudeAsync(systemPrompt, userPrompt, ct);
             return JsonSerializer.Deserialize<List<string>>(result) ?? new List<string>();
         }
         catch (Exception ex)
@@ -368,7 +367,7 @@ public class BedrockService : IAIService
         }
     }
 
-    public async Task<string> GeneratePromptWithPersonaAsync(string intent, List<string> selectedGoals, string? additionalContext, string? personaPrompt)
+    public async Task<string> GeneratePromptWithPersonaAsync(string intent, List<string> selectedGoals, string? additionalContext, string? personaPrompt, CancellationToken ct = default)
     {
         try
         {
@@ -389,7 +388,7 @@ public class BedrockService : IAIService
                 $"The prompt must accomplish these selected goals:\n{goalsText}{contextPart}{personaContext}\n\n" +
                 $"Generate a detailed prompt that addresses the intent and all selected objectives, taking the persona into account.";
 
-            return await InvokeClaudeAsync(systemPrompt, userPrompt);
+            return await InvokeClaudeAsync(systemPrompt, userPrompt, ct);
         }
         catch (Exception ex)
         {
@@ -398,7 +397,7 @@ public class BedrockService : IAIService
         }
     }
 
-    public async Task<string> QuickRefineAsync(string currentPrompt, string refinementInstruction)
+    public async Task<string> QuickRefineAsync(string currentPrompt, string refinementInstruction, CancellationToken ct = default)
     {
         try
         {
@@ -412,7 +411,7 @@ public class BedrockService : IAIService
                 $"Refinement Instructions: {refinementInstruction}\n\n" +
                 $"Apply this refinement to the prompt while maintaining its core purpose.";
 
-            return await InvokeClaudeAsync(systemPrompt, userPrompt);
+            return await InvokeClaudeAsync(systemPrompt, userPrompt, ct);
         }
         catch (Exception ex)
         {
@@ -421,7 +420,7 @@ public class BedrockService : IAIService
         }
     }
 
-    public async Task<string> GeneratePersonaAsync(string description)
+    public async Task<string> GeneratePersonaAsync(string description, CancellationToken ct = default)
     {
         try
         {
@@ -437,7 +436,7 @@ public class BedrockService : IAIService
                 "expertise (comma-separated skills), constraints (what the persona should NOT do), " +
                 "icon (single relevant emoji), category (e.g. Development, Writing, Marketing, Support, Education)";
 
-            return await InvokeClaudeAsync(systemPrompt, userPrompt);
+            return await InvokeClaudeAsync(systemPrompt, userPrompt, ct);
         }
         catch (Exception ex)
         {
@@ -446,17 +445,17 @@ public class BedrockService : IAIService
         }
     }
 
-    public Task<string> DescribeScreenAsync(string base64Image)
+    public Task<string> DescribeScreenAsync(string base64Image, CancellationToken ct = default)
         => Task.FromResult(string.Empty);
 
     // Audio transcription - not supported by Bedrock, fallback to OpenAI or return error
-    public Task<string> TranscribeAudioAsync(Stream audioStream, string fileName)
+    public Task<string> TranscribeAudioAsync(Stream audioStream, string fileName, CancellationToken ct = default)
     {
         _logger.LogWarning("Audio transcription is not supported by AWS Bedrock. Please use OpenAI or another provider.");
         throw new NotSupportedException("Audio transcription is not supported by AWS Bedrock.");
     }
 
-    public async Task<string> RefineTranscriptionToIntentAsync(string rawTranscription)
+    public async Task<string> RefineTranscriptionToIntentAsync(string rawTranscription, CancellationToken ct = default)
     {
         try
         {
@@ -466,7 +465,7 @@ public class BedrockService : IAIService
 
             var userPrompt = $"Clean up this spoken intent into a clear prompt description:\n\n{rawTranscription}";
 
-            return await InvokeClaudeAsync(systemPrompt, userPrompt);
+            return await InvokeClaudeAsync(systemPrompt, userPrompt, ct);
         }
         catch (Exception ex)
         {
@@ -476,7 +475,7 @@ public class BedrockService : IAIService
     }
 
     // Content moderation - not directly supported by Bedrock, return safe result
-    public Task<ContentModerationResult> ModerateContentAsync(string content)
+    public Task<ContentModerationResult> ModerateContentAsync(string content, CancellationToken ct = default)
     {
         _logger.LogWarning("Content moderation is not natively supported by AWS Bedrock. Returning safe result.");
         // Return safe by default - consider implementing custom moderation logic or using separate service
@@ -494,7 +493,7 @@ public class BedrockService : IAIService
         string userInput,
         List<AgentToolDefinition> tools,
         Func<AgentToolCall, Task<string>> toolExecutor,
-        Action<AgentRunStep>? onStep = null,
+        Func<AgentRunStep, Task>? onStep = null,
         int maxIterations = 5,
         string? modelOverride = null,
         CancellationToken ct = default)
@@ -573,7 +572,7 @@ public class BedrockService : IAIService
 
                     var callStep = new AgentRunStep("tool_call", toolInput, ToolName: toolName, ToolInput: toolInput);
                     steps.Add(callStep);
-                    onStep?.Invoke(callStep);
+                    if (onStep != null) await onStep(callStep);
 
                     string toolOutput;
                     try { toolOutput = await toolExecutor(new AgentToolCall(toolId, toolName, toolInput)); }
@@ -581,7 +580,7 @@ public class BedrockService : IAIService
 
                     var resultStep = new AgentRunStep("tool_result", toolOutput, ToolName: toolName, ToolOutput: toolOutput);
                     steps.Add(resultStep);
-                    onStep?.Invoke(resultStep);
+                    if (onStep != null) await onStep(resultStep);
 
                     toolResults.Add(new { type = "tool_result", tool_use_id = toolId, content = toolOutput });
                 }
@@ -598,30 +597,108 @@ public class BedrockService : IAIService
 
             var outStep = new AgentRunStep("output", finalText);
             steps.Add(outStep);
-            onStep?.Invoke(outStep);
+            if (onStep != null) await onStep(outStep);
             return new AgentLoopResult(finalText, steps, totalTokens, iteration);
         }
 
         var maxStep = new AgentRunStep("output", "Maximum iterations reached.");
         steps.Add(maxStep);
-        onStep?.Invoke(maxStep);
+        if (onStep != null) await onStep(maxStep);
         return new AgentLoopResult(maxStep.Content, steps, totalTokens, maxIterations);
     }
 
-    /// <summary>
-    /// Strips markdown code fences (```json ... ``` or ``` ... ```) that Claude
-    /// sometimes adds despite being told not to, so JSON parsing doesn't fail.
-    /// </summary>
-    private static string ExtractJson(string raw)
-    {
-        var text = raw.Trim();
-        // Remove ```json ... ``` or ``` ... ```
-        if (text.StartsWith("```"))
+    // ── Multimodal chat (Anthropic Messages API) ───────────────────────────
+
+    // Claude 3+ models on Bedrock read images.
+    public bool SupportsVision => IsAvailable;
+
+    private string ChatBody(IReadOnlyList<AiMessage> messages, AiChatOptions? options) =>
+        JsonSerializer.Serialize(new
         {
-            var firstNewline = text.IndexOf('\n');
-            if (firstNewline >= 0) text = text[(firstNewline + 1)..];
-            if (text.EndsWith("```")) text = text[..^3].TrimEnd();
+            anthropic_version = "bedrock-2023-05-31",
+            max_tokens = options?.MaxOutputTokens ?? _maxTokens,
+            temperature = _temperature,
+            system = string.Join("\n\n", messages.Where(m => m.Role == "system").Select(m => m.Text)),
+            messages = AnthropicMessages(messages),
+        });
+
+    /// <summary>Anthropic wants strictly alternating user/assistant turns starting with user; adjacent same-role turns are merged.</summary>
+    internal static List<object> AnthropicMessages(IReadOnlyList<AiMessage> messages)
+    {
+        var turns = new List<(string Role, List<object> Content)>();
+        foreach (var m in messages.Where(m => m.Role != "system"))
+        {
+            var role = m.Role == "assistant" ? "assistant" : "user";
+            var blocks = m.Parts.Select(p => p.IsImage
+                ? (object)new { type = "image", source = new { type = "base64", media_type = p.MediaType ?? "image/jpeg", data = Convert.ToBase64String(p.Data!) } }
+                : new { type = "text", text = p.Text ?? string.Empty }).ToList();
+            if (turns.Count > 0 && turns[^1].Role == role) turns[^1].Content.AddRange(blocks);
+            else turns.Add((role, blocks));
         }
-        return text.Trim();
+        if (turns.Count == 0 || turns[0].Role != "user") turns.Insert(0, ("user", new List<object> { new { type = "text", text = "(start)" } }));
+        return turns.Select(t => (object)new { role = t.Role, content = t.Content }).ToList();
+    }
+
+    public async Task<AiChatResult> CompleteChatAsync(IReadOnlyList<AiMessage> messages, AiChatOptions? options = null, CancellationToken ct = default)
+    {
+        if (!IsAvailable) throw new InvalidOperationException("Bedrock service is not available");
+        var model = options?.Model ?? _defaultModel;
+        var response = await _bedrockClient.InvokeModelAsync(new InvokeModelRequest
+        {
+            ModelId = model,
+            Body = new MemoryStream(Encoding.UTF8.GetBytes(ChatBody(messages, options))),
+            ContentType = "application/json",
+            Accept = "application/json",
+        }, ct);
+        using var reader = new StreamReader(response.Body);
+        using var doc = JsonDocument.Parse(await reader.ReadToEndAsync(ct));
+        return new AiChatResult(ReadText(doc.RootElement), ProviderName, model, ReadUsage(doc.RootElement));
+    }
+
+    public async IAsyncEnumerable<string> StreamChatAsync(IReadOnlyList<AiMessage> messages, AiChatOptions? options = null, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        if (!IsAvailable) throw new InvalidOperationException("Bedrock service is not available");
+        var response = await _bedrockClient.InvokeModelWithResponseStreamAsync(new InvokeModelWithResponseStreamRequest
+        {
+            ModelId = options?.Model ?? _defaultModel,
+            Body = new MemoryStream(Encoding.UTF8.GetBytes(ChatBody(messages, options))),
+            ContentType = "application/json",
+            Accept = "application/json",
+        }, ct);
+        foreach (var chunk in ReadStream(response))
+        {
+            ct.ThrowIfCancellationRequested();
+            yield return chunk;
+        }
+    }
+
+    private static IEnumerable<string> ReadStream(InvokeModelWithResponseStreamResponse response)
+    {
+        foreach (var evt in response.Body)
+        {
+            if (evt is not PayloadPart payload) continue;
+            using var doc = JsonDocument.Parse(Encoding.UTF8.GetString(payload.Bytes.ToArray()));
+            var root = doc.RootElement;
+            if (root.TryGetProperty("type", out var typeEl) && typeEl.GetString() == "content_block_delta"
+                && root.TryGetProperty("delta", out var delta) && delta.TryGetProperty("text", out var textEl)
+                && textEl.GetString() is { Length: > 0 } chunk)
+                yield return chunk;
+        }
+    }
+
+    private static string ReadText(JsonElement root) =>
+        root.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.Array
+            ? string.Concat(content.EnumerateArray()
+                .Where(b => b.TryGetProperty("type", out var t) && t.GetString() == "text")
+                .Select(b => b.GetProperty("text").GetString()))
+            : string.Empty;
+
+    private static int ReadUsage(JsonElement root)
+    {
+        if (!root.TryGetProperty("usage", out var usage)) return 0;
+        var total = 0;
+        if (usage.TryGetProperty("input_tokens", out var i) && i.TryGetInt32(out var iv)) total += iv;
+        if (usage.TryGetProperty("output_tokens", out var o) && o.TryGetInt32(out var ov)) total += ov;
+        return total;
     }
 }

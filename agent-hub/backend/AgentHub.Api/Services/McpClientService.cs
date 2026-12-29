@@ -154,7 +154,16 @@ public class McpClientService
         };
         if (headers.Count > 0) options.AdditionalHeaders = headers;
 
-        var transport = new HttpClientTransport(options, _loggerFactory);
+        // The endpoint is user-supplied: connect through the guarded handler so it
+        // cannot reach loopback, the LAN or cloud metadata. No overall timeout —
+        // MCP streams are long-lived; the transport applies its own.
+        if (!Security.OutboundHttp.TryValidateUrl(connection.RemoteUrl, out _, out var urlError))
+            throw new InvalidOperationException(urlError);
+        var http = new HttpClient(Security.OutboundHttp.CreateHandler(Security.OutboundHttp.AllowPrivateNetwork))
+        {
+            Timeout = Timeout.InfiniteTimeSpan,
+        };
+        var transport = new HttpClientTransport(options, http, _loggerFactory, ownsHttpClient: true);
         return await McpClient.CreateAsync(transport, loggerFactory: _loggerFactory, cancellationToken: ct);
     }
 

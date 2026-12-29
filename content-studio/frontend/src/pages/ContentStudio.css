@@ -1,0 +1,242 @@
+/* ContentStudio.tsx */
+
+.cstudio-grid {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  height: calc(100vh - 56px);
+}
+
+.cstudio-stack {
+  padding: 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.cstudio-heading {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+
+.cstudio-text {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin: 0;
+}
+
+.cstudio-card {
+  padding: 20px 24px;
+}
+
+.cstudio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.cstudio-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 1px;
+}
+
+.cstudio-row-2 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.cstudio-field {
+  flex: 1;
+  font-size: 14px;
+}
+
+.cstudio-button {
+  white-space: nowrap;
+}
+
+.cstudio-icon {
+  margin-right: 6px;
+}
+
+.cstudio-row-3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--primary);
+  font-size: 13px;
+}
+
+.cstudio-block {
+  width: 14px;
+  height: 14px;
+}
+
+.cstudio-note {
+  color: #ef4444;
+  font-size: 13px;
+  padding: 10px 14px;
+  background: #ef444410;
+  border-radius: 8px;
+  border: 1px solid #ef444330;
+}
+
+.cstudio-card-2 {
+  padding: 20px 24px;
+  flex: 1;
+}
+
+.cstudio-row-4 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.cstudio-heading-2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cstudio-note-2 {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.cstudio-button-2 {
+  font-size: 13px;
+}
+
+.cstudio-icon-2 {
+  margin-right: 4px;
+}
+
+.cstudio-note-3 {
+  background: var(--bg-secondary);
+  padding: 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  max-height: 500px;
+  overflow-y: auto;
+}
+
+.cstudio-note-4 {
+  font-size: 12px;
+  color: var(--primary);
+  margin-left: 10px;
+}
+
+.cstudio-row-5 {
+  display: flex;
+  gap: 8px;
+}
+
+.cstudio-row-6 {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.cstudio-note-5 {
+  background: var(--bg-secondary);
+  padding: 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  max-height: 560px;
+  overflow-y: auto;
+}
+
+.cstudio-note-6 {
+  animation: pulse 1s infinite;
+}
+
+.cstudio-stack-2 {
+  border-left: 1px solid var(--border);
+  background: var(--card-bg);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.cstudio-block-2 {
+  padding: 16px 16px 10px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.cstudio-heading-3 {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 1px;
+  margin: 0;
+}
+
+.cstudio-stack-3 {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.cstudio-icon-3 {
+  font-size: 32px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.cstudio-text-2 {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.cstudio-stack-4 {
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 4px;
+}
+
+.cstudio-text-3 {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cstudio-row-7 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cstudio-note-7 {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.cstudio-button-3 {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+}

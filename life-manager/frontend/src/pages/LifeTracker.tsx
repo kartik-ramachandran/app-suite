@@ -1,10 +1,11 @@
-﻿import PhosphorIcon from '../components/PhosphorIcon'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import PhosphorIcon from '../components/PhosphorIcon'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import type { StageLabel } from '../gamefield/SnapField'
 import { consumeCosmosHandoff } from '../utils/cosmosHandoff'
-import { RadialAreaChart, GoalBubbleChart, RelationshipNetwork, AREA_COLORS } from './LifeCharts'
+import { RadialAreaChart, GoalBubbleChart, RelationshipNetwork } from './LifeCharts'
+import { AREA_COLORS } from '../data/lifeAreas'
 import LifeBalanceWheel from '../components/LifeBalanceWheel'
 import UpcomingDates from '../components/UpcomingDates'
 import LifeVoiceRecorder from '../components/LifeVoiceRecorder'
@@ -34,6 +35,8 @@ import {
   updateLifeRelationship,
 } from '../services/api'
 import './LifeTracker.css'
+import { responseField, responseText } from '../utils/errors'
+import { formatFileSize } from '../utils/format'
 
 interface LifeCheckIn {
   id: number
@@ -162,12 +165,6 @@ interface LifeSummary {
 const today = () => new Date().toISOString().slice(0, 10)
 const toDateInput = (value?: string | null) => value ? new Date(value).toISOString().slice(0, 10) : ''
 
-function formatFileSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
 const emptySummary: LifeSummary = {
   checkIns: [],
   goals: [],
@@ -261,7 +258,9 @@ export default function LifeTracker() {
   })
 
   const [tab, setTab] = useState<LifeTab>('today')
+
   // Bumped when the voice agent files an entry, so the recorder's list reloads.
+
   const [journalKey, setJournalKey] = useState(0)
   const [goal, setGoal] = useState({ title: '', area: 'Health', targetDate: '', progress: 20, notes: '' })
   const [goalStatus, setGoalStatus] = useState<'active' | 'paused' | 'done'>('active')
@@ -304,7 +303,7 @@ export default function LifeTracker() {
     }))
   }, [])
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
@@ -327,16 +326,16 @@ export default function LifeTracker() {
           notes: todayCheckIn.notes ?? '',
         })
       }
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? 'Life tracker could not load.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? 'Life tracker could not load.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [range])
 
   useEffect(() => {
     load()
-  }, [range])
+  }, [load])
 
   const latest = summary.checkIns[summary.checkIns.length - 1]
   const trends = useMemo(() => buildTrends(summary.checkIns), [summary.checkIns])
@@ -348,8 +347,8 @@ export default function LifeTracker() {
     try {
       await saveLifeCheckIn({ ...checkIn, date: new Date(checkIn.date).toISOString() })
       await load()
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? 'Check-in could not be saved.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? 'Check-in could not be saved.')
     } finally {
       setSaving(false)
     }
@@ -359,8 +358,8 @@ export default function LifeTracker() {
     try {
       await markLifeRelationshipContacted(id)
       await load()
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? 'Could not update contact date.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? 'Could not update contact date.')
     }
   }
 
@@ -370,8 +369,8 @@ export default function LifeTracker() {
     try {
       const res = await getLifeWeeklySummary(Math.min(range, 31))
       setWeeklySummary(res.data?.summary ?? '')
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? 'Weekly summary could not be generated.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? 'Weekly summary could not be generated.')
     } finally {
       setWeeklyLoading(false)
     }
@@ -394,8 +393,8 @@ export default function LifeTracker() {
       else await createLifeGoal(payload)
       resetGoalForm()
       await load()
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? e.response?.data ?? 'Goal could not be saved.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? responseText(e) ?? 'Goal could not be saved.')
     } finally {
       setSaving(false)
     }
@@ -444,8 +443,8 @@ export default function LifeTracker() {
       else await createLifeDecision(payload)
       resetDecisionForm()
       await load()
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? e.response?.data ?? 'Decision could not be saved.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? responseText(e) ?? 'Decision could not be saved.')
     } finally {
       setSaving(false)
     }
@@ -480,8 +479,8 @@ export default function LifeTracker() {
       else await saveLifeRelationship(payload)
       resetRelationshipForm()
       await load()
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? e.response?.data ?? 'Relationship could not be saved.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? responseText(e) ?? 'Relationship could not be saved.')
     } finally {
       setSaving(false)
     }
@@ -515,8 +514,8 @@ export default function LifeTracker() {
       setEvidenceNotes('')
       if (evidenceInputRef.current) evidenceInputRef.current.value = ''
       await load()
-    } catch (e: any) {
-      setError(e.response?.data ?? e.response?.data?.message ?? 'Evidence upload failed.')
+    } catch (e) {
+      setError(responseText(e) ?? responseField(e, 'message') ?? 'Evidence upload failed.')
     } finally {
       setUploadingEvidence(false)
     }
@@ -528,8 +527,8 @@ export default function LifeTracker() {
     try {
       const res = await getLifeEvidence(file.id)
       setSelectedEvidence(res.data)
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? e.response?.data ?? 'Evidence could not be opened.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? responseText(e) ?? 'Evidence could not be opened.')
     } finally {
       setEvidenceLoadingId(null)
     }
@@ -548,8 +547,8 @@ export default function LifeTracker() {
       link.click()
       link.remove()
       URL.revokeObjectURL(url)
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? 'Evidence could not be downloaded.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? 'Evidence could not be downloaded.')
     } finally {
       setEvidenceLoadingId(null)
     }
@@ -563,8 +562,8 @@ export default function LifeTracker() {
       await saveLifeCloudLink(cloudLink)
       setCloudLink({ provider: 'Google Drive', displayName: '', url: '', notes: '' })
       await load()
-    } catch (e: any) {
-      setError(e.response?.data ?? e.response?.data?.message ?? 'Cloud link could not be saved.')
+    } catch (e) {
+      setError(responseText(e) ?? responseField(e, 'message') ?? 'Cloud link could not be saved.')
     } finally {
       setSaving(false)
     }
@@ -576,8 +575,8 @@ export default function LifeTracker() {
     try {
       await syncLifeCloudLink(id)
       await load()
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? e.response?.data ?? 'Cloud source could not be synced.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? responseText(e) ?? 'Cloud source could not be synced.')
     } finally {
       setSyncingCloudId(null)
     }
@@ -592,8 +591,8 @@ export default function LifeTracker() {
     try {
       const res = await askLifeCoach(trimmed)
       setCoachMessages(prev => [...prev, { role: 'coach', content: res.data.answer }])
-    } catch (e: any) {
-      setCoachMessages(prev => [...prev, { role: 'coach', content: e.response?.data?.message ?? 'I could not answer that yet. Try again after adding a little more context.' }])
+    } catch (e) {
+      setCoachMessages(prev => [...prev, { role: 'coach', content: responseField(e, 'message') ?? 'I could not answer that yet. Try again after adding a little more context.' }])
     } finally {
       setCoachLoading(false)
     }

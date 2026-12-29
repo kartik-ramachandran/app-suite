@@ -1,6 +1,6 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import { compressImage } from '../utils/imageCompress'
@@ -14,7 +14,7 @@ const STYLES = ['Modern', 'Scandinavian', 'Minimalist', 'Boho', 'Industrial', 'M
 export default function RoomRedesign() {
   const { setBreadcrumbs } = useLayoutControls()
   const { stageProps } = useFieldView('room-redesign')
-  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Room Redesign' }]); return () => setBreadcrumbs([]) }, [])
+  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Room Redesign' }]); return () => setBreadcrumbs([]) }, [setBreadcrumbs])
 
   const [style, setStyle] = useState('Modern')
   const [budget, setBudget] = useState('')

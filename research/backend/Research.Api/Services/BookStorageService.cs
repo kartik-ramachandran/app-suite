@@ -14,31 +14,23 @@ namespace Research.Api.Services;
 ///     is written once and read sequentially. Blob storage is roughly two
 ///     orders of magnitude cheaper for the same bytes.
 ///
-///  2. Durability. The previous version wrote uploads to local disk under
-///     ContentRootPath. On Azure Container Apps that filesystem is ephemeral:
-///     every deploy, scale event, or restart wipes it. Books would have
-///     silently disappeared from users' libraries in production while working
-///     perfectly on a developer machine.
+///  2. Durability. Without blob storage, files go under the data directory
+///     (<see cref="DataPaths"/>), which is the persisted volume in the Docker
+///     image, not the content root, which is lost with the container.
 ///
 /// The database keeps only what it is good at: rows to list, search and
-/// order — title, status, progress, the cast — plus pointers to the blobs.
-///
-/// With no connection string configured this falls back to local disk so a
-/// developer machine needs no cloud account. The fallback logs a warning,
-/// because silently using ephemeral storage in production is the exact bug
-/// this class exists to fix.
+/// order — title, status, progress, the cast — plus pointers to the files.
 /// </summary>
 public class BookStorageService
 {
     private readonly BlobContainerClient? _container;
     private readonly string _localRoot;
-    private readonly bool _misconfigured;
     private readonly ILogger<BookStorageService> _logger;
 
     public BookStorageService(IConfiguration cfg, IWebHostEnvironment env, ILogger<BookStorageService> logger)
     {
         _logger = logger;
-        _localRoot = Path.Combine(AppData.Root(env), "uploads", "books");
+        _localRoot = Path.Combine(DataPaths.DataDirectory(cfg, env), "uploads", "books");
 
         var connectionString = cfg["BookStorage:ConnectionString"];
         var containerName = cfg["BookStorage:Container"] ?? "books";
@@ -60,44 +52,11 @@ public class BookStorageService
         }
         else
         {
-            // In production, local disk means data loss: the container
-            // filesystem is wiped on every deploy, restart and scale event, so
-            // books would disappear from users' libraries with no error raised
-            // anywhere.
-            //
-            // This does NOT throw at startup — that would take the whole app
-            // down over one module. Instead the book reader refuses uploads
-            // (see IsAvailable) so the failure is visible and contained, and
-            // the other 30-odd modules keep working.
-            _misconfigured = env.IsProduction();
-
-            if (_misconfigured)
-            {
-                _logger.LogError(
-                    "BookStorage:ConnectionString is not configured. The book reader is DISABLED in this " +
-                    "environment because the container filesystem is ephemeral and uploaded books would be " +
-                    "lost on the next deploy. Set BookStorage:ConnectionString to an Azure Blob connection string.");
-            }
-            else
-            {
-                _logger.LogWarning(
-                    "BookStorage:ConnectionString is not set — book files will be written to local disk. " +
-                    "Fine for development; on a container host this storage is ephemeral.");
-            }
+            _logger.LogInformation("Book files are stored on disk in {Directory}", _localRoot);
         }
     }
 
     public bool UsingBlobStorage => _container is not null;
-
-    /// <summary>
-    /// Whether the book reader can safely accept uploads. False only when
-    /// production has no blob storage configured — in that state accepting a
-    /// book would be promising to keep something we are about to lose.
-    /// </summary>
-    public bool IsAvailable => !_misconfigured;
-
-    public string UnavailableReason =>
-        "Book storage isn't configured on this server yet. Uploads are turned off so nothing is lost.";
 
     // ── Write ─────────────────────────────────────────────────────────────────
 

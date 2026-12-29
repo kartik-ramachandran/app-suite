@@ -13,6 +13,7 @@ import CustomSelect from './CustomSelect'
 import { AgentStage, useFieldView, bubble } from '../gamefield'
 import type { FieldModel } from '../gamefield'
 import './MeetingsPanel.css'
+import api from '../services/api'
 
 export interface CaptureSource {
   key: string
@@ -72,9 +73,6 @@ const POLL_LIVE_MS = 5000
 const POLL_IDLE_MS = 60000
 
 export interface MeetingsPanelProps {
-  /** Base API URL, so this matches however the host page talks to the server. */
-  api: string
-  authHeaders: () => Record<string, string>
   /** Open a finished meeting's analysis in the host page. */
   onOpenSession: (interactionSessionId: string) => void
   /**
@@ -84,7 +82,7 @@ export interface MeetingsPanelProps {
   variant?: 'sidebar' | 'page'
 }
 
-export default function MeetingsPanel({ api, authHeaders, onOpenSession, variant = 'sidebar' }: MeetingsPanelProps) {
+export default function MeetingsPanel({ onOpenSession, variant = 'sidebar' }: MeetingsPanelProps) {
   const [sources, setSources] = useState<CaptureSource[]>([])
   const [upcoming, setUpcoming] = useState<UpcomingMeeting[]>([])
   const [sessions, setSessions] = useState<MeetingSession[]>([])
@@ -97,10 +95,9 @@ export default function MeetingsPanel({ api, authHeaders, onOpenSession, variant
   const [showHelp, setShowHelp] = useState(false)
 
   const get = useCallback(async (path: string) => {
-    const res = await fetch(`${api}/api/meetings${path}`, { headers: authHeaders() })
-    if (!res.ok) throw new Error(String(res.status))
-    return res.json()
-  }, [api, authHeaders])
+    const res = await api.get(`/meetings${path}`)
+    return res.data
+  }, [])
 
   const load = useCallback(async () => {
     try {
@@ -135,14 +132,13 @@ export default function MeetingsPanel({ api, authHeaders, onOpenSession, variant
   }, [live.length, load])
 
   const post = async (path: string, body?: unknown) => {
-    const res = await fetch(`${api}/api/meetings${path}`, {
-      method: 'POST',
-      headers: { ...authHeaders(), 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(data?.error || 'That did not work.')
-    return data
+    try {
+      const res = await api.post(`/meetings${path}`, body)
+      return res.data ?? {}
+    } catch (err) {
+      const data = (err as { response?: { data?: { error?: string } } })?.response?.data
+      throw new Error(data?.error || 'That did not work.')
+    }
   }
 
   const arm = async (meeting: UpcomingMeeting) => {

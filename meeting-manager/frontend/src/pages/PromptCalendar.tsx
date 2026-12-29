@@ -1,10 +1,12 @@
 import PhosphorIcon from '../components/PhosphorIcon'
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import AvatarPanel from '../components/AvatarPanel'
 import api from '../services/api'
 import '../App.css'
+import { responseField } from '../utils/errors'
+import './PromptCalendar.css'
 
 interface CalendarEvent {
   id: number
@@ -43,7 +45,7 @@ interface DailyBriefing {
 }
 
 const PROVIDER_COLOR: Record<string, string> = {
-  genprompt: '#126f78',
+  genprompt: 'var(--color-accent, #126f78)',
   google: '#4285f4',
   microsoft: '#0078d4',
 }
@@ -113,6 +115,20 @@ const formatEventTime = (evt: CalendarEvent) =>
     ? 'All day'
     : new Date(evt.startDateTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
+/** Today, or the Monday-to-Monday week `weekOffset` weeks from this one. */
+function calendarRange(view: string, weekOffset: number) {
+  const now = new Date()
+  if (view === 'today') {
+    return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate()), to: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) }
+  }
+  const weekStart = new Date(now)
+  weekStart.setDate(now.getDate() - now.getDay() + 1 + weekOffset * 7) // Monday
+  weekStart.setHours(0, 0, 0, 0)
+  const weekEnd = new Date(weekStart)
+  weekEnd.setDate(weekStart.getDate() + 7)
+  return { from: weekStart, to: weekEnd }
+}
+
 export default function PromptCalendar() {
   const { setBreadcrumbs } = useLayoutControls()
   const navigate = useNavigate()
@@ -120,7 +136,7 @@ export default function PromptCalendar() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Calendar' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const [connections, setConnections] = useState<Connection[]>([])
   const [events, setEvents] = useState<CalendarEvent[]>([])
@@ -153,49 +169,38 @@ export default function PromptCalendar() {
   const screenVideoRef = useRef<HTMLVideoElement>(null)
   const screenStreamRef = useRef<MediaStream | null>(null)
 
-  useEffect(() => {
-    loadAll()
-  }, [])
-
-  useEffect(() => {
-    loadEvents()
-  }, [weekOffset, view])
-
-  const loadAll = async () => {
-    setLoading(true)
-    try {
-      const [connRes, briefRes] = await Promise.allSettled([
-        api.get('/calendar/connections'),
-        api.get(`/avatar/daily-briefing?timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
-      ])
-      if (connRes.status === 'fulfilled') setConnections(connRes.value.data)
-      if (briefRes.status === 'fulfilled') setBriefing(briefRes.value.data.briefing)
-      await loadEvents()
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const loadEvents = async () => {
-    const { from, to } = getDateRange()
+  const loadEvents = useCallback(async () => {
+    const { from, to } = calendarRange(view, weekOffset)
     try {
       const res = await api.get(`/calendar/events?from=${from.toISOString()}&to=${to.toISOString()}`)
       setEvents(res.data)
     } catch { /* no connections yet */ }
-  }
+  }, [view, weekOffset])
 
-  const getDateRange = () => {
-    const now = new Date()
-    if (view === 'today') {
-      return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate()), to: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) }
+  // Connections and the briefing load once; events reload whenever the range
+  // changes (loadEvents' identity follows view/weekOffset), including on mount.
+  useEffect(() => {
+    let cancelled = false
+    const loadAll = async () => {
+      try {
+        const [connRes, briefRes] = await Promise.allSettled([
+          api.get('/calendar/connections'),
+          api.get(`/avatar/daily-briefing?timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
+        ])
+        if (cancelled) return
+        if (connRes.status === 'fulfilled') setConnections(connRes.value.data)
+        if (briefRes.status === 'fulfilled') setBriefing(briefRes.value.data.briefing)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
     }
-    const weekStart = new Date(now)
-    weekStart.setDate(now.getDate() - now.getDay() + 1 + weekOffset * 7) // Monday
-    weekStart.setHours(0, 0, 0, 0)
-    const weekEnd = new Date(weekStart)
-    weekEnd.setDate(weekStart.getDate() + 7)
-    return { from: weekStart, to: weekEnd }
-  }
+    loadAll()
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    loadEvents()
+  }, [loadEvents])
 
   const openConnectModal = (provider: CalendarProvider) => {
     setError('')
@@ -212,8 +217,8 @@ export default function PromptCalendar() {
     try {
       const res = await api.get(`/calendar/connect/${provider}`)
       window.location.href = res.data.authUrl
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? `Failed to initiate ${provider} connection`)
+    } catch (e) {
+      setError(responseField(e, 'message') ?? `Failed to initiate ${provider} connection`)
       setConnectingProvider(null)
       setConnectModalProvider(null)
     }
@@ -298,8 +303,8 @@ export default function PromptCalendar() {
       setShowEventModal(false)
       await loadEvents()
       if (showCalendarModal) await loadCalendarModalEvents(calendarModalMonth)
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? 'Could not create appointment.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? 'Could not create appointment.')
     } finally {
       setSavingEvent(false)
     }
@@ -325,8 +330,8 @@ export default function PromptCalendar() {
       const evs: ExtractedEvent[] = data.events || []
       if (evs.length === 0) { setError('No events found in that image — try a clearer capture.'); setExtracted(null) }
       else { setExtracted(evs); setExtractedPick(Object.fromEntries(evs.map((_, i) => [i, true]))) }
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? 'Could not read events from that image.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? 'Could not read events from that image.')
     } finally { setCaptureBusy(false) }
   }
 
@@ -416,8 +421,8 @@ export default function PromptCalendar() {
       stopScreenShare()
       await loadEvents()
       if (added > 0) setError('')
-    } catch (e: any) {
-      setError(e.response?.data?.message ?? 'Could not add some events.')
+    } catch (e) {
+      setError(responseField(e, 'message') ?? 'Could not add some events.')
     } finally { setAddingEvents(false) }
   }
 
@@ -697,21 +702,20 @@ export default function PromptCalendar() {
               <h2><PhosphorIcon className="bi bi-camera" /> Capture your schedule</h2>
               <p>Read events off a screenshot, or share your screen and I'll pull the schedule straight from what's on it — then add them to your calendar.</p>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 6 }}>
-              <button className="btn btn-secondary" style={{ flexDirection: 'column', height: 'auto', padding: '20px 12px', gap: 6 }} onClick={() => screenshotInputRef.current?.click()}>
-                <PhosphorIcon className="bi bi-image" style={{ fontSize: '1.6rem' }} /><strong>From a screenshot</strong><span style={{ fontSize: 11, opacity: 0.7 }}>An email, invite, or poster</span>
+            <div className="pcal-grid">
+              <button className="btn btn-secondary pcal-button" onClick={() => screenshotInputRef.current?.click()}>
+                <PhosphorIcon className="bi bi-image pcal-icon" /><strong>From a screenshot</strong><span className="pcal-note">An email, invite, or poster</span>
               </button>
-              <button className="btn btn-secondary" style={{ flexDirection: 'column', height: 'auto', padding: '20px 12px', gap: 6 }} onClick={startScreenShare}>
-                <PhosphorIcon className="bi bi-display" style={{ fontSize: '1.6rem' }} /><strong>Share my screen</strong><span style={{ fontSize: 11, opacity: 0.7 }}>Read a calendar that's on screen</span>
+              <button className="btn btn-secondary pcal-button" onClick={startScreenShare}>
+                <PhosphorIcon className="bi bi-display pcal-icon" /><strong>Share my screen</strong><span className="pcal-note">Read a calendar that's on screen</span>
               </button>
             </div>
-            <div className="calendar-modal-actions" style={{ marginTop: 20, justifyContent: 'flex-end' }}>
+            <div className="calendar-modal-actions pcal-block">
               <button
-                className="btn"
+                className="btn pcal-button-2"
                 onClick={() => setCaptureOpen(false)}
-                style={{ background: '#fef2f2', color: '#dc2626', border: '1px solid #fca5a5', fontWeight: 700, padding: '9px 22px' }}
               >
-                <PhosphorIcon className="bi bi-x-lg" style={{ marginRight: 6 }} />Cancel
+                <PhosphorIcon className="bi bi-x-lg pcal-icon-2" />Cancel
               </button>
             </div>
           </div>
@@ -721,12 +725,12 @@ export default function PromptCalendar() {
       {/* Screen share preview */}
       {screenSharing && (
         <div className="calendar-modal-backdrop" role="dialog" aria-modal="true">
-          <div className="card calendar-modal-card" style={{ maxWidth: 720 }}>
+          <div className="card calendar-modal-card pcal-card">
             <div className="calendar-modal-copy">
               <h2><PhosphorIcon className="bi bi-display" /> Reading your screen</h2>
               <p>Bring the calendar or email you want onto the shared screen, then capture. Nothing is recorded — I only read the single frame you capture.</p>
             </div>
-            <video ref={screenVideoRef} autoPlay playsInline muted style={{ width: '100%', borderRadius: 12, background: '#000', maxHeight: '46vh' }} />
+            <video ref={screenVideoRef} autoPlay playsInline muted className="pcal-panel" />
             <div className="calendar-modal-actions">
               <button className="btn btn-secondary" onClick={stopScreenShare} disabled={captureBusy}>Stop sharing</button>
               <button className="btn btn-primary" onClick={captureScreenFrame} disabled={captureBusy}>
@@ -740,8 +744,8 @@ export default function PromptCalendar() {
       {/* Busy (screenshot path) */}
       {captureBusy && !screenSharing && !extracted && (
         <div className="calendar-modal-backdrop">
-          <div className="card calendar-modal-card" style={{ textAlign: 'center', padding: 30 }}>
-            <div className="spinner" /><p style={{ marginTop: 12 }}>Reading events…</p>
+          <div className="card calendar-modal-card pcal-card-2">
+            <div className="spinner" /><p className="pcal-text">Reading events…</p>
           </div>
         </div>
       )}
@@ -749,18 +753,18 @@ export default function PromptCalendar() {
       {/* Extracted events review */}
       {extracted && (
         <div className="calendar-modal-backdrop" role="dialog" aria-modal="true">
-          <div className="card calendar-modal-card" style={{ maxWidth: 560 }}>
+          <div className="card calendar-modal-card pcal-card-3">
             <div className="calendar-modal-copy">
               <h2><PhosphorIcon className="bi bi-calendar-check" /> {extracted.length} event{extracted.length === 1 ? '' : 's'} found</h2>
               <p>Pick which to add to your calendar.</p>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '46vh', overflowY: 'auto' }}>
+            <div className="pcal-stack">
               {extracted.map((ev, i) => (
-                <label key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', border: '1px solid var(--border-color,#e5e7eb)', borderRadius: 10, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={!!extractedPick[i]} onChange={e => setExtractedPick(p => ({ ...p, [i]: e.target.checked }))} style={{ marginTop: 3 }} />
-                  <div style={{ minWidth: 0 }}>
+                <label key={i} className="pcal-label">
+                  <input type="checkbox" checked={!!extractedPick[i]} onChange={e => setExtractedPick(p => ({ ...p, [i]: e.target.checked }))} className="pcal-field" />
+                  <div className="pcal-block-2">
                     <strong>{ev.title || 'Untitled event'}</strong>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted,#94a3b8)' }}>
+                    <div className="pcal-note-2">
                       {ev.date}{ev.startTime ? ` · ${ev.startTime}${ev.endTime ? `–${ev.endTime}` : ''}` : ev.allDay ? ' · all day' : ''}{ev.location ? ` · ${ev.location}` : ''}
                     </div>
                   </div>
@@ -802,7 +806,7 @@ export default function PromptCalendar() {
           </button>
           {connections.length > 0 && (
             <button className="btn btn-secondary calendar-soft-btn" onClick={handleSync} disabled={syncing}>
-              {syncing ? <><div className="spinner" style={{ width: 14, height: 14 }} />Syncing…</> : <><PhosphorIcon className="bi bi-arrow-clockwise" />Sync</>}
+              {syncing ? <><div className="spinner pcal-block-3" />Syncing…</> : <><PhosphorIcon className="bi bi-arrow-clockwise" />Sync</>}
             </button>
           )}
           <Link to="/calendar/availability" className="btn btn-secondary calendar-soft-btn">
@@ -856,9 +860,9 @@ export default function PromptCalendar() {
                   Connect Microsoft Outlook to see all your meetings in one place and unlock AI-powered meeting prep, follow-ups, and availability checking. Google Calendar support is coming soon.
                 </div>
                 <div className="calendar-connect-actions">
-                  <button className="btn btn-primary calendar-google-btn" disabled title="Google Calendar is coming soon" style={{ opacity: 0.55, cursor: 'not-allowed' }}>
+                  <button className="btn btn-primary calendar-google-btn pcal-button-3" disabled title="Google Calendar is coming soon">
                     <PhosphorIcon className="bi bi-google" />Google Calendar
-                    <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.03em', background: 'rgba(255,255,255,0.25)', padding: '2px 7px', borderRadius: 999 }}>Coming soon</span>
+                    <span className="pcal-chip">Coming soon</span>
                   </button>
                   <button className="btn btn-secondary calendar-outlook-btn" onClick={() => openConnectModal('microsoft')} disabled={connectingProvider === 'microsoft'}>
                     {connectingProvider === 'microsoft' ? <><div className="spinner" />Connecting…</> : <><PhosphorIcon className="bi bi-microsoft" />Connect Outlook Calendar</>}
@@ -890,7 +894,7 @@ export default function PromptCalendar() {
                   <div className="card calendar-empty-events">
                     <PhosphorIcon className="bi bi-calendar-check" />
                     <div>No appointments for this period</div>
-                    <button className="btn btn-primary" style={{ marginTop: 12, fontSize: 12 }} onClick={openEventModal}>
+                    <button className="btn btn-primary pcal-button-4" onClick={openEventModal}>
                       <PhosphorIcon className="bi bi-plus-lg" />Create appointment
                     </button>
                   </div>
@@ -910,37 +914,37 @@ export default function PromptCalendar() {
                         transition: 'all 0.15s',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                        <div style={{ flexShrink: 0, marginTop: 2 }}>
+                      <div className="pcal-row">
+                        <div className="pcal-block-4">
                           {isEventNow(evt)
-                            ? <span style={{ background: '#22c55e', color: '#fff', fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 8 }}>NOW</span>
+                            ? <span className="pcal-chip-2">NOW</span>
                             : <PhosphorIcon className={`bi ${PROVIDER_ICON[evt.provider] ?? 'bi-calendar'}`} style={{ color: PROVIDER_COLOR[evt.provider] ?? '#888', fontSize: 14 }} />
                           }
                         </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>{evt.title}</div>
-                          <div style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <div className="pcal-block-5">
+                          <div className="pcal-note-3">{evt.title}</div>
+                          <div className="pcal-row-2">
                             <span>
-                              <PhosphorIcon className="bi bi-clock" style={{ marginRight: 3 }} />
+                              <PhosphorIcon className="bi bi-clock pcal-icon-3" />
                               {new Date(evt.startDateTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
                               {' — '}
                               {new Date(evt.endDateTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
                             </span>
                             {evt.attendees.length > 0 && (
-                              <span><PhosphorIcon className="bi bi-people" style={{ marginRight: 3 }} />{evt.attendees.length} attendee{evt.attendees.length !== 1 ? 's' : ''}</span>
+                              <span><PhosphorIcon className="bi bi-people pcal-icon-3" />{evt.attendees.length} attendee{evt.attendees.length !== 1 ? 's' : ''}</span>
                             )}
-                            {evt.meetingLink && <span style={{ color: 'var(--primary)' }}><PhosphorIcon className="bi bi-camera-video" style={{ marginRight: 3 }} />Video link</span>}
-                            {evt.provider === 'genprompt' && <span style={{ color: '#126f78', fontWeight: 600 }}><PhosphorIcon className="bi bi-stars" style={{ marginRight: 3 }} />GenPrompt</span>}
-                            {evt.reminderMinutes != null && <span><PhosphorIcon className="bi bi-bell" style={{ marginRight: 3 }} />{evt.reminderMinutes === 0 ? 'At start' : `${evt.reminderMinutes} min reminder`}</span>}
+                            {evt.meetingLink && <span className="pcal-note-4"><PhosphorIcon className="bi bi-camera-video pcal-icon-3" />Video link</span>}
+                            {evt.provider === 'genprompt' && <span className="pcal-note-5"><PhosphorIcon className="bi bi-stars pcal-icon-3" />GenPrompt</span>}
+                            {evt.reminderMinutes != null && <span><PhosphorIcon className="bi bi-bell pcal-icon-3" />{evt.reminderMinutes === 0 ? 'At start' : `${evt.reminderMinutes} min reminder`}</span>}
                           </div>
-                          {evt.location && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}><PhosphorIcon className="bi bi-geo-alt" style={{ marginRight: 3 }} />{evt.location}</div>}
+                          {evt.location && <div className="pcal-note-6"><PhosphorIcon className="bi bi-geo-alt pcal-icon-3" />{evt.location}</div>}
                         </div>
-                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                        <div className="pcal-row-3">
                           {evt.workspaceId
-                            ? <span style={{ fontSize: 10, background: 'rgba(99,102,241,0.1)', color: 'var(--primary)', padding: '2px 6px', borderRadius: 8, fontWeight: 600 }}><PhosphorIcon className="bi bi-journal-text" style={{ marginRight: 2 }} />Workspace</span>
-                            : <span style={{ fontSize: 10, background: 'var(--bg-secondary)', color: 'var(--text-muted)', padding: '2px 6px', borderRadius: 8 }}>Open</span>
+                            ? <span className="pcal-chip-3"><PhosphorIcon className="bi bi-journal-text pcal-icon-4" />Workspace</span>
+                            : <span className="pcal-chip-4">Open</span>
                           }
-                          <PhosphorIcon className="bi bi-chevron-right" style={{ color: 'var(--text-muted)', fontSize: 12 }} />
+                          <PhosphorIcon className="bi bi-chevron-right pcal-icon-5" />
                         </div>
                       </div>
                     </div>
@@ -957,22 +961,22 @@ export default function PromptCalendar() {
                 <div className="calendar-side-title"><PhosphorIcon className="bi bi-lightning-charge" />AI Briefing</div>
                 <p>{briefing.summary}</p>
                 {briefing.meetingsNeedingPrep.length > 0 && (
-                  <div style={{ marginBottom: 8 }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', marginBottom: 4 }}><PhosphorIcon className="bi bi-exclamation-triangle" style={{ marginRight: 4 }} />NEEDS PREP</div>
-                    {briefing.meetingsNeedingPrep.map((m, i) => <div key={i} style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 2 }}>• {m}</div>)}
+                  <div className="pcal-block-6">
+                    <div className="pcal-note-7"><PhosphorIcon className="bi bi-exclamation-triangle pcal-icon-6" />NEEDS PREP</div>
+                    {briefing.meetingsNeedingPrep.map((m, i) => <div key={i} className="pcal-note-8">• {m}</div>)}
                   </div>
                 )}
                 {briefing.bestFocusBlock && (
                   <div className="calendar-focus-pill">
-                    <PhosphorIcon className="bi bi-shield-check" style={{ marginRight: 6 }} /><strong>Focus block:</strong> {briefing.bestFocusBlock}
+                    <PhosphorIcon className="bi bi-shield-check pcal-icon-2" /><strong>Focus block:</strong> {briefing.bestFocusBlock}
                   </div>
                 )}
                 {briefing.suggestedPriorities.length > 0 && (
-                  <div style={{ marginTop: 10 }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 4 }}>TODAY'S PRIORITIES</div>
+                  <div className="pcal-block-7">
+                    <div className="pcal-note-9">TODAY'S PRIORITIES</div>
                     {briefing.suggestedPriorities.slice(0, 3).map((p, i) => (
-                      <div key={i} style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 2 }}>
-                        <span style={{ color: 'var(--primary)', marginRight: 4 }}>{i + 1}.</span>{p}
+                      <div key={i} className="pcal-note-8">
+                        <span className="pcal-note-10">{i + 1}.</span>{p}
                       </div>
                     ))}
                   </div>
@@ -990,23 +994,23 @@ export default function PromptCalendar() {
             <div className="card calendar-side-card">
               <div className="calendar-side-title"><PhosphorIcon className="bi bi-calendar2-week" />Calendars</div>
               {connections.length === 0
-                ? <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No calendars connected</div>
+                ? <div className="pcal-note-11">No calendars connected</div>
                 : connections.map(c => (
-                  <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  <div key={c.id} className="pcal-row-4">
                     <PhosphorIcon className={`bi ${PROVIDER_ICON[c.provider]}`} style={{ color: PROVIDER_COLOR[c.provider] }} />
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600 }}>{c.displayName || c.calendarEmail}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.calendarEmail}</div>
+                    <div className="pcal-block-5">
+                      <div className="pcal-note-12">{c.displayName || c.calendarEmail}</div>
+                      <div className="pcal-note-13">{c.calendarEmail}</div>
                     </div>
-                    <button onClick={() => handleDisconnect(c.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 2 }} title="Disconnect"><PhosphorIcon className="bi bi-x" /></button>
+                    <button onClick={() => handleDisconnect(c.id)} className="pcal-button-5" title="Disconnect"><PhosphorIcon className="bi bi-x" /></button>
                   </div>
                 ))
               }
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: connections.length > 0 ? 10 : 0 }}>
-                <button className="btn btn-secondary" style={{ fontSize: 11, height: 28, opacity: 0.6 }} disabled title="Google Calendar is coming soon">
+                <button className="btn btn-secondary pcal-button-6" disabled title="Google Calendar is coming soon">
                   <PhosphorIcon className="bi bi-google" />Google Calendar (soon)
                 </button>
-                <button className="btn btn-secondary" style={{ fontSize: 11, height: 28 }} onClick={() => openConnectModal('microsoft')}>
+                <button className="btn btn-secondary pcal-button-7" onClick={() => openConnectModal('microsoft')}>
                   <PhosphorIcon className="bi bi-microsoft" />Add Outlook Calendar
                 </button>
               </div>
@@ -1015,13 +1019,13 @@ export default function PromptCalendar() {
             {/* Quick links */}
             <div className="card calendar-side-card">
               <div className="calendar-side-title"><PhosphorIcon className="bi bi-command" />Quick Links</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div className="pcal-stack-2">
                 {[
                   { to: '/calendar/availability', icon: 'bi-clock', label: 'Check Availability' },
                   { to: '/calendar/follow-ups', icon: 'bi-list-check', label: 'Follow-up Hub' },
                 ].map(l => (
                   <Link key={l.to} to={l.to} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 6, color: 'var(--text-secondary)', textDecoration: 'none', fontSize: 12, background: 'var(--bg-secondary)' }}>
-                    <PhosphorIcon className={`bi ${l.icon}`} style={{ color: 'var(--primary)' }} />{l.label}
+                    <PhosphorIcon className={`bi ${l.icon} pcal-icon-7`} />{l.label}
                   </Link>
                 ))}
               </div>

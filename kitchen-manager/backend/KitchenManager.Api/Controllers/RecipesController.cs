@@ -459,7 +459,7 @@ public class RecipesController : ControllerBase
             {
                 PromptContent = prompt,
                 UserInput = $"RECIPE: {recipe.Title}\nMISSING: {string.Join(", ", missing)}\nTHEY HAVE: {string.Join(", ", have)}",
-            });
+            }, ct);
 
             using var doc = JsonDocument.Parse(response.Result ?? "{}");
             var subs = doc.RootElement.TryGetProperty("substitutions", out var sv) && sv.ValueKind == JsonValueKind.Array

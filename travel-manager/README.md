@@ -8,7 +8,7 @@ app at runtime.
 | Piece | Path | Port |
 |---|---|---|
 | Frontend | `frontend/` (React 19 + Vite 7) | **5273** (strictPort) |
-| Backend | `backend/TravelManager.sln` (.NET 8) | **5320** |
+| Backend | `backend/TravelManager.sln` (.NET 10) | **5320** |
 
 The Vite dev server proxies `/api` → `http://localhost:5320`.
 Ports deliberately differ from the parent app (5173/5220) so both stacks run
@@ -41,13 +41,23 @@ weaver, module voice chat, the 3D gamefield, i18n, PDF export, electron.
 
 Backend (terminal 1):
 
-```bash
+```powershell
 cd backend/TravelManager.Api
-ASPNETCORE_URLS=http://localhost:5320 dotnet run --no-launch-profile
+dotnet run      # launch profile: Development, http://localhost:5320
 ```
 
-First run creates `travel.db` from scratch — there is no migration chain and no
-seed data; register an account through the UI. Without `Jwt__Key` set, dev mode
+Same on macOS / Linux. To run as Production (e.g. a release build) set a
+signing key first — the app refuses to start without one outside Development:
+```powershell
+$env:Jwt__Key = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))   # PowerShell
+dotnet run -c Release --no-launch-profile --urls http://localhost:5320
+```
+```bash
+Jwt__Key=$(openssl rand -base64 48) dotnet run -c Release --no-launch-profile --urls http://localhost:5320
+```
+
+First run creates `travel.db`; later starts add any new tables/columns the model gained
+(`Data/SchemaReconciler.cs`, never drops anything). No seed data; register an account through the UI. Without `Jwt__Key` set, dev mode
 generates a per-run key (sessions die on restart).
 
 Frontend (terminal 2):
@@ -97,28 +107,56 @@ text + images + PDFs + tools + streaming).
 Small local models are slower and less accurate than the cloud ones, so expect
 simpler answers. Voice transcription (Whisper) still needs an OpenAI key.
 
+## Security
+
+Every request re-checks that the account is active and the session current.
+`POST /api/auth/change-password` (`currentPassword`, `newPassword`) ends every
+other session; there is no screen for it yet. Sign-in and registration allow 20
+tries a minute per IP, everything else is limited per user, and nothing is
+queued (429 instead). Behind a reverse proxy set `ForwardedHeaders:Enabled=true`
+(plus `ForwardedHeaders:KnownProxies` if it isn't on this machine), or every
+visitor shares the proxy's IP. See `Startup/SecurityServiceCollectionExtensions.cs`.
+
 ## Local mode (no sign-in)
 
-For running this app on your own machine with your own AI keys:
+For running this app on your own machine with your own AI keys.
+From `backend/TravelManager.Api` (the launch profile listens on http://localhost:5320):
+
+```powershell
+# Windows PowerShell
+$env:LocalMode__Enabled = "true"; dotnet run
+```
 
 ```bash
-LocalMode__Enabled=true ASPNETCORE_URLS=http://localhost:5320 dotnet run --no-launch-profile
+# macOS / Linux
+LocalMode__Enabled=true dotnet run
 ```
 
 The app opens straight in — no account, no password. One owner account is
 created on first use (`LocalMode:OwnerName` sets its display name).
 
-Local mode only works on this machine, and that is enforced in code
-(`Middleware/LocalMode.cs`), not by a setting you could forget:
+What `Middleware/LocalMode.cs` enforces, in code, when local mode is on:
 
-- the app **refuses to start** if it is listening on anything except
+- the app **refuses to start** if it listens on anything except
   localhost / 127.0.0.1 / ::1;
-- any request that doesn't come from this machine gets **403**, so a proxy,
-  tunnel or port-forward still can't put a no-sign-in app on the internet.
+- every request gets **403** unless it comes from this machine (loopback),
+  its `Host` header is `localhost` / `127.0.0.1` / `[::1]` with one of this
+  app's own ports (this stops DNS-rebinding pages), it carries no proxy
+  header (`X-Forwarded-*`, `Forwarded`, `X-Real-IP`, `Via`, …), and any
+  `Origin` it sends is this app's own localhost origin (its backend port or
+  Vite dev port);
+- the owner session (`POST /api/auth/local-session`) also needs the header
+  `X-Local-Session: 1`, which a cross-site form or script can't send.
+
+So a website you visit can't reach the app or take its session, and ordinary
+reverse proxies and tunnels (ngrok, cloudflared, nginx…) are refused because
+they add forwarding headers. Not covered: other programs running as you on
+this computer, or a tunnel that strips every forwarding header and rewrites
+`Host` — don't put one in front of an app in local mode. The launcher's phone
+access is a paired, HTTPS-only proxy built for this (see launcher/README.md).
 
 Turn it off (the default) and sign-in works as normal. The owner account has
 no password, so it can't be signed in to once local mode is off.
-
 ## Build / verify
 
 ```bash

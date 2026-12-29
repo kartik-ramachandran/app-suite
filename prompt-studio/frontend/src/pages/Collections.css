@@ -1,0 +1,118 @@
+/* Collections.tsx */
+
+.coll-row {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+
+.coll-block {
+  width: 280px;
+  flex-shrink: 0;
+}
+
+.coll-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.coll-row-2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.coll-note {
+  font-size: 1.2rem;
+}
+
+.coll-block-2 {
+  min-width: 0;
+}
+
+.coll-text {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coll-text-2 {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.coll-button {
+  color: #ef4444;
+  flex-shrink: 0;
+}
+
+.coll-block-3 {
+  flex: 1;
+  min-width: 0;
+}
+
+.coll-row-3 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.coll-note-2 {
+  font-size: 1.8rem;
+}
+
+.coll-heading {
+  margin: 0;
+}
+
+.coll-text-3 {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.875rem;
+}
+
+.coll-button-2 {
+  color: #ef4444;
+}
+
+.coll-row-4 {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.coll-block-4 {
+  margin-top: 3rem;
+}
+
+.coll-card {
+  max-width: 420px;
+}
+
+.coll-row-5 {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.coll-row-6 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.coll-row-7 {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}

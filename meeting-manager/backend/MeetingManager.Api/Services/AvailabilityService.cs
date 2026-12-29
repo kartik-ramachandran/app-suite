@@ -39,7 +39,7 @@ public class AvailabilityService
 
     public async Task<AvailabilityResult> CheckSlotAsync(
         string userId, DateTime start, DateTime end, string timezone,
-        string? meetingType, bool requiresPrep, int bufferMinutes, int workStart = 9, int workEnd = 18)
+        string? meetingType, bool requiresPrep, int bufferMinutes, int workStart = 9, int workEnd = 18, CancellationToken ct = default)
     {
         var events = await GetBusyBlocksAsync(userId, start.AddHours(-4), end.AddHours(4));
         var (score, reason) = ScoreSlot(start, end, events, requiresPrep, bufferMinutes, workStart, workEnd);
@@ -49,7 +49,7 @@ public class AvailabilityService
         if (decision != SlotDecision.Available)
             alternatives = await FindBestSlotsAsync(userId, start.Date, start.AddDays(5), (int)(end - start).TotalMinutes, timezone, requiresPrep, bufferMinutes, workStart, workEnd, 3);
 
-        var suggestedReply = await GenerateSuggestedReplyAsync(decision, start, end, timezone, alternatives, meetingType);
+        var suggestedReply = await GenerateSuggestedReplyAsync(decision, start, end, timezone, alternatives, meetingType, ct: ct);
 
         return new AvailabilityResult(
             start.ToString("o"), end.ToString("o"),
@@ -163,7 +163,7 @@ public class AvailabilityService
 
     private async Task<string?> GenerateSuggestedReplyAsync(
         SlotDecision decision, DateTime start, DateTime end, string timezone,
-        List<SlotSuggestion> alternatives, string? meetingType)
+        List<SlotSuggestion> alternatives, string? meetingType, CancellationToken ct = default)
     {
         try
         {
@@ -183,7 +183,7 @@ Better alternatives:
 
 Write a professional, friendly reply (2-3 sentences) suggesting the best alternative time for a {meetingType ?? "meeting"}. Be conversational, not robotic.";
 
-            var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user });
+            var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user }, ct);
             return resp.Result.Trim();
         }
         catch { return null; }

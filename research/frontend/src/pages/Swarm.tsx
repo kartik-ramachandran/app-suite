@@ -1,73 +1,30 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, bubble } from '../gamefield'
 import type { FieldModel } from '../gamefield'
 import PromptPicker from '../components/PromptPicker'
 import AgentFileUpload from '../components/AgentFileUpload'
 import ExportButtons from '../components/ExportButtons'
-import UnsavedOutputNotice, { useUnsavedOutputWarning } from '../components/UnsavedOutputNotice'
+import UnsavedOutputNotice from '../components/UnsavedOutputNotice'
+import { useUnsavedOutputWarning } from '../hooks/useUnsavedOutputWarning'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import api from '../services/api'
 import { consumeCosmosHandoff } from '../utils/cosmosHandoff'
 import '../App.css'
 import './AITools.css'
+import './Swarm.css'
 
+// Model output goes through react-markdown (no raw HTML, unsafe URLs dropped),
+// never through innerHTML — the text is LLM-generated and can carry markup.
 function renderMarkdown(text: string): ReactNode {
-  const lines = text.split('\n')
-  const nodes: ReactNode[] = []
-  let listItems: string[] = []
-
-  const flushList = (key: string) => {
-    if (listItems.length) {
-      nodes.push(
-        <ul key={key} style={{ paddingLeft: 20, margin: '6px 0' }}>
-          {listItems.map((li, i) => (
-            <li key={i} style={{ fontSize: 14, lineHeight: 1.7, color: 'var(--text-primary)' }}
-              dangerouslySetInnerHTML={{ __html: inlineMd(li) }} />
-          ))}
-        </ul>
-      )
-      listItems = []
-    }
-  }
-
-  const inlineMd = (s: string) =>
-    s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-     .replace(/\*(.+?)\*/g, '<em>$1</em>')
-     .replace(/`(.+?)`/g, '<code style="background:rgba(0,0,0,0.06);padding:1px 5px;border-radius:4px;font-size:0.9em">$1</code>')
-
-  lines.forEach((line, i) => {
-    const key = String(i)
-    if (/^---+$/.test(line.trim())) {
-      flushList(key + 'l')
-      nodes.push(<hr key={key} style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 0' }} />)
-    } else if (/^### (.+)/.test(line)) {
-      flushList(key + 'l')
-      nodes.push(<h4 key={key} style={{ fontSize: 14, fontWeight: 700, margin: '14px 0 4px', color: 'var(--text-primary)' }}
-        dangerouslySetInnerHTML={{ __html: inlineMd(line.replace(/^### /, '')) }} />)
-    } else if (/^## (.+)/.test(line)) {
-      flushList(key + 'l')
-      nodes.push(<h3 key={key} style={{ fontSize: 15, fontWeight: 700, margin: '16px 0 4px', color: 'var(--text-primary)' }}
-        dangerouslySetInnerHTML={{ __html: inlineMd(line.replace(/^## /, '')) }} />)
-    } else if (/^# (.+)/.test(line)) {
-      flushList(key + 'l')
-      nodes.push(<h2 key={key} style={{ fontSize: 16, fontWeight: 700, margin: '16px 0 6px', color: 'var(--text-primary)' }}
-        dangerouslySetInnerHTML={{ __html: inlineMd(line.replace(/^# /, '')) }} />)
-    } else if (/^[-*] (.+)/.test(line)) {
-      listItems.push(line.replace(/^[-*] /, ''))
-    } else if (line.trim() === '') {
-      flushList(key + 'l')
-      nodes.push(<div key={key} style={{ height: 6 }} />)
-    } else {
-      flushList(key + 'l')
-      nodes.push(<p key={key} style={{ fontSize: 14, lineHeight: 1.75, margin: 0, color: 'var(--text-primary)' }}
-        dangerouslySetInnerHTML={{ __html: inlineMd(line) }} />)
-    }
-  })
-  flushList('end')
-  return <>{nodes}</>
+  return (
+    <div className="markdown-body swarm-note">
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+    </div>
+  )
 }
-
 interface SwarmAgent { perspective: string; prompt: string; confidenceScore: number }
 interface SwarmResult { agents: SwarmAgent[]; consensusPrompt: string; averageConfidence: number }
 
@@ -85,7 +42,7 @@ export default function Swarm() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Swarm' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const [intent, setIntent] = useState('')
   const [agentCount, setAgentCount] = useState(5)
@@ -206,14 +163,14 @@ export default function Swarm() {
   }, [result, loading, agentCount, perspectives, tools, intent, error])
 
   return (
-    <div className="ai-tool-page ai-tool-page-swarm" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="ai-tool-page ai-tool-page-swarm swarm-stack">
 
       {/* Header */}
       <div className="ai-tool-hero">
         <div>
         <span className="ai-tool-kicker"><PhosphorIcon className="bi bi-cpu" /> Multi-agent synthesis</span>
-        <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}><span className="ai-tool-hero-icon"><PhosphorIcon className="bi bi-stars" /></span>Swarm Intelligence</h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0 }}>
+        <h1 className="swarm-heading"><span className="ai-tool-hero-icon"><PhosphorIcon className="bi bi-stars" /></span>Swarm Intelligence</h1>
+        <p className="swarm-text">
           Spawn agents, each forming their own research angle, reasoning step-by-step, then synthesising consensus.
         </p>
         </div>
@@ -224,14 +181,13 @@ export default function Swarm() {
       </div>
 
       {/* Input card */}
-      <div className="card ai-tool-input-card" style={{ padding: '20px 24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-          <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1 }}>QUESTION</label>
+      <div className="card ai-tool-input-card swarm-card">
+        <div className="swarm-row">
+          <label className="swarm-label">QUESTION</label>
           <PromptPicker onSelect={p => setIntent(p.content)} />
         </div>
         <textarea
-          className="form-textarea"
-          style={{ minHeight: 120, fontSize: 15, lineHeight: 1.6, marginBottom: 4 }}
+          className="form-textarea swarm-field"
           placeholder="e.g. A customer support agent that handles billing questions professionally"
           value={intent}
           onChange={e => setIntent(e.target.value)}
@@ -249,11 +205,10 @@ export default function Swarm() {
           borderTop: '1px solid var(--border)', paddingTop: 14, marginTop: 8
         }}>
           {/* Perspective template */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div className="swarm-stack-2">
             <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.8 }}>PERSPECTIVE TEMPLATE</span>
             <select
-              className="form-input"
-              style={{ fontSize: 12, padding: '4px 8px', height: 30 }}
+              className="form-input swarm-field-2"
               value={perspectiveTemplate}
               onChange={e => handleTemplateChange(e.target.value)}
               disabled={loading}
@@ -262,30 +217,28 @@ export default function Swarm() {
             </select>
           </div>
 
-          <div style={{ width: 1, height: 36, background: 'var(--border)', flexShrink: 0 }} />
+          <div className="swarm-panel" />
 
           {/* Agent count */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div className="swarm-stack-2">
             <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.8 }}>AGENTS</span>
             <input
               type="number"
               min={1} max={50}
-              className="form-input"
-              style={{ fontSize: 12, padding: '4px 8px', height: 30, width: 64 }}
+              className="form-input swarm-field-3"
               value={agentCount}
               onChange={e => setAgentCount(Math.max(1, Math.min(50, parseInt(e.target.value) || 1)))}
               disabled={loading}
             />
           </div>
 
-          <div style={{ width: 1, height: 36, background: 'var(--border)', flexShrink: 0 }} />
+          <div className="swarm-panel" />
 
           {/* Perspectives */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 160 }}>
+          <div className="swarm-stack-3">
             <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.8 }}>PERSPECTIVES</span>
             <input
-              className="form-input"
-              style={{ fontSize: 12, padding: '4px 8px', height: 30 }}
+              className="form-input swarm-field-2"
               placeholder="optimist, critic, realist, …"
               value={perspectives}
               onChange={e => setPerspectives(e.target.value)}
@@ -293,14 +246,13 @@ export default function Swarm() {
             />
           </div>
 
-          <div style={{ width: 1, height: 36, background: 'var(--border)', flexShrink: 0 }} />
+          <div className="swarm-panel" />
 
           {/* Tools */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div className="swarm-stack-2">
             <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.8 }}>TOOLS</span>
             <select
-              className="form-input"
-              style={{ fontSize: 12, padding: '4px 8px', height: 30 }}
+              className="form-input swarm-field-2"
               value={tools}
               onChange={e => setTools(e.target.value)}
               disabled={loading}
@@ -312,26 +264,25 @@ export default function Swarm() {
           </div>
 
           {/* Spacer */}
-          <div style={{ flex: 1 }} />
+          <div className="swarm-block" />
 
           {/* Buttons */}
           <button
-            className="btn btn-primary"
+            className="btn btn-primary swarm-button"
             onClick={handleGenerate}
             disabled={loading || !intent.trim()}
-            style={{ height: 34, fontSize: 13 }}
           >
             {loading
               ? <><div className="spinner" />Running…</>
               : <><PhosphorIcon className="bi bi-play-fill" />Run Swarm</>
             }
           </button>
-          <button className="btn btn-secondary" onClick={handleReset} disabled={loading} style={{ height: 34, fontSize: 13 }}>
+          <button className="btn btn-secondary swarm-button" onClick={handleReset} disabled={loading}>
             Reset
           </button>
         </div>
 
-        {error && <p style={{ color: '#ef4444', marginTop: 12, fontSize: 13 }}>{error}</p>}
+        {error && <p className="swarm-text-2">{error}</p>}
       </div>
 
       {hasGeneratedContent && <UnsavedOutputNotice />}
@@ -347,8 +298,8 @@ export default function Swarm() {
 
       {/* Loading state */}
       {loading && (
-        <div className="card ai-tool-status-card" style={{ padding: 20 }}>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+        <div className="card ai-tool-status-card swarm-card-2">
+          <div className="swarm-row-2">
             {Array.from({ length: agentCount }).map((_, i) => (
               <div key={i} style={{
                 width: 40, height: 40, borderRadius: 20,
@@ -356,11 +307,11 @@ export default function Swarm() {
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 animation: `pulse 1.5s ease-in-out ${i * 0.15}s infinite`
               }}>
-                <PhosphorIcon className="bi bi-robot" style={{ color: 'var(--primary)', fontSize: 16 }} />
+                <PhosphorIcon className="bi bi-robot swarm-icon" />
               </div>
             ))}
           </div>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 14, margin: 0 }}>
+          <p className="swarm-text-3">
             {agentCount} agents reasoning in parallel…
           </p>
         </div>
@@ -368,26 +319,26 @@ export default function Swarm() {
 
       {/* Results */}
       {result && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div className="swarm-stack-4">
           {/* Consensus */}
-          <div className="card ai-tool-result-card swarm-consensus-card" style={{ padding: 20, borderLeft: '4px solid var(--primary)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <div className="card ai-tool-result-card swarm-consensus-card swarm-card-3">
+            <div className="swarm-row-3">
               <div>
-                <h3 style={{ fontSize: 15, fontWeight: 600, margin: '0 0 2px' }}>
-                  <PhosphorIcon className="bi bi-stars" style={{ color: 'var(--primary)' }} />Consensus Prompt
+                <h3 className="swarm-heading-2">
+                  <PhosphorIcon className="bi bi-stars swarm-icon-2" />Consensus Prompt
                 </h3>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                <span className="swarm-note-2">
                   Average confidence: {(result.averageConfidence * 100).toFixed(0)}%
                 </span>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => copyPrompt(result.consensusPrompt)}>
+              <div className="swarm-row-4">
+                <button className="btn btn-secondary swarm-button-2" onClick={() => copyPrompt(result.consensusPrompt)}>
                   <PhosphorIcon className={`bi ${copied ? 'bi-check2' : 'bi-clipboard'}`}  />
                   {copied ? 'Copied' : 'Copy'}
                 </button>
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+            <div className="swarm-row-5">
               <ExportButtons
                 title={intent.trim() || 'Agent Swarm'}
                 filenameBase="swarm"
@@ -396,17 +347,17 @@ export default function Swarm() {
                 size="sm"
               />
             </div>
-            <div ref={exportRef} style={{ background: 'var(--bg-secondary)', padding: '16px 20px', borderRadius: 8 }}>
+            <div ref={exportRef} className="swarm-panel-2">
               {renderMarkdown(result.consensusPrompt)}
             </div>
           </div>
 
           {/* Agent grid */}
           <div>
-            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 12, color: 'var(--text-secondary)', letterSpacing: 0.5, textTransform: 'uppercase' }}>
+            <h3 className="swarm-heading-3">
               Agent Perspectives ({result.agents.length})
             </h3>
-            <div className="ai-tool-card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: 14 }}>
+            <div className="ai-tool-card-grid swarm-grid">
               {result.agents.map((agent, i) => (
                 <div
                   key={i}
@@ -418,8 +369,8 @@ export default function Swarm() {
                   }}
                   onClick={() => setSelectedPrompt(agent.prompt)}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  <div className="swarm-row-6">
+                    <span className="swarm-note-3">
                       Agent {i + 1}
                     </span>
                     <span style={{
@@ -430,12 +381,12 @@ export default function Swarm() {
                       {(agent.confidenceScore * 100).toFixed(0)}%
                     </span>
                   </div>
-                  <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 8, fontStyle: 'italic' }}>{agent.perspective}</p>
-                  <div style={{ fontSize: 13, lineHeight: 1.5, maxHeight: 100, overflow: 'hidden', maskImage: 'linear-gradient(to bottom, black 60%, transparent 100%)' }}>
+                  <p className="swarm-text-4">{agent.perspective}</p>
+                  <div className="swarm-note-4">
                     {renderMarkdown(agent.prompt)}
                   </div>
-                  <div style={{ marginTop: 10, display: 'flex', gap: 6 }}>
-                    <button className="btn btn-secondary" style={{ fontSize: 11, padding: '3px 10px' }}
+                  <div className="swarm-row-7">
+                    <button className="btn btn-secondary swarm-button-3"
                       onClick={e => { e.stopPropagation(); copyPrompt(agent.prompt) }}>
                       <PhosphorIcon className="bi bi-clipboard"  />Copy
                     </button>

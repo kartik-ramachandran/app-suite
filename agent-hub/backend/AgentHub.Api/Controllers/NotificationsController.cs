@@ -75,7 +75,7 @@ public class NotificationsController : ControllerBase
     /// <summary>
     /// Server-Sent Events stream of live job notifications for the current user.
     /// EventSource cannot send an Authorization header, so the JWT is accepted via
-    /// the ?access_token= query string (wired in Program.cs JwtBearer events).
+    /// a single-use ?ticket= from POST /api/auth/stream-ticket (wired in Startup/SecurityServiceCollectionExtensions).
     /// </summary>
     [HttpGet("stream")]
     public async Task Stream(CancellationToken ct)

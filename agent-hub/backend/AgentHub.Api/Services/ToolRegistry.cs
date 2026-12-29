@@ -124,7 +124,7 @@ public class ToolRegistry
             PromptContent = "You are completing one step of a larger plan. Answer the instruction directly and completely. " +
                             "Return only the work product — no preamble, no offer to help further.",
             UserInput = prompt,
-        });
+        }, ct);
         return response.Result ?? "";
     }
 

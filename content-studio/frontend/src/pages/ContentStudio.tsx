@@ -1,12 +1,14 @@
 import PhosphorIcon from '../components/PhosphorIcon'
-import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useState, useLayoutEffect, useRef, useMemo } from 'react'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, bubble } from '../gamefield'
 import type { FieldModel } from '../gamefield'
 import PromptPicker from '../components/PromptPicker'
 import ExportButtons from '../components/ExportButtons'
 import { consumeCosmosHandoff } from '../utils/cosmosHandoff'
+import { apiFetch } from '../services/api'
 import '../App.css'
+import './ContentStudio.css'
 
 type Phase = 'idle' | 'search' | 'research' | 'outline' | 'writing' | 'done' | 'error'
 
@@ -20,15 +22,24 @@ function persistSaved(articles: SavedArticle[]) {
   localStorage.setItem('saved_articles', JSON.stringify(articles))
 }
 
+// Gamefield: the article passes down a four-desk line, editor in the corner.
+const DESK_ORDER: { id: Phase; name: string; role: string }[] = [
+  { id: 'search', name: 'Search', role: 'finds the sources' },
+  { id: 'research', name: 'Research', role: 'reads and notes' },
+  { id: 'outline', name: 'Outline', role: 'shapes the piece' },
+  { id: 'writing', name: 'Writer', role: 'drafts the article' },
+]
+
 export default function ContentStudio() {
   const { setBreadcrumbs } = useLayoutControls()
   const { stageProps } = useFieldView('content-studio')
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Content Studio' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
-  const [topic, setTopic] = useState('')
+  // Prefill from a pending Cosmos handoff (AI-routed from the knowledge graph), consumed once.
+  const [topic, setTopic] = useState(() => consumeCosmosHandoff('/content-studio')?.input ?? '')
   const [phase, setPhase] = useState<Phase>('idle')
   const [finalContent, setFinalContent] = useState('')
   const [currentPhaseLabel, setCurrentPhaseLabel] = useState('')
@@ -40,11 +51,6 @@ export default function ContentStudio() {
   const abortRef = useRef<AbortController | null>(null)
   const exportRef = useRef<HTMLDivElement>(null)
 
-  // Consume a pending Cosmos handoff (AI-routed from the knowledge graph). Prefill only.
-  useEffect(() => {
-    const handoff = consumeCosmosHandoff('/content-studio')
-    if (handoff?.input) setTopic(handoff.input)
-  }, [])
 
   const PHASE_LABELS: Record<string, string> = {
     search: 'Researching the web…',
@@ -66,23 +72,17 @@ export default function ContentStudio() {
     setSavedMsg('')
     setSelectedArticle(null)
 
-    const authToken = localStorage.getItem('authToken')
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
-
     try {
-      const resp = await fetch(`${baseUrl}/content/generate`, {
+      const resp = await apiFetch('/content/generate', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ topic, contentType: 'article', tone: 'professional', targetLength: 800, includeWebSearch: true }),
         signal: ctrl.signal
       })
 
-      if (!resp.ok) { setPhase('error'); setErrorMsg('Failed to start generation'); return }
+      if (!resp.ok || !resp.body) { setPhase('error'); setErrorMsg('Failed to start generation'); return }
 
-      const reader = resp.body!.getReader()
+      const reader = resp.body.getReader()
       const decoder = new TextDecoder()
       let buf = ''
       let writingContent = ''
@@ -152,14 +152,6 @@ export default function ContentStudio() {
 
   const isRunning = phase !== 'idle' && phase !== 'done' && phase !== 'error'
 
-  // Gamefield: the article passes down a four-desk line, editor in the corner.
-  const DESK_ORDER: { id: Phase; name: string; role: string }[] = [
-    { id: 'search', name: 'Search', role: 'finds the sources' },
-    { id: 'research', name: 'Research', role: 'reads and notes' },
-    { id: 'outline', name: 'Outline', role: 'shapes the piece' },
-    { id: 'writing', name: 'Writer', role: 'drafts the article' },
-  ]
-
   const field = useMemo<FieldModel>(() => {
     const order = DESK_ORDER.map(d => d.id)
     const at = order.indexOf(phase)
@@ -202,15 +194,15 @@ export default function ContentStudio() {
   }, [phase, currentPhaseLabel, finalContent, errorMsg, topic])
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 220px', height: 'calc(100vh - 56px)' }}>
+    <div className="cstudio-grid">
 
       {/* Main content area */}
-      <div style={{ padding: '24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="cstudio-stack">
 
         {/* Header */}
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}>Content Studio</h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0 }}>
+          <h1 className="cstudio-heading">Content Studio</h1>
+          <p className="cstudio-text">
             Generate long-form SEO articles powered by AI research and publish them anywhere via webhook.
           </p>
         </div>
@@ -224,15 +216,14 @@ export default function ContentStudio() {
         />
 
         {/* Input card */}
-        <div className="card" style={{ padding: '20px 24px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1 }}>KEYWORD OR TOPIC</label>
+        <div className="card cstudio-card">
+          <div className="cstudio-row">
+            <label className="cstudio-label">KEYWORD OR TOPIC</label>
             <PromptPicker onSelect={p => setTopic(p.content)} />
           </div>
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <div className="cstudio-row-2">
             <input
-              className="form-input"
-              style={{ flex: 1, fontSize: 14 }}
+              className="form-input cstudio-field"
               placeholder="e.g. best AI tools for content marketing 2025"
               value={topic}
               onChange={e => setTopic(e.target.value)}
@@ -240,18 +231,18 @@ export default function ContentStudio() {
               disabled={isRunning}
             />
             {isRunning ? (
-              <button className="btn btn-secondary" onClick={handleStop} style={{ whiteSpace: 'nowrap' }}>
-                <PhosphorIcon className="bi bi-stop-fill" style={{ marginRight: 6 }} />Stop
+              <button className="btn btn-secondary cstudio-button" onClick={handleStop}>
+                <PhosphorIcon className="bi bi-stop-fill cstudio-icon" />Stop
               </button>
             ) : (
-              <button className="btn btn-primary" onClick={handleGenerate} disabled={!topic.trim()} style={{ whiteSpace: 'nowrap' }}>
+              <button className="btn btn-primary cstudio-button" onClick={handleGenerate} disabled={!topic.trim()}>
                 Generate
               </button>
             )}
           </div>
           {isRunning && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, color: 'var(--primary)', fontSize: 13 }}>
-              <div className="spinner" style={{ width: 14, height: 14 }} />
+            <div className="cstudio-row-3">
+              <div className="spinner cstudio-block" />
               {currentPhaseLabel}
             </div>
           )}
@@ -259,51 +250,51 @@ export default function ContentStudio() {
 
         {/* Error */}
         {phase === 'error' && (
-          <div style={{ color: '#ef4444', fontSize: 13, padding: '10px 14px', background: '#ef444410', borderRadius: 8, border: '1px solid #ef444330' }}>
-            <PhosphorIcon className="bi bi-exclamation-circle" style={{ marginRight: 6 }} />{errorMsg}
+          <div className="cstudio-note">
+            <PhosphorIcon className="bi bi-exclamation-circle cstudio-icon" />{errorMsg}
           </div>
         )}
 
         {/* Generated article or selected saved article */}
         {selectedArticle ? (
-          <div className="card" style={{ padding: '20px 24px', flex: 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <div className="card cstudio-card-2">
+            <div className="cstudio-row-4">
               <div>
-                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{selectedArticle.topic}</h3>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>~{selectedArticle.wordCount} words · {selectedArticle.savedAt}</span>
+                <h3 className="cstudio-heading-2">{selectedArticle.topic}</h3>
+                <span className="cstudio-note-2">~{selectedArticle.wordCount} words · {selectedArticle.savedAt}</span>
               </div>
-              <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => setSelectedArticle(null)}>
-                <PhosphorIcon className="bi bi-x" style={{ marginRight: 4 }} />Close
+              <button className="btn btn-secondary cstudio-button-2" onClick={() => setSelectedArticle(null)}>
+                <PhosphorIcon className="bi bi-x cstudio-icon-2" />Close
               </button>
             </div>
-            <div style={{ background: 'var(--bg-secondary)', padding: 16, borderRadius: 8, fontSize: 14, lineHeight: 1.7, whiteSpace: 'pre-wrap', maxHeight: 500, overflowY: 'auto' }}>
+            <div className="cstudio-note-3">
               {selectedArticle.content}
             </div>
           </div>
         ) : (phase === 'writing' || phase === 'done') && finalContent ? (
-          <div className="card" style={{ padding: '20px 24px', flex: 1 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <div className="card cstudio-card-2">
+            <div className="cstudio-row-4">
               <div>
-                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
+                <h3 className="cstudio-heading-2">
                   Article
-                  {phase === 'writing' && <span style={{ fontSize: 12, color: 'var(--primary)', marginLeft: 10 }}>Writing…</span>}
+                  {phase === 'writing' && <span className="cstudio-note-4">Writing…</span>}
                 </h3>
-                {phase === 'done' && <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>~{finalContent.split(/\s+/).length} words</span>}
+                {phase === 'done' && <span className="cstudio-note-2">~{finalContent.split(/\s+/).length} words</span>}
               </div>
               {phase === 'done' && (
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={copyContent}>
-                    <PhosphorIcon className={`bi ${copied ? 'bi-check2' : 'bi-clipboard'}`} style={{ marginRight: 4 }} />
+                <div className="cstudio-row-5">
+                  <button className="btn btn-secondary cstudio-button-2" onClick={copyContent}>
+                    <PhosphorIcon className={`bi ${copied ? 'bi-check2' : 'bi-clipboard'} cstudio-icon-2`} />
                     {copied ? 'Copied' : 'Copy'}
                   </button>
-                  <button className="btn btn-primary" style={{ fontSize: 13 }} onClick={saveArticle}>
-                    <PhosphorIcon className="bi bi-bookmark" style={{ marginRight: 4 }} />
+                  <button className="btn btn-primary cstudio-button-2" onClick={saveArticle}>
+                    <PhosphorIcon className="bi bi-bookmark cstudio-icon-2" />
                     {savedMsg || 'Save'}
                   </button>
                 </div>
               )}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+            <div className="cstudio-row-6">
               <ExportButtons
                 title={topic || 'Content Studio'}
                 filenameBase="content-studio"
@@ -312,28 +303,28 @@ export default function ContentStudio() {
                 size="sm"
               />
             </div>
-            <div ref={exportRef} data-visualize style={{ background: 'var(--bg-secondary)', padding: 16, borderRadius: 8, fontSize: 14, lineHeight: 1.7, whiteSpace: 'pre-wrap', maxHeight: 560, overflowY: 'auto' }}>
+            <div ref={exportRef} data-visualize className="cstudio-note-5">
               {finalContent}
-              {phase === 'writing' && <span style={{ animation: 'pulse 1s infinite' }}>|</span>}
+              {phase === 'writing' && <span className="cstudio-note-6">|</span>}
             </div>
           </div>
         ) : null}
       </div>
 
       {/* Saved Articles panel */}
-      <div style={{ borderLeft: '1px solid var(--border)', background: 'var(--card-bg)', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
-        <div style={{ padding: '16px 16px 10px', borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
-          <h4 style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1, margin: 0 }}>SAVED ARTICLES</h4>
+      <div className="cstudio-stack-2">
+        <div className="cstudio-block-2">
+          <h4 className="cstudio-heading-3">SAVED ARTICLES</h4>
         </div>
         {savedArticles.length === 0 ? (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center' }}>
-            <PhosphorIcon className="bi bi-file-earmark-text" style={{ fontSize: 32, color: 'var(--text-muted)', marginBottom: 10 }} />
-            <p style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5, margin: 0 }}>
+          <div className="cstudio-stack-3">
+            <PhosphorIcon className="bi bi-file-earmark-text cstudio-icon-3" />
+            <p className="cstudio-text-2">
               No saved articles yet.<br />Generate one and click Save.
             </p>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', padding: 8, gap: 4 }}>
+          <div className="cstudio-stack-4">
             {savedArticles.map(a => (
               <div
                 key={a.id}
@@ -345,12 +336,12 @@ export default function ContentStudio() {
                   transition: 'background 0.15s'
                 }}
               >
-                <p style={{ margin: '0 0 2px', fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.topic}</p>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>~{a.wordCount}w · {a.savedAt}</span>
+                <p className="cstudio-text-3">{a.topic}</p>
+                <div className="cstudio-row-7">
+                  <span className="cstudio-note-7">~{a.wordCount}w · {a.savedAt}</span>
                   <button
                     onClick={e => { e.stopPropagation(); deleteArticle(a.id) }}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: 'var(--text-muted)', fontSize: 12 }}
+                    className="cstudio-button-3"
                   >
                     <PhosphorIcon className="bi bi-trash" />
                   </button>

@@ -14,8 +14,12 @@ const { app, BrowserWindow, WebContentsView, ipcMain, shell, Menu, Notification,
 const { execFile } = require('child_process')
 const path = require('path')
 const fs = require('fs')
-const { loadApps } = require('./apps')
-const { ProcessManager } = require('./processes')
+const { loadApps, prepareApps } = require('./apps')
+// Installed from the installer (code inside app.asar), not run from the source folder.
+// app.isPackaged can't tell: it is also true for the branded Atrium.exe a source run uses.
+const INSTALLED = /[\\/]app\.asar([\\/]|$)/i.test(__dirname)
+const { ProcessManager, listeners: portListeners, killTree } = require('./processes')
+const { seal, open: unseal, needsSealing, SecretFile } = require('./secrets')
 const { LocalClaude, findClaude } = require('./local-claude')
 const { McpHub, ExposedServer } = require('./mcp')
 const { randomBytes } = require('crypto')
@@ -27,7 +31,8 @@ const { pickSource } = require('./capture-picker')
 
 // The app is called Atrium, but its data (settings, every app's database)
 // stays in the folder it has always used, so renaming loses nothing.
-app.setPath('userData', path.join(app.getPath('appData'), 'App Launcher'))
+// (An explicit --user-data-dir wins: a separate profile, e.g. to try a copy alongside.)
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'App Launcher'))
 
 // One launcher per computer: a second launch just brings this one forward.
 if (!app.requestSingleInstanceLock()) {
@@ -68,8 +73,27 @@ const DEFAULT_SETTINGS = {
   setupDone: false, // the guided "Let's get you started" was finished or skipped
   recent: [], // slugs, most recently opened first — warm-up does these early
 }
+// Secrets inside settings (AI keys, MCP credentials, the MCP expose key) are
+// encrypted at rest with safeStorage (secrets.js); in memory they are plain.
+function mapSecrets(s, fn) {
+  const out = structuredClone(s)
+  for (const k of ['anthropicKey', 'azureKey', 'openaiKey']) out.ai[k] = fn(out.ai[k] || '')
+  out.mcp.expose.key = fn(out.mcp.expose.key || '')
+  out.mcp.servers = out.mcp.servers.map(x => ({ ...x, env: fn(x.env || ''), headers: fn(x.headers || '') }))
+  return out
+}
 function loadSettings() {
-  try {
+  let stored
+  try { stored = readSettingsFile() } catch { return structuredClone(DEFAULT_SETTINGS) }
+  // Migrate: values saved before encryption get encrypted now.
+  let plaintext = false
+  mapSecrets(stored, v => { if (needsSealing(v)) plaintext = true; return v })
+  const s = mapSecrets(stored, unseal)
+  if (plaintext) { try { saveSettings(s) } catch { /* next save */ } }
+  return s
+}
+function readSettingsFile() {
+  {
     const saved = JSON.parse(fs.readFileSync(dataFile('settings.json'), 'utf8'))
     // Older settings files lack newer fields (e.g. Ollama, pins); fill them from the defaults.
     return {
@@ -84,13 +108,19 @@ function loadSettings() {
       pins: Array.isArray(saved.pins) ? saved.pins.filter(s => typeof s === 'string') : [],
       recent: Array.isArray(saved.recent) ? saved.recent.filter(s => typeof s === 'string').slice(0, 50) : [],
     }
-  } catch { return structuredClone(DEFAULT_SETTINGS) }
+  }
 }
 function saveSettings(s) {
-  fs.mkdirSync(path.dirname(dataFile('settings.json')), { recursive: true })
-  fs.writeFileSync(dataFile('settings.json'), JSON.stringify(s, null, 2), { mode: 0o600 })
+  const file = dataFile('settings.json')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(mapSecrets(s, seal), null, 2), { mode: 0o600 })
+  fs.renameSync(`${file}.tmp`, file)
 }
 let settings = null
+// Per-app JWT signing keys and the phone-access TLS key, encrypted (secrets.js).
+let appSecrets = null
+/** The app's own JWT signing key: random, made once, kept — so sessions survive a restart. */
+const jwtKeyFor = slug => appSecrets.getOrCreate(`jwt:${slug}`)
 
 // "Claude on this computer" (local-claude.js): used when chosen, and also when
 // Claude is the choice but no Claude key was given — so a computer with Claude
@@ -102,7 +132,14 @@ function useLocalClaude() {
 }
 
 /** Everything one app's service is started with: AI settings, plus its own way into the MCP gateway. */
-const appEnv = a => ({ ...aiEnv(), ...(mcp ? mcp.envFor(a.slug) : {}), ...(a.slug === 'pdf-services' ? pdfMcpEnv() : {}) })
+// Jwt__Key: one persistent random key per app (encrypted at rest), so the owner
+// session the app's screens hold stays valid across restarts of its service.
+const appEnv = a => ({
+  ...aiEnv(), ...(mcp ? mcp.envFor(a.slug) : {}), ...(a.slug === 'pdf-services' ? pdfMcpEnv() : {}),
+  // Backup & Restore needs every app's ports to tell which ones are running.
+  ...(a.slug === 'backup-restore' ? { ATRIUM_APP_PORTS: JSON.stringify(Object.fromEntries(apps.map(x => [x.slug, [x.bePort, x.fePort]]))) } : {}),
+  Jwt__Key: jwtKeyFor(a.slug),
+})
 
 // PDF Services has MCP tools of its own (pdf_convert, pdf_edit, pdf_text…).
 // Atrium switches them on with a key that changes every session, working on
@@ -131,6 +168,7 @@ const ATRIUM_TOOLS = [
     run: ({ app: name }) => { const a = findApp(name); launch(a); return `Opening ${a.title} in Atrium.` } },
   { name: 'start_app', description: 'Start an app in the background so it is ready, without opening it.', inputSchema: appArg,
     run: ({ app: name }) => { const a = findApp(name); launch(a, { open: false }); return `${a.title} is getting ready.` } },
+  // Restart stops only Atrium's own copy of the app; it never stops another program.
   { name: 'restart_app', description: 'Restart an app fresh.', inputSchema: appArg,
     run: async ({ app: name }) => { const a = findApp(name); await procs.restart(a, appEnv(a)); return `${a.title} is restarting.` } },
 ]
@@ -166,8 +204,22 @@ function aiEnv() {
   set('AzureOpenAI__Endpoint', a.azureEndpoint); set('AzureOpenAI__ApiKey', a.azureKey); set('AzureOpenAI__DeploymentName', a.azureDeployment)
   set('OpenAI__ApiKey', a.openaiKey); set('OpenAI__DefaultModel', a.openaiModel)
   // A local model through Ollama: no key, nothing leaves this computer.
-  if (a.ollamaEnabled) { env.Ollama__Enabled = 'true'; set('Ollama__BaseUrl', a.ollamaUrl); set('Ollama__Model', a.ollamaModel) }
+  if (a.ollamaEnabled) {
+    env.Ollama__Enabled = 'true'; set('Ollama__BaseUrl', a.ollamaUrl); set('Ollama__Model', a.ollamaModel)
+    // The Local Models app's "Use for all apps" choice wins over the Settings model.
+    const chosen = localModelsChoice()
+    if (chosen) env.Ollama__Model = chosen
+  }
   return env
+}
+
+/** The model the Local Models app chose for every app, if it saved a valid one. */
+const LOCAL_MODELS_CHOICE = () => path.join(dataRoot(), 'local-models', 'use-for-all-apps.json')
+function localModelsChoice() {
+  try {
+    const model = JSON.parse(fs.readFileSync(LOCAL_MODELS_CHOICE(), 'utf8'))?.model
+    return typeof model === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/.test(model) ? model : null
+  } catch { return null }
 }
 
 // Never send keys back to the UI — only whether each one is set.
@@ -217,10 +269,13 @@ function appView(a) {
   return {
     builtIn: BUILT_IN.has(a.slug),
     slug: a.slug, title: a.title, blurb: a.blurb, icon: a.icon, fePort: a.fePort, bePort: a.bePort,
-    palette: a.palette, exists: a.exists, ready: !!(a.backend && a.frontend), installed: a.installed,
+    palette: a.palette, exists: a.exists, ready: !!(a.published || (a.backend && a.frontend)), installed: a.installed || !!a.published,
     url: appUrl(a), pinned: settings.pins.includes(a.slug),
+    // 'published' (a Release build from scripts/build-apps.mjs) or 'dev' (dotnet run + Vite).
+    mode: runMode(a), uiPort: uiPort(a),
     backend: procs.state(a.slug, 'be'), frontend: procs.state(a.slug, 'fe'),
     opening: pendingOpen.has(a.slug), problem: problemFor(a),
+    portBusy: portBusy.get(a.slug) || null,
     warming: warmup.isWarming(a.slug), queued: warmup.isQueued(a.slug),
     // On the phone the app opens at this port on Atrium's Wi-Fi address (remote.js).
     phonePort: a.fePort + PHONE_PORT_OFFSET, homePath: a.homePath || '/',
@@ -243,22 +298,32 @@ const PROBLEMS = [
     text: 'This computer needs Node.js to run the apps.', fix: { label: 'Download Node.js', url: 'https://nodejs.org/en/download' } },
   { test: /npm install failed|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|ECONNRESET/i,
     text: 'Setting the app up for the first time needs the internet. Check your connection and try again.' },
-  { test: /still in use and could not be freed/i,
-    text: 'Another program is holding on to what this app needs, so it couldn’t start. Press Try again — Atrium will clear it.' },
-  { test: /NETSDK1045|does not support targeting \.NET 8|requires \.NET/i,
-    text: 'This app needs a .NET version this computer doesn’t have yet.', fix: { label: 'Download .NET 8', url: 'https://dotnet.microsoft.com/download/dotnet/8.0' } },
+  { test: /NETSDK1045|does not support targeting \.NET|requires \.NET|framework 'Microsoft\.(AspNetCore|NETCore)\.App', version '10/i,
+    text: 'This app needs a .NET version this computer doesn’t have yet.', fix: { label: 'Download .NET 10 SDK', url: 'https://dotnet.microsoft.com/download/dotnet/10.0' } },
 ]
+// slug -> { port, holders: [{ pid, name }] } when another program holds the app's port.
+const portBusy = new Map()
+function notePortBusy(a, err) {
+  if (err?.code === 'PORT_BUSY') portBusy.set(a.slug, { port: err.port, holders: err.holders || [] })
+}
 function problemFor(a) {
   const be = procs.state(a.slug, 'be'), fe = procs.state(a.slug, 'fe')
   const err = startErrors.get(a.slug)
+  const busy = portBusy.get(a.slug)
+  if (err && busy) {
+    const who = busy.holders.length ? busy.holders.map(h => h.name.replace(/\.exe$/i, '')).join(', ') : 'another program'
+    return { text: `${who} is using what this app needs to start. Close it and press Try again — or stop it from here.`, fix: null, portBusy: busy }
+  }
   if (!err && be !== 'failed' && fe !== 'failed') return null
   const text = [err || '', ...procs.log(a.slug, 'be').slice(-60), ...procs.log(a.slug, 'fe').slice(-60)].join('\n')
   const known = PROBLEMS.find(p => p.test.test(text))
   return known ? { text: known.text, fix: known.fix || null } : { text: 'The app stopped unexpectedly. Try again — if it keeps happening, copy the details and send them to whoever set this up.', fix: null }
 }
 
-function launch(a, { open = true } = {}) {
-  if (!a.backend || !a.frontend) throw new Error('This app’s files are missing from this computer.')
+/** fromPhone: start only — never stops anything, not even Atrium's own copy. */
+function launch(a, { open = true, fromPhone = false } = {}) {
+  // A ready-built app needs only its build; from source it needs both halves.
+  if (!a.published && !(a.backend && a.frontend)) throw new Error('This app’s files are missing from this computer.')
   warmup.forget(a.slug)
   if (open) noteRecent(a.slug)
   const be = procs.state(a.slug, 'be'), fe = procs.state(a.slug, 'fe')
@@ -273,23 +338,26 @@ function launch(a, { open = true } = {}) {
   const starting = [be, fe].some(s => s === 'starting' || s === 'installing')
   if (starting && !procs.preparing.has(a.slug)) { emit({ type: 'apps' }); return }
   // Start in the background so the click returns at once; the card follows along.
-  startErrors.delete(a.slug)
-  procs.start(a, appEnv(a)).catch(err => {
+  startErrors.delete(a.slug); portBusy.delete(a.slug)
+  procs.start(a, appEnv(a), { onlyIfStopped: fromPhone }).catch(err => {
     pendingOpen.delete(a.slug)
     tellWhenReady.delete(a.slug)
     startErrors.set(a.slug, err.message)
+    notePortBusy(a, err)
     emit({ type: 'apps' })
     notifyProblem(a)
   })
   emit({ type: 'apps' })
 }
 
-// A warm-up start: quiet (no notifications), and it never takes ports from
-// another program. Resolves once the app's processes are up and booting.
+// A warm-up start: quiet (no notifications). Like every start it never takes
+// a port from another program; an app whose port is busy is skipped.
+// Resolves once the app's processes are up and booting.
 function warmStart(a) {
-  startErrors.delete(a.slug)
-  return procs.start(a, appEnv(a), { takePorts: false }).catch(err => {
+  startErrors.delete(a.slug); portBusy.delete(a.slug)
+  return procs.start(a, appEnv(a)).catch(err => {
     if (err.code !== 'PORT_BUSY') startErrors.set(a.slug, err.message)
+    notePortBusy(a, err)
     emit({ type: 'apps' })
     throw err
   })
@@ -300,8 +368,8 @@ function warmStart(a) {
 // so an app that can't run doesn't loop forever).
 const alwaysOn = () => !!settings.desktop.warmUp
 function quietStart(a) {
-  startErrors.delete(a.slug)
-  procs.start(a, appEnv(a)).catch(err => { startErrors.set(a.slug, err.message); emit({ type: 'apps' }) })
+  startErrors.delete(a.slug); portBusy.delete(a.slug)
+  procs.start(a, appEnv(a)).catch(err => { startErrors.set(a.slug, err.message); notePortBusy(a, err); emit({ type: 'apps' }) })
 }
 const crashRestarts = new Map() // slug -> times it was restarted after crashing
 const CRASH_LIMIT = 3, CRASH_WINDOW_MS = 10 * 60 * 1000
@@ -335,6 +403,15 @@ async function beginWarmUp() {
 // New AI keys reach running apps by restarting only their service; their
 // screens, and any window showing them, stay put.
 // Runs in the background, a few at a time; returns how many it's restarting.
+/** Restart the apps when the Local Models app changes the model every app uses. */
+function watchLocalModelsChoice() {
+  let last = JSON.stringify(aiEnv())
+  fs.watchFile(LOCAL_MODELS_CHOICE(), { interval: 5000 }, () => {
+    const now = JSON.stringify(aiEnv())
+    if (now !== last) { last = now; restartServices() }
+  })
+}
+
 function restartServices() {
   const queue = apps.filter(a => procs.state(a.slug, 'be') === 'running')
   const worker = async () => { for (let a; (a = queue.shift());) await procs.restartBackend(a, appEnv(a)).catch(() => {}) }
@@ -346,15 +423,27 @@ function restartServices() {
 // Open the launcher when the person signs in, straight to the tray.
 function applyLoginItem() {
   if (!['win32', 'darwin'].includes(process.platform)) return
-  const args = app.isPackaged ? ['--hidden'] : [app.getAppPath(), '--hidden']
-  app.setLoginItemSettings({ openAtLogin: !!settings.desktop.openAtLogin, path: process.execPath, args })
+  const args = INSTALLED ? ['--hidden'] : [app.getAppPath(), '--hidden']
+  app.setLoginItemSettings({ openAtLogin: !!settings.desktop.openAtLogin, path: brandedExe(), args })
 }
 
-// What the apps need on this computer: the .NET 10 SDK (builds every app's
-// service; PDF Services runs on it), the .NET 8 runtime (most services run on
-// it), and Node.js (the screens). Checked once and on "Check again".
+// What the apps need on this computer: the .NET 10 SDK (builds and runs every
+// app's service — all of them target net10.0; it includes the ASP.NET Core 10
+// runtime a published build needs) and Node.js (the screens in dev mode).
+// Checked once and on "Check again".
+/** The .NET runtime the installer ships (resources/dotnet), so nothing needs installing first. */
+function bundledDotnet() {
+  if (!INSTALLED) return null
+  const exe = path.join(process.resourcesPath, 'dotnet', process.platform === 'win32' ? 'dotnet.exe' : 'dotnet')
+  return fs.existsSync(exe) ? exe : null
+}
+
 let requirementsCache = null
 function requirements(force = false) {
+  // Installed, the apps come ready-built with their own runtime: nothing to install.
+  if (INSTALLED) return Promise.resolve(bundledDotnet()
+    ? { ok: true, missing: [] }
+    : { ok: false, missing: [{ name: 'Atrium’s app runtime is missing. Reinstall Atrium.', url: 'https://github.com/kartik-ramachandran/app-suite/releases/latest' }] })
   if (requirementsCache && !force) return requirementsCache
   const run = (cmd, args) => new Promise(resolve =>
     execFile(cmd, args, { windowsHide: true, timeout: 15000, shell: process.platform === 'win32' && cmd === 'npm' }, (err, out) => resolve(err ? null : String(out))))
@@ -362,14 +451,18 @@ function requirements(force = false) {
     const majors = String(sdks || '').split(/\r?\n/).map(l => Number((l.match(/^(\d+)\./) || [])[1])).filter(Boolean)
     const missing = []
     if (!majors.some(m => m >= 10)) missing.push({ name: majors.length ? '.NET 10 SDK (this computer has an older one)' : 'Microsoft .NET 10 SDK', url: 'https://dotnet.microsoft.com/download/dotnet/10.0' })
-    if (!/Microsoft\.AspNetCore\.App 8\./.test(String(runtimes || ''))) missing.push({ name: '.NET 8 runtime (ASP.NET Core)', url: 'https://dotnet.microsoft.com/download/dotnet/8.0' })
+    if (!/Microsoft\.AspNetCore\.App (1\d|[2-9]\d)\./.test(String(runtimes || ''))) missing.push({ name: '.NET 10 runtime (ASP.NET Core)', url: 'https://dotnet.microsoft.com/download/dotnet/10.0' })
     if (!node || !npm) missing.push({ name: 'Node.js', url: 'https://nodejs.org/en/download' })
     return { ok: missing.length === 0, missing }
   })
   return requirementsCache
 }
-const appUrl = a => `http://localhost:${a.fePort}${a.homePath || '/'}`
-const appOrigin = a => `http://localhost:${a.fePort}`
+// A published build serves its screens from the service's own port; dev mode
+// from the Vite port. A running app keeps the mode it was started in.
+const runMode = a => (procs.isLive(a.slug) && procs.modes.get(a.slug)) || procs.modeOf(a)
+const uiPort = a => (runMode(a) === 'published' ? a.bePort : a.fePort)
+const appUrl = a => `http://localhost:${uiPort(a)}${a.homePath || '/'}`
+const appOrigin = a => `http://localhost:${uiPort(a)}`
 
 const find = slug => {
   const a = apps.find(x => x.slug === slug)
@@ -388,7 +481,7 @@ const ALLOWED_PERMISSIONS = new Set(['media', 'display-capture', 'clipboard-sani
 const isAppOrigin = url => {
   try {
     const u = new URL(url)
-    return u.protocol === 'http:' && u.hostname === 'localhost' && apps.some(a => String(a.fePort) === u.port)
+    return u.protocol === 'http:' && u.hostname === 'localhost' && apps.some(a => String(uiPort(a)) === u.port)
   } catch { return false }
 }
 
@@ -777,7 +870,7 @@ function checkKnowledgeFolder(raw) {
   const trimmed = raw.trim().replace(/^"(.*)"$/, '$1')
   if (!trimmed) return { ok: false, error: 'Type or paste a folder path.' }
   if (!path.isAbsolute(trimmed)) return { ok: false, error: 'Use the full path, for example ' + path.join(app.getPath('documents'), 'Notes') + '.' }
-  // The folder's full name: Windows also has short names (C:\USERS\KARTIK~1), and
+  // The folder's full name: Windows also has short names (C:\USERS\USER~1), and
   // Cosmos reports progress under the full one.
   let p = path.resolve(trimmed)
   try { p = fs.realpathSync.native(p) } catch { /* checked below */ }
@@ -800,24 +893,48 @@ async function call(method, args, { remote: fromPhone = false } = {}) {
     case 'apps': return apps.map(appView)
     // The one button: start if needed, then open when ready. From a phone it
     // only starts (apps open on the computer).
-    case 'launch': launch(find(args[0]), { open: !fromPhone }); return appView(find(args[0]))
+    // From a phone, launch only ever STARTS an app that isn't running: it never
+    // stops or restarts anything. Every method that stops a process is desktop-only.
+    case 'launch': launch(find(args[0]), { open: !fromPhone, fromPhone }); return appView(find(args[0]))
     case 'requirements': return requirements(!!args[0])
     case 'start': {
+      if (fromPhone) throw new Error('Only the computer can do that.')
       const a = find(args[0])
       warmup.forget(a.slug); tellWhenReady.add(a.slug)
-      await procs.start(a, appEnv(a))
+      startErrors.delete(a.slug); portBusy.delete(a.slug)
+      try { await procs.start(a, appEnv(a)) } catch (err) { startErrors.set(a.slug, err.message); notePortBusy(a, err); throw err }
       return appView(a)
     }
     case 'restart': {
+      if (fromPhone) throw new Error('Only the computer can do that.')
       const a = find(args[0])
       warmup.forget(a.slug); tellWhenReady.add(a.slug)
-      startErrors.delete(a.slug)
-      await procs.restart(a, appEnv(a))
+      startErrors.delete(a.slug); portBusy.delete(a.slug)
+      try { await procs.restart(a, appEnv(a)) } catch (err) { startErrors.set(a.slug, err.message); notePortBusy(a, err); throw err }
       return appView(a)
+    }
+    // Another program holds this app's port: stop it — only on the desktop,
+    // only after the person confirms, and only if that same process still holds it.
+    case 'freePort': {
+      if (fromPhone) throw new Error('Only the computer can do that.')
+      const a = find(args[0])
+      const busy = portBusy.get(a.slug)
+      if (!busy) return { stopped: false }
+      const now = await portListeners(busy.port)
+      const targets = now.filter(p => busy.holders.some(h => h.pid === p.pid))
+      if (!targets.length) { portBusy.delete(a.slug); startErrors.delete(a.slug); emit({ type: 'apps' }); return { stopped: false, gone: true } }
+      const names = targets.map(p => `${p.name} (process ${p.pid})`).join(', ')
+      if (!await confirmBox(`Stop ${names}?`,
+        `It is using port ${busy.port}, which ${a.title} needs. It is not part of Atrium — stopping it may lose unsaved work in that program.\n\n${targets.map(p => p.cmd).filter(Boolean).join('\n').slice(0, 600)}`, 'Stop it')) return { stopped: false }
+      await Promise.all(targets.map(p => killTree(p.pid)))
+      portBusy.delete(a.slug); startErrors.delete(a.slug)
+      emit({ type: 'apps' })
+      return { stopped: true }
     }
     // Close: the app's tab and window close and it stops. With "get every app
     // ready" on, apps are always kept ready, so it then starts again, fresh.
     case 'stop': {
+      if (fromPhone) throw new Error('Only the computer can do that.')
       const a = find(args[0])
       warmup.forget(a.slug); pendingOpen.delete(a.slug); tellWhenReady.delete(a.slug); startErrors.delete(a.slug)
       closeAppWindow(a.slug); closeTab(a.slug); await procs.stop(a.slug)
@@ -825,6 +942,7 @@ async function call(method, args, { remote: fromPhone = false } = {}) {
       return appView(a)
     }
     case 'stopAll': {
+      if (fromPhone) throw new Error('Only the computer can do that.')
       pendingOpen.clear(); tellWhenReady.clear(); startErrors.clear()
       for (const slug of appWindows.keys()) closeAppWindow(slug)
       for (const slug of [...tabs.keys()]) closeTab(slug)
@@ -888,7 +1006,11 @@ async function call(method, args, { remote: fromPhone = false } = {}) {
       return { moved: true, dir: dataRoot() }
     }
     // ── Integrations (MCP servers) ──
-    case 'mcpList': return mcpView()
+    case 'mcpList': {
+      const v = mcpView()
+      // The key outside AI tools use is shown on the computer only.
+      return fromPhone ? { ...v, expose: { ...v.expose, key: '' } } : v
+    }
     case 'mcpSave': {
       if (fromPhone) throw new Error('Change integrations on the computer.')
       const saved = mcpMerge(args[0] || {})
@@ -1097,9 +1219,17 @@ async function call(method, args, { remote: fromPhone = false } = {}) {
 
     case 'ollamaStatus': if (fromPhone) throw new Error('Check Ollama on the computer.'); return ollamaStatus(args[0])
 
-    case 'phoneStatus': return remote.status()
-    case 'phoneStart': if (fromPhone) throw new Error('Only the computer can do that.'); { const s = await remote.start(); tray?.update(); return s }
+    // Phone access: everything but "am I paired" is desktop-only.
+    case 'phoneStatus': return fromPhone ? { on: true, paired: true } : remote.status()
+    case 'phoneStart': {
+      if (fromPhone) throw new Error('Only the computer can do that.')
+      const s = await remote.start(args[0] ? String(args[0]) : undefined)
+      tray?.update()
+      return s
+    }
     case 'phoneStop': if (fromPhone) throw new Error('Only the computer can do that.'); { const s = await remote.stop(); tray?.update(); return s }
+    case 'phoneNewCode': if (fromPhone) throw new Error('Only the computer can do that.'); return remote.server ? remote.newCode() : remote.status()
+    case 'phoneRevoke': if (fromPhone) throw new Error('Only the computer can do that.'); remote.revoke(String(args[0] || '')); return remote.status()
 
     default: throw new Error(`Unknown action: ${method}`)
   }
@@ -1162,7 +1292,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: saved?.width || 1320, height: saved?.height || 880, x: saved?.x, y: saved?.y,
     minWidth: 900, minHeight: 600,
-    title: 'Atrium', backgroundColor: '#fff8f3', show: false,
+    title: 'Atrium', backgroundColor: '#f2f5ee', show: false,
     ...withIcon(),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   })
@@ -1172,9 +1302,9 @@ function createWindow() {
       appId: APP_ID,
       // Installed, the icon is built into Atrium.exe (Windows can't read one
       // from inside the app archive); from source it's the .ico in assets.
-      appIconPath: app.isPackaged ? process.execPath : path.join(__dirname, 'renderer', 'assets', 'atrium.ico'),
+      appIconPath: INSTALLED ? process.execPath : path.join(__dirname, 'renderer', 'assets', 'atrium.ico'),
       appIconIndex: 0,
-      relaunchCommand: app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${__dirname}"`,
+      relaunchCommand: INSTALLED ? `"${process.execPath}"` : `"${brandedExe()}" "${__dirname}"`,
       relaunchDisplayName: 'Atrium',
     })
   }
@@ -1217,11 +1347,23 @@ const APP_ID = 'io.github.kartik-ramachandran.atrium'
 // shortcut carrying that identity. The installer makes one; run from source
 // there is none, so Windows falls back to electron.exe's icon (Electron's
 // atom). This makes the same shortcut for the source run.
+/**
+ * The program to start Atrium with. From source, scripts/windows-branding.ps1
+ * makes Atrium.exe, a copy of electron.exe carrying Atrium's icon and name, so
+ * the taskbar and Task Manager show Atrium, not Electron's atom; use it when
+ * it's there.
+ */
+function brandedExe() {
+  if (INSTALLED) return process.execPath
+  const branded = path.join(path.dirname(process.execPath), 'Atrium.exe')
+  return fs.existsSync(branded) ? branded : process.execPath
+}
+
 function ensureSourceShortcut() {
-  if (process.platform !== 'win32' || app.isPackaged) return
+  if (process.platform !== 'win32' || INSTALLED) return
   const link = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Atrium (from source).lnk')
   const details = {
-    target: process.execPath,
+    target: brandedExe(),
     args: `"${app.getAppPath()}"`,
     cwd: app.getAppPath(),
     icon: path.join(__dirname, 'renderer', 'assets', 'atrium.ico'),
@@ -1238,7 +1380,8 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
   ensureSourceShortcut()
   settings = loadSettings()
-  procs = new ProcessManager({ dataRoot: dataRoot(), onChange: () => warmup.pump() })
+  appSecrets = new SecretFile(dataFile('secrets.json'))
+  procs = new ProcessManager({ dataRoot: dataRoot(), onChange: () => warmup.pump(), stateFile: dataFile('running.json'), dotnet: bundledDotnet(), devAllowed: !INSTALLED })
   warmup = new WarmUp({
     getApps: () => apps,
     stateOf: slug => combined({ backend: procs.state(slug, 'be'), frontend: procs.state(slug, 'fe') }),
@@ -1251,7 +1394,14 @@ app.whenReady().then(() => {
   exposed = new ExposedServer({ hub: mcp, getConfig: () => settings.mcp.expose, ownTools: ATRIUM_TOOLS, getPdfServer: pdfMcpServer })
   remote = new RemoteServer({
     api: { call, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn) } },
-    getApps: () => apps.filter(a => a.frontend).map(a => ({ slug: a.slug, fePort: a.fePort })),
+    // Each app on the phone: its own port, forwarding to wherever its screens are served right now.
+    getApps: () => apps.filter(a => a.frontend || a.published).map(a => ({
+      slug: a.slug, phonePort: a.fePort + PHONE_PORT_OFFSET,
+      target: () => uiPort(apps.find(x => x.slug === a.slug) || a),
+    })),
+    dataDir: app.getPath('userData'),
+    secrets: appSecrets,
+    onChange: () => { if (win && !win.isDestroyed()) win.webContents.send('launcher:event', { type: 'phone' }) },
   })
   tray = new LauncherTray({
     getApps: () => apps.map(appView),
@@ -1266,6 +1416,11 @@ app.whenReady().then(() => {
       quit: () => app.quit(),
     },
   })
+  // Installed: set up any app this version ships new or changed (first run, after an update).
+  try {
+    const { failed } = prepareApps()
+    for (const f of failed) console.error(`Couldn't set up ${f.slug}: ${f.error}`)
+  } catch (err) { console.error('Setting up apps failed:', err) }
   apps = loadApps()
   setupAppSession()
   const icon = bundledIcon()
@@ -1282,9 +1437,11 @@ app.whenReady().then(() => {
   applyLoginItem()
   // Find Claude on this computer before any app starts, so they all get it.
   // (An app opened in that first moment switches over once Claude is found.)
+  // Also first: stop anything a previous Atrium that crashed left running.
   const envAtStart = JSON.stringify(aiEnv())
-  Promise.all([localClaude.start(), localClaude.detect(), mcp.startGateway()]).catch(() => {}).finally(() => {
+  Promise.all([localClaude.start(), localClaude.detect(), mcp.startGateway(), procs.reapLeftovers().catch(() => [])]).catch(() => {}).finally(() => {
     if (JSON.stringify(aiEnv()) !== envAtStart) restartServices()
+    watchLocalModelsChoice()
     beginWarmUp()
     applyExpose()
     writeKnowledgeConfig()
@@ -1305,9 +1462,15 @@ app.on('before-quit', async e => {
   mcp?.close().catch(() => {})
   exposed?.stop().catch(() => {})
   await Promise.allSettled([procs?.stopAll(), remote?.stop()])
+  // Anything that didn't go in time (or a part restarted after a crash
+  // meanwhile) is killed synchronously before the launcher exits.
+  procs?.killAllSync()
   tray?.destroy()
   app.quit()
 })
+// Last line of defence: never leave an app's process tree behind, however the
+// launcher ends (an uncaught error, process.exit).
+process.on('exit', () => { try { procs?.killAllSync() } catch { /* exiting */ } })
 // With the tray keeping it alive, closing the last window doesn't quit; the
 // close handler above decides. Without anything to keep alive, quit.
 app.on('window-all-closed', () => { if (!keepAlive() || !tray?.tray || !settings.desktop.closeToTray) app.quit() })

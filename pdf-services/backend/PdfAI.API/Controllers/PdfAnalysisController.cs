@@ -47,7 +47,7 @@ public class PdfAnalysisController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error comparing PDFs");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -74,7 +74,7 @@ public class PdfAnalysisController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error validating PDF outcome");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -97,7 +97,7 @@ public class PdfAnalysisController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error reviewing PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 }

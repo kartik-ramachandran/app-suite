@@ -1,7 +1,7 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useLayoutEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import { compressImage } from '../utils/imageCompress'
@@ -18,7 +18,7 @@ const VERDICT: Record<string, { icon: string; label: string }> = {
 export default function LabelScanner() {
   const { setBreadcrumbs } = useLayoutControls()
   const { stageProps } = useFieldView('label-scanner')
-  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Label Scanner' }]); return () => setBreadcrumbs([]) }, [])
+  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Label Scanner' }]); return () => setBreadcrumbs([]) }, [setBreadcrumbs])
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -52,7 +52,7 @@ export default function LabelScanner() {
       <AgentStage {...stageProps} model={field} />
 
       <div className="st-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span className="st-muted">Set your allergies/diet in <Link to="/kitchen" style={{ color: '#126f78' }}>Kitchen</Link> for a personalised verdict.</span>
+        <span className="st-muted">Set your allergies/diet in <Link to="/kitchen" style={{ color: 'var(--color-accent, #126f78)' }}>Kitchen</Link> for a personalised verdict.</span>
         <SnapButton onPick={onFile} busy={busy} label="Scan a label" />
       </div>
 

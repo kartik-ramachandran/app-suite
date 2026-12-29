@@ -16,6 +16,12 @@ if (args.Contains(McpStdioFlag))
 
 var builder = WebApplication.CreateBuilder(args);
 
+// appsettings.example.json (committed) supplies the defaults; appsettings.json
+// (git-ignored, optional) and environment variables override it.
+builder.Configuration.Sources.Insert(0, new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
+{
+    Path = "appsettings.example.json", Optional = true, ReloadOnChange = false,
+});
 // Allow up to 100 MB uploads
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 104_857_600);
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o =>
@@ -28,11 +34,18 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// Only this app's own screens may call it from a browser: the Vite dev server
+// (http://localhost:5302) by default, or whatever Cors:AllowedOrigins lists. When
+// the built screens are served from wwwroot they share the API's origin and need
+// no CORS at all.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() is { Length: > 0 } configured
+    ? configured
+    : new[] { "http://localhost:5302", "http://127.0.0.1:5302" };
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Open", policy =>
     {
-        policy.AllowAnyOrigin()
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .WithExposedHeaders("X-Ocr-Page-Count", "X-Redacted-Word-Count", "X-Redacted-Page-Count");
@@ -61,8 +74,24 @@ builder.Services.Configure<IISServerOptions>(options =>
 
 var app = builder.Build();
 
-app.UseSwagger();
-app.UseSwaggerUI();
+// This app has no sign-in, so by default it only answers its own pages on this
+// machine (Middleware/LocalMode.cs; LocalMode:Enabled defaults to true here).
+app.UseLocalModeGuard();
+app.UseJsonExceptionHandler();
+app.UseBaselineSecurityHeaders(app.Environment);
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+else
+{
+    // A release build (launcher/scripts/build-apps.mjs) puts the built screens in
+    // wwwroot, so one process serves API + screens.
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
 
 // CORS comes first so that browsers' preflight requests are answered before any other handling.
 app.UseCors("Open");
@@ -92,6 +121,9 @@ app.UseHttpsRedirection();
 app.MapControllers();
 if (mcpEnabled)
     app.MapMcp(McpRoute);
+
+if (!app.Environment.IsDevelopment())
+    app.MapFallbackToFile("index.html");
 
 app.Run();
 

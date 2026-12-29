@@ -99,7 +99,7 @@ public class ModuleVoiceController : ControllerBase
             // Whisper infers the codec from the extension, so supply a sane one
             // when MediaRecorder omits the filename.
             var name = string.IsNullOrWhiteSpace(audio.FileName) ? "ask.webm" : audio.FileName;
-            question = await _ai.TranscribeAudioAsync(stream, name);
+            question = await _ai.TranscribeAudioAsync(stream, name, ct: ct);
         }
         catch (Exception ex)
         {
@@ -491,7 +491,6 @@ or an action item that is not in the transcript. Be brief and attribute clearly.
 
     private async Task<string> PlantContext()
     {
-        await LifestyleTables.EnsurePlantsAsync(_db, _logger);
 
         var plants = await SafeQuery<PlantRow>($@"
             SELECT ""Name"", ""Nickname"", ""Species"", ""Health"", ""Diagnosis"", ""Light"", ""WaterEveryDays"", ""LastWatered""
@@ -526,7 +525,6 @@ or an action item that is not in the transcript. Be brief and attribute clearly.
 
     private async Task<string> WarrantyContext()
     {
-        await LifestyleTables.EnsureWarrantiesAsync(_db, _logger);
 
         var items = await SafeQuery<WarrantyCtxRow>($@"
             SELECT ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""ExpiryDate""
@@ -548,7 +546,6 @@ or an action item that is not in the transcript. Be brief and attribute clearly.
 
     private async Task<string> MedicineContext()
     {
-        await LifestyleTables.EnsureMedicinesAsync(_db, _logger);
 
         var meds = await SafeQuery<MedicineCtxRow>($@"
             SELECT ""Name"", ""Form"", ""Strength"", ""Purpose"", ""ExpiryDate""
@@ -584,7 +581,6 @@ or an action item that is not in the transcript. Be brief and attribute clearly.
 
     private async Task<string> BillsContext()
     {
-        await LifestyleTables.EnsureBillsAsync(_db, _logger);
 
         var bills = await SafeQuery<BillCtxRow>($@"
             SELECT ""Biller"", ""Category"", ""Amount"", ""Currency"", ""DueDate"", ""Recurring""

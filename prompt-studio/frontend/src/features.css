@@ -172,13 +172,6 @@
 
 .variants-header h3 { font-size: 1rem; font-weight: 600; margin: 0; color: #111827; }
 
-.variants-header-close {
-  background: none; border: none; cursor: pointer;
-  color: #6b7280; font-size: 1.2rem; padding: 0.25rem;
-  border-radius: 6px; transition: all .15s;
-}
-.variants-header-close:hover { background: #f3f4f6; color: #111827; }
-
 
 .variants-body {
   display: grid;
@@ -212,7 +205,7 @@
   font-size: 0.68rem; padding: 0.1rem 0.45rem;
   border-radius: 99px; font-weight: 600;
 }
-.badge-standard  { background: #f9c5dc; color: #126f78; }
+.badge-standard  { background: #f9c5dc; color: var(--ig-magenta); }
 .badge-detailed  { background: #dcfce7; color: #15803d; }
 .badge-concise   { background: #fef3c7; color: #b45309; }
 
@@ -252,7 +245,7 @@
 .btn-use-variant {
   flex: 1;
   padding: 0.4rem 0.75rem;
-  background: #126f78;
+  background: var(--ig-pink);
   color: #fff;
   border: none;
   border-radius: 7px;
@@ -261,7 +254,7 @@
   cursor: pointer;
   transition: background .15s;
 }
-.btn-use-variant:hover { background: #126f78; }
+.btn-use-variant:hover { background: var(--ig-magenta); }
 .btn-copy-variant {
   padding: 0.4rem 0.65rem;
   background: #f3f4f6;
@@ -342,7 +335,7 @@
   outline: none; box-sizing: border-box;
   transition: border-color .15s;
 }
-.varfill-field input:focus { border-color: #126f78; background: #fff; }
+.varfill-field input:focus { border-color: var(--ig-pink); background: #fff; }
 
 
 
@@ -401,7 +394,7 @@
 }
 
 .share-preview-card-top {
-  background: linear-gradient(135deg, #126f78 0%, #10a37f 100%);
+  background: linear-gradient(135deg, var(--ig-pink) 0%, #10a37f 100%);
   padding: 0.75rem 1rem;
   display: flex; align-items: center; gap: 0.5rem;
 }
@@ -465,7 +458,7 @@
 }
 
 .share-view-card-top {
-  background: linear-gradient(135deg, #126f78, #10a37f);
+  background: linear-gradient(135deg, var(--ig-pink), #10a37f);
   padding: 1.25rem 1.5rem;
   display: flex; align-items: center; gap: 0.6rem;
 }
@@ -486,7 +479,7 @@
   text-align: center; margin-top: 1.5rem;
   font-size: 0.78rem; color: #9ca3af;
 }
-.share-view-footer a { color: #126f78; font-weight: 600; }
+.share-view-footer a { color: var(--ig-pink); font-weight: 600; }
 
 /* ── Common small utilities ─────────────────────────────── */
 .feat-btn-close {
@@ -500,11 +493,11 @@
 
 
 .feat-btn-primary {
-  padding: 0.5rem 1rem; background: #126f78; color: #fff;
+  padding: 0.5rem 1rem; background: var(--ig-pink); color: #fff;
   border: none; border-radius: 8px; font-size: 0.82rem; font-weight: 600;
   cursor: pointer; transition: background .15s;
 }
-.feat-btn-primary:hover { background: #126f78; }
+.feat-btn-primary:hover { background: var(--ig-magenta); }
 .feat-btn-secondary {
   padding: 0.5rem 1rem; background: #f3f4f6; color: #374151;
   border: 1px solid #e5e7eb; border-radius: 8px; font-size: 0.82rem;

@@ -382,26 +382,46 @@ const groups: Array<[Icon, string[]]> = [
   [SquaresFourIcon, ['union']], [LockOpenIcon, ['unlock']], [BarcodeIcon, ['upc-scan']], [UploadSimpleIcon, ['upload']], [WavesIcon, ['water']], [WrenchIcon, ['wrench']],
   [XIcon, ['x', 'x-lg']], [XCircleIcon, ['x-circle', 'x-circle-fill', 'x-octagon', 'x-octagon-fill']], [MagnifyingGlassPlusIcon, ['zoom-in']],
   [MicrosoftExcelLogoIcon, ['file-earmark-excel']], [MicrosoftPowerpointLogoIcon, ['file-earmark-ppt']], [MicrosoftWordLogoIcon, ['file-earmark-word']],
-  [CreditCardIcon, ['card']], [NotebookIcon, ['journal']], [ChartLineUpIcon, ['graph-up-arrow']], [OctagonIcon, ['octagon']],
-
-  // Names that were being used across the app but had no mapping, so they
-  // silently rendered the question-mark fallback. Each reuses an icon that
-  // is already imported here, so this costs nothing in bundle size.
-  [PauseIcon, ['pause-fill']],
-  [PlayCircleIcon, ['pause-circle']],
-  [ChatCenteredTextIcon, ['chat-left-text']],
-  [ShieldCheckIcon, ['shield-plus']],
-  [GameControllerIcon, ['dice-5']],
-  [MapPinIcon, ['pin-angle', 'pin-angle-fill']],
-  [VideoCameraIcon, ['camera-video-fill']],
-  [BrowserIcon, ['window']],
-  [MicrophoneIcon, ['microphone-mute', 'mic-mute-fill']],
-  [FolderOpenIcon, ['folder-check']],
-  [FileTextIcon, ['file-earmark-minus']],
-  [MoonIcon, ['moon-stars']],
-  [UserIcon, ['person-walking']],
-  [HardDriveIcon, ['usb-drive']],
-  [UserMinusIcon, ['person-x']],
+  [CreditCardIcon, ['card']], [NotebookIcon, ['journal']], [ChartLineUpIcon, ['graph-up-arrow']], [OctagonIcon, ['octagon']],
+
+
+
+  // Names that were being used across the app but had no mapping, so they
+
+  // silently rendered the question-mark fallback. Each reuses an icon that
+
+  // is already imported here, so this costs nothing in bundle size.
+
+  [PauseIcon, ['pause-fill']],
+
+  [PlayCircleIcon, ['pause-circle']],
+
+  [ChatCenteredTextIcon, ['chat-left-text']],
+
+  [ShieldCheckIcon, ['shield-plus']],
+
+  [GameControllerIcon, ['dice-5']],
+
+  [MapPinIcon, ['pin-angle', 'pin-angle-fill']],
+
+  [VideoCameraIcon, ['camera-video-fill']],
+
+  [BrowserIcon, ['window']],
+
+  [MicrophoneIcon, ['microphone-mute', 'mic-mute-fill']],
+
+  [FolderOpenIcon, ['folder-check']],
+
+  [FileTextIcon, ['file-earmark-minus']],
+
+  [MoonIcon, ['moon-stars']],
+
+  [UserIcon, ['person-walking']],
+
+  [HardDriveIcon, ['usb-drive']],
+
+  [UserMinusIcon, ['person-x']],
+
   [SquaresFourIcon, ['windows']],
 ]
 

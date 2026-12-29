@@ -48,7 +48,7 @@
 .cx-status { padding: 3px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
 .cx-status.ok { background: rgba(21, 128, 61, .1); color: #15803d; }
 .cx-status.bad { background: rgba(220, 38, 38, .1); color: #dc2626; }
-.cx-status.warn { background: rgba(18, 111, 120, .12); color: #a2440f; }
+.cx-status.warn { background: rgba(26, 120, 132, .12); color: #a2440f; }
 .cx-status.muted { background: rgba(100, 116, 139, .12); color: #64748b; }
 
 .cx-toolcount { font-size: 0.78rem; color: var(--text-secondary, #64748b); white-space: nowrap; }
@@ -80,7 +80,7 @@
 }
 .cx-write {
   font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
-  padding: 2px 7px; border-radius: 5px; background: rgba(18, 111, 120, .1); color: #a2440f; white-space: nowrap;
+  padding: 2px 7px; border-radius: 5px; background: rgba(26, 120, 132, .1); color: #a2440f; white-space: nowrap;
 }
 
 .cx-switch { position: relative; width: 38px; height: 21px; flex-shrink: 0; }
@@ -124,7 +124,7 @@
   font-size: 0.82rem;
 }
 .cx-modal-close i { display: block; }
-.cx-modal-close:hover { border-color: #126f78; color: #126f78; background: rgba(18, 111, 120, .07); }
+.cx-modal-close:hover { border-color: #126f78; color: #126f78; background: rgba(26, 120, 132, .07); }
 .cx-modal-close:focus-visible { outline: 2px solid #126f78; outline-offset: 2px; }
 
 .cx-search { position: relative; padding: 14px 22px 10px; flex: 0 0 auto; }
@@ -142,11 +142,11 @@
   display: flex; gap: 7px; padding: 2px 22px 14px;
   flex: 0 0 auto;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
-  scrollbar-color: rgba(18, 111, 120, .35) transparent;
+  scrollbar-color: rgba(26, 120, 132, .35) transparent;
 }
 .cx-cats::-webkit-scrollbar { height: 6px; }
 .cx-cats::-webkit-scrollbar-track { background: transparent; }
-.cx-cats::-webkit-scrollbar-thumb { background: rgba(18, 111, 120, .3); border-radius: 999px; }
+.cx-cats::-webkit-scrollbar-thumb { background: rgba(26, 120, 132, .3); border-radius: 999px; }
 .cx-cats button {
   white-space: nowrap; padding: 6px 12px; border-radius: 999px; cursor: pointer;
   border: 1px solid var(--border-color, #e5e7eb); background: var(--bg-primary, #fff);
@@ -175,7 +175,7 @@
 .cx-server-head strong { font-size: 0.88rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cx-server-icon {
   width: 26px; height: 26px; flex-shrink: 0; border-radius: 7px;
-  display: grid; place-items: center; background: rgba(18, 111, 120, .1); color: #126f78; font-size: 0.8rem;
+  display: grid; place-items: center; background: rgba(26, 120, 132, .1); color: #126f78; font-size: 0.8rem;
 }
 .cx-server p {
   margin: 0; font-size: 0.78rem; line-height: 1.45; color: var(--text-secondary, #64748b);
@@ -222,14 +222,14 @@
 .cx-connect-actions { display: flex; gap: 9px; margin-top: 16px; }
 .cx-note {
   margin: 16px 0 0; font-size: .76rem; line-height: 1.55; color: var(--text-secondary, #64748b);
-  padding: 10px 12px; border-radius: 9px; background: rgba(18, 111, 120, .06);
+  padding: 10px 12px; border-radius: 9px; background: rgba(26, 120, 132, .06);
 }
 .cx-note i { color: #126f78; margin-right: 4px; }
 .cx-muted { color: var(--text-secondary, #64748b); font-size: .84rem; }
 
 .cx-spin {
   display: inline-block; width: 13px; height: 13px; border-radius: 50%;
-  border: 2px solid rgba(18, 111, 120, .25); border-top-color: #126f78;
+  border: 2px solid rgba(26, 120, 132, .25); border-top-color: #126f78;
   animation: cx-spin .7s linear infinite; vertical-align: -2px;
 }
 @keyframes cx-spin { to { transform: rotate(360deg); } }

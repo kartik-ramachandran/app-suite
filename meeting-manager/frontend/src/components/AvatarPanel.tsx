@@ -1,6 +1,9 @@
 import PhosphorIcon from './PhosphorIcon'
 import { useState, useRef, useEffect } from 'react'
 import api from '../services/api'
+import { errorMessage } from '../utils/errors'
+import type { AvatarSynthesizer, SpeechRecognizer, SpeechResult, SpeechSdk } from '../types/speechSdk'
+import './AvatarPanel.css'
 
 interface AvatarPanelProps {
   mode?: 'calendar' | 'general'
@@ -25,9 +28,12 @@ export default function AvatarPanel({ mode = 'calendar', systemPrompt, greeting,
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const transcriptRef = useRef<HTMLDivElement>(null)
-  const synthRef = useRef<any>(null)
-  const recognizerRef = useRef<any>(null)
-  const sdkRef = useRef<any>(null)
+  const synthRef = useRef<AvatarSynthesizer | null>(null)
+  const recognizerRef = useRef<SpeechRecognizer | null>(null)
+  const sdkRef = useRef<SpeechSdk | null>(null)
+  // Latest callback without re-running the transcript effect when the parent re-renders.
+  const onTranscriptRef = useRef(onTranscript)
+  useEffect(() => { onTranscriptRef.current = onTranscript })
   const sessionIdRef = useRef('')
 
   useEffect(() => {
@@ -37,7 +43,7 @@ export default function AvatarPanel({ mode = 'calendar', systemPrompt, greeting,
   useEffect(() => {
     if (transcriptRef.current)
       transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight
-    onTranscript?.(transcript)
+    onTranscriptRef.current?.(transcript)
   }, [transcript])
 
   const loadDailyBriefing = async () => {
@@ -48,12 +54,12 @@ export default function AvatarPanel({ mode = 'calendar', systemPrompt, greeting,
     } catch { /* non-fatal */ }
   }
 
-  const loadSdk = async (): Promise<any> => {
-    if ((window as any).SpeechSDK) return (window as any).SpeechSDK
-    return new Promise((resolve, reject) => {
+  const loadSdk = async (): Promise<SpeechSdk> => {
+    if (window.SpeechSDK) return window.SpeechSDK
+    return new Promise<SpeechSdk>((resolve, reject) => {
       const script = document.createElement('script')
       script.src = 'https://aka.ms/csspeech/jsbrowserpackageraw'
-      script.onload = () => resolve((window as any).SpeechSDK)
+      script.onload = () => (window.SpeechSDK ? resolve(window.SpeechSDK) : reject(new Error('Failed to load Azure Speech SDK')))
       script.onerror = () => reject(new Error('Failed to load Azure Speech SDK'))
       document.head.appendChild(script)
     })
@@ -64,21 +70,22 @@ export default function AvatarPanel({ mode = 'calendar', systemPrompt, greeting,
   }
 
   const speakText = async (text: string) => {
-    if (!synthRef.current || !sdkRef.current) return
+    const synth = synthRef.current, sdk = sdkRef.current
+    if (!synth || !sdk) return
     setIsAgentSpeaking(true)
     try {
       await new Promise<void>((resolve, reject) => {
-        synthRef.current.speakTextAsync(
+        synth.speakTextAsync(
           text,
-          (result: any) => {
-            if (result?.reason === sdkRef.current.ResultReason.SynthesizingAudioCompleted) resolve()
+          (result: SpeechResult) => {
+            if (result?.reason === sdk.ResultReason.SynthesizingAudioCompleted) resolve()
             else reject(new Error(result?.errorDetails ?? 'Avatar synthesis failed'))
           },
-          (err: any) => reject(new Error(typeof err === 'string' ? err : JSON.stringify(err)))
+          (err: unknown) => reject(new Error(typeof err === 'string' ? err : JSON.stringify(err)))
         )
       })
-    } catch (e: any) {
-      setError(e?.message ?? 'Avatar speech failed')
+    } catch (e) {
+      setError(errorMessage(e, 'Avatar speech failed'))
     } finally {
       setIsAgentSpeaking(false)
     }
@@ -119,8 +126,8 @@ export default function AvatarPanel({ mode = 'calendar', systemPrompt, greeting,
       try {
         const { data: ice } = await api.get('/avatar/ice-token')
         iceServers = [{ urls: ice.Urls, username: ice.Username, credential: ice.Password }]
-      } catch (iceErr: any) {
-        throw new Error(`Azure relay ICE token failed: ${iceErr?.response?.data?.message ?? iceErr?.message}`)
+      } catch (iceErr) {
+        throw new Error(`Azure relay ICE token failed: ${errorMessage(iceErr, 'unknown error')}`)
       }
 
       const SDK = await loadSdk()
@@ -142,29 +149,31 @@ export default function AvatarPanel({ mode = 'calendar', systemPrompt, greeting,
       peerConnection.addTransceiver('video', { direction: 'sendrecv' })
       peerConnection.addTransceiver('audio', { direction: 'sendrecv' })
 
-      synthRef.current = new SDK.AvatarSynthesizer(speechConfig, avatarConfig)
+      const synth = new SDK.AvatarSynthesizer(speechConfig, avatarConfig)
+      synthRef.current = synth
 
-      const startResult = await synthRef.current.startAvatarAsync(peerConnection)
+      const startResult = await synth.startAvatarAsync(peerConnection)
       if (startResult?.reason === SDK.ResultReason.Canceled)
         throw new Error(`Avatar failed to start: ${startResult.errorDetails || 'service unavailable'}`)
 
       const audioConfig = SDK.AudioConfig.fromDefaultMicrophoneInput()
-      recognizerRef.current = new SDK.SpeechRecognizer(speechConfig, audioConfig)
-      recognizerRef.current.recognized = async (_: any, e: any) => {
+      const recognizer = new SDK.SpeechRecognizer(speechConfig, audioConfig)
+      recognizerRef.current = recognizer
+      recognizer.recognized = async (_sender, e) => {
         const text = e.result?.text?.trim()
         if (!text) return
         addMessage('user', text)
         await sendToLlm(text)
       }
-      recognizerRef.current.startContinuousRecognitionAsync()
+      recognizer.startContinuousRecognitionAsync()
       setIsListening(true)
       setState('active')
 
       const greetText = greeting ?? dailyBriefing ?? "Hello! I'm your personal AI work agent. How can I help you today?"
       addMessage('agent', greetText)
       await speakText(greetText)
-    } catch (err: any) {
-      setError(err?.message ?? 'Failed to start avatar. Check Azure Speech configuration.')
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to start avatar. Check Azure Speech configuration.'))
       setState('idle')
     }
   }
@@ -189,30 +198,26 @@ export default function AvatarPanel({ mode = 'calendar', systemPrompt, greeting,
   }
 
   if (compact) return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{
-        position: 'relative', background: '#0a0a0a', borderRadius: 10,
-        overflow: 'hidden', aspectRatio: '4/3', minHeight: 140,
-        display: 'flex', alignItems: 'center', justifyContent: 'center'
-      }}>
+    <div className="avp-stack">
+      <div className="avp-row">
         {state === 'idle' && (
-          <div style={{ textAlign: 'center', color: '#aaa' }}>
-            <PhosphorIcon className="bi bi-person-video2" style={{ fontSize: 28, display: 'block', marginBottom: 6 }} />
-            <div style={{ fontSize: 11 }}>Avatar ready</div>
+          <div className="avp-note">
+            <PhosphorIcon className="bi bi-person-video2 avp-icon" />
+            <div className="avp-note-2">Avatar ready</div>
           </div>
         )}
-        {state === 'connecting' && <div className="spinner" style={{ borderColor: 'rgba(255,255,255,0.2)', borderTopColor: '#fff', width: 24, height: 24 }} />}
+        {state === 'connecting' && <div className="spinner avp-block" />}
         <video ref={videoRef} autoPlay playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', display: state === 'active' ? 'block' : 'none' }} />
         {state === 'active' && (
-          <div style={{ position: 'absolute', bottom: 6, left: 8, background: 'rgba(0,0,0,0.6)', borderRadius: 12, padding: '3px 10px', fontSize: 10, color: '#fff', display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div className="avp-row-2">
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: isAgentSpeaking ? '#22c55e' : '#888', animation: isAgentSpeaking ? 'pulse 1s infinite' : 'none' }} />
             {isAgentSpeaking ? 'Speaking' : isListening ? 'Listening' : 'Idle'}
           </div>
         )}
       </div>
-      {error && <div style={{ fontSize: 11, color: '#ef4444', padding: '4px 8px', background: '#ef444410', borderRadius: 6 }}>{error}</div>}
+      {error && <div className="avp-note-3">{error}</div>}
       {state === 'idle'
-        ? <button className="btn btn-primary" style={{ fontSize: 12, height: 32 }} onClick={startCall}>
+        ? <button className="btn btn-primary avp-button" onClick={startCall}>
             <PhosphorIcon className="bi bi-play-fill" />Start Briefing
           </button>
         : <button className="btn btn-secondary" style={{ fontSize: 12, height: 32, color: '#ef4444' }} onClick={endCall}>
@@ -223,27 +228,27 @@ export default function AvatarPanel({ mode = 'calendar', systemPrompt, greeting,
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 16, alignItems: 'start' }}>
+    <div className="avp-stack-2">
+      <div className="avp-grid">
 
         {/* Avatar video */}
-        <div style={{ position: 'relative', background: '#0a0a0a', borderRadius: 12, overflow: 'hidden', aspectRatio: '16/9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="avp-row-3">
           {state === 'idle' && (
-            <div style={{ textAlign: 'center', color: '#aaa', padding: '2rem' }}>
-              <PhosphorIcon className="bi bi-person-video2" style={{ fontSize: 48, display: 'block', marginBottom: 12, color: 'var(--primary)' }} />
-              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4, color: '#fff' }}>Lisa — Personal Work Agent</div>
-              <div style={{ fontSize: 12 }}>Connect Azure Speech to activate avatar</div>
+            <div className="avp-note-4">
+              <PhosphorIcon className="bi bi-person-video2 avp-icon-2" />
+              <div className="avp-note-5">Lisa — Personal Work Agent</div>
+              <div className="avp-note-6">Connect Azure Speech to activate avatar</div>
             </div>
           )}
           {state === 'connecting' && (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-              <div className="spinner" style={{ width: 36, height: 36, borderWidth: 3, borderColor: 'rgba(255,255,255,0.2)', borderTopColor: 'var(--primary)' }} />
-              <div style={{ color: '#aaa', fontSize: 13 }}>Connecting avatar…</div>
+            <div className="avp-stack-3">
+              <div className="spinner avp-block-2" />
+              <div className="avp-note-7">Connecting avatar…</div>
             </div>
           )}
           <video ref={videoRef} autoPlay playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', display: state === 'active' ? 'block' : 'none' }} />
           {state === 'active' && (
-            <div style={{ position: 'absolute', bottom: 12, left: 12, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(8px)', borderRadius: 20, padding: '5px 12px', fontSize: 12, color: '#fff', display: 'flex', alignItems: 'center', gap: 7 }}>
+            <div className="avp-row-4">
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: isAgentSpeaking ? '#22c55e' : '#888', flexShrink: 0, animation: isAgentSpeaking ? 'pulse 1s infinite' : 'none' }} />
               {isAgentSpeaking ? 'Agent speaking' : isListening ? 'Listening…' : 'Idle'}
             </div>
@@ -251,12 +256,12 @@ export default function AvatarPanel({ mode = 'calendar', systemPrompt, greeting,
         </div>
 
         {/* Controls */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="avp-stack-4">
           {/* Style picker */}
           {state === 'idle' && (
-            <div className="card" style={{ padding: '12px 14px' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.8, marginBottom: 8 }}>AVATAR STYLE</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div className="card avp-card">
+              <div className="avp-note-8">AVATAR STYLE</div>
+              <div className="avp-stack-5">
                 {LISA_STYLES.map(s => (
                   <button key={s} onClick={() => setSelectedStyle(s)} style={{
                     textAlign: 'left', padding: '5px 8px', borderRadius: 6, fontSize: 12, cursor: 'pointer',
@@ -272,29 +277,29 @@ export default function AvatarPanel({ mode = 'calendar', systemPrompt, greeting,
           )}
 
           {/* Transcript */}
-          <div className="card" style={{ padding: '12px 14px', flex: 1 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.8, marginBottom: 8 }}>TRANSCRIPT</div>
-            <div ref={transcriptRef} style={{ height: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="card avp-card-2">
+            <div className="avp-note-8">TRANSCRIPT</div>
+            <div ref={transcriptRef} className="avp-stack-6">
               {transcript.length === 0
-                ? <div style={{ color: 'var(--text-muted)', fontSize: 12, textAlign: 'center', marginTop: 32 }}>Conversation will appear here…</div>
+                ? <div className="avp-note-9">Conversation will appear here…</div>
                 : transcript.map((m, i) => (
-                  <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <div key={i} className="avp-stack-7">
                     <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: m.role === 'user' ? 'var(--primary)' : 'var(--text-muted)' }}>{m.role === 'user' ? 'You' : 'Agent'}</span>
-                    <span style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.5 }}>{m.text}</span>
+                    <span className="avp-note-10">{m.text}</span>
                   </div>
                 ))
               }
             </div>
           </div>
 
-          {error && <div style={{ padding: '8px 12px', background: '#ef444410', border: '1px solid #ef444430', borderRadius: 8, fontSize: 12, color: '#ef4444' }}>{error}</div>}
+          {error && <div className="avp-note-11">{error}</div>}
 
           {state === 'idle'
-            ? <button className="btn btn-primary" style={{ height: 40 }} onClick={startCall}>
+            ? <button className="btn btn-primary avp-button-2" onClick={startCall}>
                 <PhosphorIcon className="bi bi-play-circle" />Start Avatar Session
               </button>
             : state === 'connecting'
-              ? <button className="btn btn-secondary" style={{ height: 40 }} disabled><div className="spinner" style={{ width: 16, height: 16 }} />Connecting…</button>
+              ? <button className="btn btn-secondary avp-button-2" disabled><div className="spinner avp-block-3" />Connecting…</button>
               : <button style={{ height: 40, borderRadius: 8, border: 'none', background: '#ef4444', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }} onClick={endCall}>
                   <PhosphorIcon className="bi bi-stop-circle" />End Session
                 </button>
@@ -303,8 +308,8 @@ export default function AvatarPanel({ mode = 'calendar', systemPrompt, greeting,
       </div>
 
       {state === 'idle' && (
-        <div style={{ padding: '8px 12px', background: 'var(--bg-secondary)', borderRadius: 8, fontSize: 12, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <PhosphorIcon className="bi bi-info-circle" style={{ flexShrink: 0 }} />
+        <div className="avp-row-5">
+          <PhosphorIcon className="bi bi-info-circle avp-icon-3" />
           Start a session to talk with a lifelike AI avatar — it listens, thinks, and answers out loud.
         </div>
       )}

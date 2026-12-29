@@ -14,3 +14,14 @@ dist/
 *.tsbuildinfo
 .env
 .env.local
+
+# Local settings and data (keep the *.example.json templates)
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+!appsettings.*.example.json
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+wwwroot/

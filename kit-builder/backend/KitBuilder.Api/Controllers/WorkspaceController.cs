@@ -15,12 +15,14 @@ namespace KitBuilder.Api.Controllers;
 [EnableRateLimiting("ai-generation")]
 public class WorkspaceController : ControllerBase
 {
+    private readonly IAIProviderFactory _providers;
     private readonly WorkspaceService _workspaceService;
     private readonly PromptDbContext _db;
     private readonly ILogger<WorkspaceController> _logger;
 
-    public WorkspaceController(WorkspaceService workspaceService, PromptDbContext db, ILogger<WorkspaceController> logger)
+    public WorkspaceController(WorkspaceService workspaceService, PromptDbContext db, ILogger<WorkspaceController> logger, IAIProviderFactory providers)
     {
+        _providers = providers;
         _workspaceService = workspaceService;
         _db = db;
         _logger = logger;
@@ -34,30 +36,16 @@ public class WorkspaceController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.Description))
             return BadRequest(new { message = "Description is required" });
 
-        var settings = await _db.UserAiSettings.FirstOrDefaultAsync(s => s.UserId == UserId);
+        var settings = await _providers.GetSettingsAsync(UserId);
 
-        var apiKey = !string.IsNullOrWhiteSpace(req.UserApiKey) ? req.UserApiKey
-            : !string.IsNullOrWhiteSpace(settings?.OpenAiKey) ? settings!.OpenAiKey
-            : null;
         var model = req.ModelId ?? settings?.ModelId;
-
-        IAIService? serviceOverride = null;
-        if (!string.IsNullOrWhiteSpace(settings?.AzureOpenAiEndpoint) &&
-            !string.IsNullOrWhiteSpace(settings?.AzureOpenAiKey))
-        {
-            var cfg = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["AzureOpenAI:Endpoint"] = settings.AzureOpenAiEndpoint,
-                    ["AzureOpenAI:ApiKey"] = settings.AzureOpenAiKey,
-                    ["AzureOpenAI:DeploymentName"] = settings.AzureOpenAiDeployment ?? model ?? "gpt-4o",
-                }).Build();
-            serviceOverride = new AzureOpenAIService(cfg, NullLogger<AzureOpenAIService>.Instance);
-        }
+        // The user's own provider (saved key, or one sent by an older client), else the platform's.
+        string? apiKey = null;
+        IAIService? serviceOverride = _providers.ForUser(settings, req.UserApiKey, model);
 
         try
         {
-            var kit = await _workspaceService.GenerateAsync(req.Description, apiKey, model, serviceOverride);
+            var kit = await _workspaceService.GenerateAsync(req.Description, apiKey, model, serviceOverride, ct: HttpContext.RequestAborted);
             return Ok(new
             {
                 personas = kit.Personas.Select(p => new { p.Name, p.Description, p.SystemPrompt, p.Expertise, p.Tone, p.Category }),
@@ -67,7 +55,7 @@ public class WorkspaceController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ClientErrors.Message(ex, "Please try again in a moment.") });
         }
         catch (Exception ex)
         {

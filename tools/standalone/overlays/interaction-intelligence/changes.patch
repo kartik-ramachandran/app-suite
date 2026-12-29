@@ -1,0 +1,90 @@
+--- a/backend/InteractionIntel.Api/Data/PromptDbContext.cs
++++ b/backend/InteractionIntel.Api/Data/PromptDbContext.cs
+@@ -18,4 +18,5 @@
+     public DbSet<ModuleJob> ModuleJobs { get; set; }
+     public DbSet<InteractionSession> InteractionSessions { get; set; }
++    public DbSet<Recording> Recordings { get; set; }
+     public DbSet<PromptTrace> PromptTraces { get; set; }
+     public DbSet<TraceAlertRule> TraceAlertRules { get; set; }
+--- a/backend/InteractionIntel.Api/InteractionIntel.Api.csproj
++++ b/backend/InteractionIntel.Api/InteractionIntel.Api.csproj
+@@ -25,4 +25,5 @@
+     <PackageReference Include="SkiaSharp" Version="3.119.4" />
+     <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
++    <PackageReference Include="System.Speech" Version="8.0.0" />
+     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.1.7" />
+     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.19.2" />
+--- a/backend/InteractionIntel.Api/Services/InteractionService.cs
++++ b/backend/InteractionIntel.Api/Services/InteractionService.cs
+@@ -27,4 +27,5 @@
+     private readonly IConfiguration _configuration;
+     private readonly ILogger<InteractionService> _logger;
++    private readonly SpeechTranscriber _transcriber;
+ 
+     public InteractionService(
+@@ -32,6 +33,8 @@
+         IHttpClientFactory httpClientFactory,
+         IConfiguration configuration,
+-        ILogger<InteractionService> logger)
+-    {
++        ILogger<InteractionService> logger,
++        SpeechTranscriber transcriber)
++    {
++        _transcriber = transcriber;
+         _aiService = aiService;
+         _httpClientFactory = httpClientFactory;
+@@ -50,7 +53,12 @@
+         var language = _configuration["AzureSpeech:SttLanguage"] ?? "en-US";
+ 
++        // No Azure Speech key: use whatever this computer has (OpenAI, or Windows speech offline).
+         if (string.IsNullOrWhiteSpace(key))
+-            throw new UserFacingException(
+-                "Transcription isn't available right now — you can paste or upload an existing transcript instead.");
++        {
++            if (_transcriber.EngineName() is null)
++                throw new UserFacingException(_transcriber.WhyUnavailable() + " Or paste or upload an existing transcript instead.");
++            var result = await _transcriber.TranscribeAsync(inputPath);
++            return SpeechTranscriber.ToPlainTranscript(result.Segments);
++        }
+ 
+         var ffmpeg = _configuration["Tools:Ffmpeg:Path"] ?? "ffmpeg";
+--- a/backend/InteractionIntel.Api/Startup/FeatureServiceCollectionExtensions.cs
++++ b/backend/InteractionIntel.Api/Startup/FeatureServiceCollectionExtensions.cs
+@@ -24,4 +24,8 @@
+         // reports availability so the UI can explain why a source is greyed out.
+         services.AddScoped<InteractionService>();
++        // Recorder library: ffmpeg helpers, speech-to-text with timestamps, recordings store.
++        services.AddSingleton<MediaTools>();
++        services.AddScoped<SpeechTranscriber>();
++        services.AddScoped<RecordingService>();
+         services.AddSingleton<NotificationBroker>();
+         services.AddScoped<JobLogService>();
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -4,4 +4,6 @@
+ import StandaloneSignIn from './pages/StandaloneSignIn'
+ import InteractionIntelligencePage from './pages/InteractionIntelligence'
++import RecordingsPage from './pages/Recordings'
++import RecordingViewPage from './pages/RecordingView'
+ import { isLocalMode } from './services/localMode'
+ 
+@@ -18,4 +20,6 @@
+       <Route path="/interaction-intelligence" element={<RequireAuth><InteractionIntelligencePage /></RequireAuth>} />
+       <Route path="/interaction-intelligence/:toolName" element={<RequireAuth><InteractionIntelligencePage /></RequireAuth>} />
++      <Route path="/recordings" element={<RequireAuth><RecordingsPage /></RequireAuth>} />
++      <Route path="/recordings/:id" element={<RequireAuth><RecordingViewPage /></RequireAuth>} />
+       <Route path="*" element={<Navigate to="/interaction-intelligence" replace />} />
+     </Routes>
+--- a/frontend/src/components/AppShell.tsx
++++ b/frontend/src/components/AppShell.tsx
+@@ -30,6 +30,9 @@
+           </Link>
+           <nav className="tm-nav">
++            <NavLink to="/recordings" className={({ isActive }) => `tm-nav-link${isActive ? ' tm-nav-active' : ''}`}>
++              <PhosphorIcon className="bi bi-camera-video" /> Record &amp; share
++            </NavLink>
+             <NavLink to="/interaction-intelligence" className={({ isActive }) => `tm-nav-link${isActive ? ' tm-nav-active' : ''}`}>
+-              <PhosphorIcon className="bi bi-chat-dots" /> Interactions
++              <PhosphorIcon className="bi bi-chat-dots" /> Analyse interactions
+             </NavLink>
+           </nav>

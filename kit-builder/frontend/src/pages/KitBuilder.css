@@ -1,0 +1,73 @@
+
+
+/* ── Static styles moved out of inline style={{}} in KitBuilder.tsx ── */
+.kb-flex-items-center-gap0 { display: flex; align-items: center; gap: 0; margin-bottom: 24px; }
+.kb-flex-items-center { display: flex; align-items: center; }
+.kb-flex-items-center-gap7 { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.kb-h28-r14-flex { height: 28px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; transition: background 0.2s; }
+.kb-flex1-h2-m-0-12px { flex: 1; height: 2px; margin: 0 12px; transition: background 0.3s; }
+.kb-p-24px-maxw900-m-0-auto { padding: 24px; max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 0; }
+.kb-mb20 { margin-bottom: 20px; }
+.kb-m-0-0-4px { margin: 0 0 4px; }
+.kb-mr8-c-primary { margin-right: 8px; color: var(--primary); }
+.kb-c-text-secondary-fs13-m0 { color: var(--text-secondary); font-size: 13px; margin: 0; }
+.kb-p-10px-14px-bg-ef444410-bd-1px-sol { padding: 10px 14px; background: #ef444410; border: 1px solid #ef444430; border-radius: 8px; color: #ef4444; font-size: 13px; display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.kb-ml-auto-bg-none-cur-pointer { margin-left: auto; background: none; cursor: pointer; color: #ef4444; display: flex; }
+.kb-p-24px-28px { padding: 24px 28px; }
+.kb-mb16 { margin-bottom: 16px; }
+.kb-fs16-fw700-mb4 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.kb-fs13-c-text-secondary { font-size: 13px; color: var(--text-secondary); }
+.kb-minheight110-lh1_65-mb12 { min-height: 110px; line-height: 1.65; margin-bottom: 12px; }
+.kb-mb18 { margin-bottom: 18px; }
+.kb-fs11-fw700-c-text-muted { font-size: 11px; font-weight: 700; color: var(--text-muted); letter-spacing: 0.8px; margin-bottom: 8px; }
+.kb-flex-wrap-gap6 { display: flex; flex-wrap: wrap; gap: 6px; }
+.kb-bg-bg-secondary-p-4px-12px-cur-poi { background: var(--bg-secondary); padding: 4px 12px; cursor: pointer; color: var(--text-secondary); }
+.kb-flex-justify-end { display: flex; justify-content: flex-end; }
+.kb-h38-minw160 { height: 38px; min-width: 160px; }
+.kb-ml4 { margin-left: 4px; }
+.kb-p28-mt12-text-center { padding: 28px; margin-top: 12px; text-align: center; }
+.kb-fs14-fw600-mb4 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.kb-flex-column-gap20 { display: flex; flex-direction: column; gap: 20px; }
+.kb-p-10px-14px-bg-bg-secondary-r8 { padding: 10px 14px; background: var(--bg-secondary); border-radius: 8px; font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+.kb-c-primary-flexshrink0 { color: var(--primary); flex-shrink: 0; }
+.kb-c-text-primary { color: var(--text-primary); }
+.kb-ml-auto-bg-none-cur-pointer-2 { margin-left: auto; background: none; cursor: pointer; color: var(--primary); flex-shrink: 0; display: flex; align-items: center; gap: 4px; }
+.kb-flex-items-center-gap8 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.kb-fs12-fw700-c-text-secondary { font-size: 12px; font-weight: 700; color: var(--text-secondary); letter-spacing: 1px; text-transform: uppercase; margin: 0; }
+.kb-mr5 { margin-right: 5px; }
+.kb-grid-cols-repeat-auto-fi-gap10 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.kb-p-12px-14px-cur-pointer-userselect { padding: 12px 14px; cursor: pointer; user-select: none; transition: all 0.15s; }
+.kb-flex-items-start-gap8 { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+.kb-h20-r4-flexshrink0 { height: 20px; border-radius: 4px; flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; }
+.kb-c-fff { color: #fff; }
+.kb-flex1 { flex: 1; }
+.kb-fs13-fw600-mb2 { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.kb-flex-gap4 { display: flex; gap: 4px; }
+.kb-p-1px-6px { padding: 1px 6px; }
+.kb-fs12-c-text-secondary-m-0-0-4px { font-size: 12px; color: var(--text-secondary); margin: 0 0 4px; line-height: 1.5; }
+.kb-fs11-c-text-muted-fontstyle-italic { font-size: 11px; color: var(--text-muted); font-style: italic; }
+.kb-mr3 { margin-right: 3px; }
+.kb-mt8 { margin-top: 8px; }
+.kb-fs11-c-primary-cur-pointer { font-size: 11px; color: var(--primary); cursor: pointer; }
+.kb-fs11-lh1_5-m-6px-0-0 { font-size: 11px; line-height: 1.5; margin: 6px 0 0; background: var(--bg-secondary); padding: 8px 10px; border-radius: 6px; white-space: pre-wrap; word-break: break-word; color: var(--text-primary); max-height: 140px; overflow: auto; }
+.kb-fs13-fw600 { font-size: 13px; font-weight: 600; }
+.kb-fs12-c-text-secondary-m-0-0-8px { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; line-height: 1.5; }
+.kb-flex-gap4-wrap { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+.kb-p-2px-6px { padding: 2px 6px; }
+.kb-fs13-fw600-mb3 { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.kb-fs12-c-text-secondary-m-0-0-6px { font-size: 12px; color: var(--text-secondary); margin: 0 0 6px; line-height: 1.5; }
+.kb-flex-wrap-gap4 { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.kb-p-1px-5px { padding: 1px 5px; }
+.kb-flex-items-center-justify-between { display: flex; align-items: center; justify-content: space-between; padding-top: 4px; flex-wrap: wrap; gap: 8px; }
+.kb-flex-gap8 { display: flex; gap: 8px; }
+.kb-h38-minw200 { height: 38px; min-width: 200px; }
+.kb-flex-column-gap16 { display: flex; flex-direction: column; gap: 16px; }
+.kb-p-20px-24px-bg-rgba-34-197-94-bd-1 { padding: 20px 24px; background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.25); border-radius: 10px; text-align: center; }
+.kb-fs32-mb8 { font-size: 32px; margin-bottom: 8px; }
+.kb-c-22c55e { color: #22c55e; }
+.kb-grid-cols-repeat-3-1fr-gap12 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.kb-p-16px-18px-text-center-cur-pointe { padding: 16px 18px; text-align: center; cursor: pointer; transition: border-color 0.15s; }
+.kb-c-primary-mb6 { color: var(--primary); margin-bottom: 6px; }
+.kb-fs11-c-primary { font-size: 11px; color: var(--primary); }
+.kb-p-16px-18px-text-center-cur-pointe-2 { padding: 16px 18px; text-align: center; cursor: pointer; }
+.kb-flex-gap8-justify-center { display: flex; gap: 8px; justify-content: center; padding-top: 4px; }

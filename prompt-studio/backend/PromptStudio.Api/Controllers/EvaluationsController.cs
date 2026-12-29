@@ -42,9 +42,9 @@ public class EvaluationsController : ControllerBase
     public async Task<ActionResult> CreateEvaluation([FromBody] CreateEvaluationRequest request)
     {
         var userId = GetCurrentUserId();
-        var apiKey = _configuration["OpenAI:ApiKey"];
-        if (string.IsNullOrWhiteSpace(apiKey))
-            return StatusCode(500, new { error = "OpenAI API key not configured." });
+        var ct = HttpContext.RequestAborted;
+        if (!_aiService.IsAvailable)
+            return StatusCode(503, new { error = "No AI provider is configured on this server." });
 
         var eval = new PromptEvaluation
         {
@@ -53,7 +53,7 @@ public class EvaluationsController : ControllerBase
             PromptA = request.PromptA,
             PromptB = request.PromptB,
             TestInput = request.TestInput,
-            Model = request.Model ?? "gpt-4o-mini",
+            Model = request.Model ?? "default",
             Status = EvalStatus.Running
         };
         _context.PromptEvaluations.Add(eval);
@@ -61,16 +61,13 @@ public class EvaluationsController : ControllerBase
 
         try
         {
-            var chatClient = new OpenAI.Chat.ChatClient(model: eval.Model, apiKey: apiKey);
             var userMsg = request.TestInput ?? "";
 
-            // Run A and B in parallel
-            var swA = Stopwatch.StartNew();
-            var swB = Stopwatch.StartNew();
-
-            var taskA = RunPrompt(chatClient, eval.PromptA, userMsg, swA);
-            var taskB = RunPrompt(chatClient, eval.PromptB, userMsg, swB);
+            // Run A and B in parallel, through whichever provider serves the model.
+            var taskA = RunPrompt(eval.PromptA, userMsg, request.Model, ct);
+            var taskB = RunPrompt(eval.PromptB, userMsg, request.Model, ct);
             await Task.WhenAll(taskA, taskB);
+            if (request.Model == null) eval.Model = taskA.Result.model;
 
             eval.ResultA = taskA.Result.text;
             eval.TokensA = taskA.Result.tokens;
@@ -92,23 +89,17 @@ public class EvaluationsController : ControllerBase
         return Ok(ToDto(eval));
     }
 
-    private async Task<(string text, int tokens, long latency)> RunPrompt(
-        OpenAI.Chat.ChatClient client, string systemPrompt, string userInput, Stopwatch sw)
+    private async Task<(string text, int tokens, long latency, string model)> RunPrompt(
+        string systemPrompt, string userInput, string? model, CancellationToken ct)
     {
-        var messages = new List<OpenAI.Chat.ChatMessage>
-        {
-            OpenAI.Chat.ChatMessage.CreateSystemMessage(systemPrompt)
-        };
+        var sw = Stopwatch.StartNew();
+        var messages = new List<AiMessage> { AiMessage.System(systemPrompt) };
         if (!string.IsNullOrWhiteSpace(userInput))
-            messages.Add(OpenAI.Chat.ChatMessage.CreateUserMessage(userInput));
+            messages.Add(AiMessage.User(userInput));
 
-        var response = await client.CompleteChatAsync(messages);
+        var response = await _aiService.CompleteChatAsync(messages, new AiChatOptions(Model: model), ct);
         sw.Stop();
-        return (
-            response.Value.Content[0].Text,
-            response.Value.Usage.TotalTokenCount,
-            sw.ElapsedMilliseconds
-        );
+        return (response.Text, response.TokensUsed, sw.ElapsedMilliseconds, response.Model);
     }
 
     // GET /api/evaluations - List user's evaluations

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using MoneyManager.Api.Data;
+using MoneyManager.Api.Data.Repositories;
 using MoneyManager.Api.Services;
 using System.Security.Claims;
 using System.Text.Json;
@@ -18,23 +19,45 @@ public class WarrantyController : ControllerBase
     private readonly PromptDbContext _db;
     private readonly AzureVisionService _vision;
     private readonly ILogger<WarrantyController> _logger;
+    private readonly MoneyManager.Api.Services.Security.SignedMediaUrls _media;
     private const int MaxImageChars = 3_000_000;
 
-    public WarrantyController(PromptDbContext db, AzureVisionService vision, ILogger<WarrantyController> logger)
-    { _db = db; _vision = vision;_logger = logger; }
+    public WarrantyController(PromptDbContext db, AzureVisionService vision, ILogger<WarrantyController> logger,
+        MoneyManager.Api.Services.Security.SignedMediaUrls media)
+    { _media = media; _db = db; _vision = vision;_logger = logger; }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
-    private Task EnsureAsync() => LifestyleTables.EnsureWarrantiesAsync(_db, _logger);
-
+    /// <summary>
+    /// The vault. Each entry carries <c>imageUrl</c>, a short-lived signed link to its
+    /// photo (GET {id}/image); <c>imageData</c> is null unless
+    /// <paramref name="includeImages"/> is true (the old, multi-megabyte shape).
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> List()
+    public async Task<IActionResult> List([FromQuery] bool includeImages = false, [FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
-        await EnsureAsync();
-        var rows = await _db.Database.SqlQuery<WarrantyRow>($@"
-            SELECT ""Id"", ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""WarrantyMonths"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt""
-            FROM ""Warranties"" WHERE ""UserId""={UserId} ORDER BY ""ExpiryDate""").ToListAsync();
-        return Ok(rows);
+        (skip, take) = Paging.Clamp(skip, take);
+        var withImages = includeImages ? 1 : 0;
+        var rows = await _db.Database.SqlQuery<WarrantyListSqlRow>($@"
+            SELECT ""Id"", ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""WarrantyMonths"", ""ExpiryDate"", ""Notes"",
+                   CASE WHEN {withImages} = 1 THEN ""ImageData"" ELSE NULL END AS ""ImageData"", ""CreatedAt"",
+                   CASE WHEN ""ImageData"" IS NULL OR ""ImageData"" = '' THEN 0 ELSE 1 END AS ""HasImage""
+            FROM ""Warranties"" WHERE ""UserId""={UserId} ORDER BY ""ExpiryDate"", ""Id"" LIMIT {take} OFFSET {skip}").ToListAsync();
+        return Ok(rows.Select(r => new
+        {
+            r.Id, r.Product, r.Brand, r.Retailer, r.PurchaseDate, r.WarrantyMonths, r.ExpiryDate, r.Notes, r.ImageData, r.CreatedAt,
+            imageUrl = r.HasImage == 1 ? _media.Sign($"/api/warranty/{r.Id}/image", "warranty", r.Id, UserId) : null,
+        }));
+    }
+
+    /// <summary>One entry's photo: for the signed-in owner, or the holder of the signed <c>imageUrl</c>.</summary>
+    [HttpGet("{id:int}/image")]
+    [AllowAnonymous, MoneyManager.Api.Services.Security.SignedUrlAccess]
+    public async Task<IActionResult> GetImage(int id, [FromQuery] long exp, [FromQuery] string? sig)
+    {
+        var row = (await _db.Database.SqlQuery<StoredImageRow>($@"
+            SELECT ""UserId"", ""ImageData"" FROM ""Warranties"" WHERE ""Id""={id}").ToListAsync()).FirstOrDefault();
+        return StoredImages.Serve(this, _media, "warranty", id, row, exp, sig);
     }
 
     [HttpPost]
@@ -44,7 +67,6 @@ public class WarrantyController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.ImageData)) return BadRequest(new { message = "Add a photo of the product or its receipt." });
         if (req.ImageData.Length > MaxImageChars) return BadRequest(new { message = "That photo is too large — try again." });
         if (!_vision.IsAvailable) return StatusCode(503, new { message = "Image analysis is not available right now." });
-        await EnsureAsync();
 
         var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
         string product = "Product", brand = "", retailer = "", purchase = today, notes = "";
@@ -69,12 +91,10 @@ Estimate warrantyMonths from the product type if not stated (electronics ~12-24)
 
         var expiry = DateTime.Parse(purchase).AddMonths(months).ToString("yyyy-MM-dd");
         var now = DateTime.UtcNow.ToString("o");
-        await _db.Database.ExecuteSqlInterpolatedAsync($@"
-            INSERT INTO ""Warranties"" (""UserId"", ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""WarrantyMonths"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt"")
-            VALUES ({UserId}, {product}, {brand}, {retailer}, {purchase}, {months}, {expiry}, {notes}, {req.ImageData}, {now})");
         var row = (await _db.Database.SqlQuery<WarrantyRow>($@"
-            SELECT ""Id"", ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""WarrantyMonths"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt""
-            FROM ""Warranties"" WHERE ""UserId""={UserId} ORDER BY ""Id"" DESC LIMIT 1").ToListAsync()).FirstOrDefault();
+            INSERT INTO ""Warranties"" (""UserId"", ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""WarrantyMonths"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt"")
+            VALUES ({UserId}, {product}, {brand}, {retailer}, {purchase}, {months}, {expiry}, {notes}, {req.ImageData}, {now})
+            RETURNING ""Id"", ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""WarrantyMonths"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt""").ToListAsync()).FirstOrDefault();
         return Ok(row);
     }
 
@@ -92,7 +112,6 @@ Estimate warrantyMonths from the product type if not stated (electronics ~12-24)
     [HttpPost("from-receipt/{receiptId:int}")]
     public async Task<IActionResult> FromReceipt(int receiptId, [FromBody] FromReceiptRequest req)
     {
-        await EnsureAsync();
 
         // Scoped by UserId so a guessed id cannot reach someone else's receipt.
         var receipt = (await _db.Database.SqlQuery<ReceiptSource>($@"
@@ -116,20 +135,18 @@ Estimate warrantyMonths from the product type if not stated (electronics ~12-24)
             ? pd.Date
             : DateTime.UtcNow.Date;
 
-        var expiry = purchase.AddMonths(months);
+        // Text columns: format here, an interpolated format specifier never reaches a SQL parameter.
+        var purchaseText = purchase.ToString("yyyy-MM-dd");
+        var expiryText = purchase.AddMonths(months).ToString("yyyy-MM-dd");
         var now = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss");
         var amount = receipt.Total is > 0 ? $"{receipt.Currency}{receipt.Total:0.00}" : null;
         var notes = string.Join(" · ", new[] { amount, $"filed from receipt #{receipt.Id}" }
             .Where(x => !string.IsNullOrWhiteSpace(x)));
 
-        await _db.Database.ExecuteSqlInterpolatedAsync($@"
-            INSERT INTO ""Warranties"" (""UserId"", ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""WarrantyMonths"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt"")
-            VALUES ({UserId}, {product}, {""}, {receipt.Merchant ?? ""}, {purchase:yyyy-MM-dd}, {months}, {expiry:yyyy-MM-dd}, {notes}, {""}, {now})");
-
         var row = (await _db.Database.SqlQuery<WarrantyRow>($@"
-            SELECT ""Id"", ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""WarrantyMonths"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt""
-            FROM ""Warranties"" WHERE ""UserId""={UserId} ORDER BY ""Id"" DESC LIMIT 1").ToListAsync())
-            .FirstOrDefault();
+            INSERT INTO ""Warranties"" (""UserId"", ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""WarrantyMonths"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt"")
+            VALUES ({UserId}, {product}, {""}, {receipt.Merchant ?? ""}, {purchaseText}, {months}, {expiryText}, {notes}, {""}, {now})
+            RETURNING ""Id"", ""Product"", ""Brand"", ""Retailer"", ""PurchaseDate"", ""WarrantyMonths"", ""ExpiryDate"", ""Notes"", ""ImageData"", ""CreatedAt""").ToListAsync()).FirstOrDefault();
 
         return Ok(row);
     }
@@ -155,7 +172,6 @@ Estimate warrantyMonths from the product type if not stated (electronics ~12-24)
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        await EnsureAsync();
         await _db.Database.ExecuteSqlInterpolatedAsync($@"DELETE FROM ""Warranties"" WHERE ""Id""={id} AND ""UserId""={UserId}");
         return Ok(new { message = "Removed." });
     }
@@ -163,10 +179,23 @@ Estimate warrantyMonths from the product type if not stated (electronics ~12-24)
     private static JsonElement Parse(string raw)
     {
         var j = raw.Trim();
-        if (j.StartsWith("```")) j = string.Join("\n", j.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-        var s = j.IndexOf('{'); var e = j.LastIndexOf('}');
-        if (s >= 0 && e > s) j = j.Substring(s, e - s + 1);
+        j = LlmJson.ExtractJsonBlock(j);
         return JsonDocument.Parse(j).RootElement.Clone();
+    }
+
+    public sealed class WarrantyListSqlRow
+    {
+        public int Id { get; set; }
+        public string? Product { get; set; }
+        public string? Brand { get; set; }
+        public string? Retailer { get; set; }
+        public string? PurchaseDate { get; set; }
+        public int? WarrantyMonths { get; set; }
+        public string? ExpiryDate { get; set; }
+        public string? Notes { get; set; }
+        public string? ImageData { get; set; }
+        public string? CreatedAt { get; set; }
+        public int HasImage { get; set; }
     }
 
     public sealed class WarrantyRow

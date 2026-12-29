@@ -1,0 +1,102 @@
+/* This app's tokens on top of the suite design system (tokens/*.css):
+   the --color-* names the page styles use, dark mode, and the photo chooser. */
+
+html:root {
+  --color-text: var(--ds-colors-text-primary);
+  --color-text-muted: var(--ds-colors-text-secondary);
+  --color-surface: var(--ds-colors-background-card-bg);
+  --color-surface-2: var(--ds-colors-background-page);
+  --color-border: var(--ds-colors-border-default);
+  --color-accent: var(--ds-colors-action-primary-default);
+  --color-accent-strong: var(--ds-colors-action-primary-hover);
+  --color-on-accent: var(--ds-colors-action-primary-on);
+  --color-danger: var(--ds-colors-background-danger-on-danger);
+  --color-warning: var(--ds-colors-background-warning-on);
+  --color-success: var(--ds-colors-background-success-on);
+  --color-info: var(--ds-colors-background-info-on);
+}
+
+/* ── Dark mode: the semantic tokens, re-pointed. ────────────────────────── */
+html.dark-mode {
+  --ds-colors-background-page: #121417;
+  --ds-colors-background-default: #1a1d21;
+  --ds-colors-background-card-bg: #1a1d21;
+  --ds-colors-background-neutral-default: #23272d;
+  --ds-colors-background-neutral-on: #d4d4d4;
+  --ds-colors-background-brand-bg: #12343a;
+  --ds-colors-background-input-default: #121417;
+  --ds-colors-background-danger-default: #3a1717;
+  --ds-colors-background-danger-on-danger: #f87171;
+  --ds-colors-background-success-default: #12301e;
+  --ds-colors-background-success-on: #4ade80;
+  --ds-colors-background-warning-default: #33290f;
+  --ds-colors-background-warning-on: #facc15;
+  --ds-colors-background-info-default: #14233d;
+  --ds-colors-background-info-on: #93c5fd;
+  --ds-colors-action-primary-default: #2bb3bd;
+  --ds-colors-action-primary-hover: #4cc6cf;
+  --ds-colors-action-primary-on: #0b1a1c;
+  --ds-colors-action-neutral-default: #1a1d21;
+  --ds-colors-action-neutral-on: #e5e5e5;
+  --ds-colors-action-neutral-hover: #23272d;
+  --ds-colors-action-neutral-border: #3a3f46;
+  --ds-colors-action-link: #5fd0d8;
+  --ds-colors-text-primary: #ececec;
+  --ds-colors-text-secondary: #b3b3b3;
+  --ds-colors-text-tertiary: #8a8a8a;
+  --ds-colors-text-link: #5fd0d8;
+  --ds-colors-border-default: #30353b;
+  --ds-colors-border-input-default: #3a3f46;
+  --ds-colors-border-divider: #30353b;
+  --ds-colors-icon-default: #ececec;
+  --ds-colors-icon-subtle: #a3a3a3;
+  --ds-colors-icon-brand: #2bb3bd;
+  --ds-colors-primitive-primary-100: #1d4a50;
+}
+html.dark-mode .si-card, html.dark-mode .si-field input, html.dark-mode .si-tab-active { background: var(--ds-colors-background-default); color: var(--ds-colors-text-primary); }
+
+/* ── Shell extras ──────────────────────────────────────────────────────── */
+html .tm-header { justify-content: space-between; }
+html .tm-signout { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; }
+.tm-brand i, .tm-signout i { display: inline-flex; }
+.hx-skip { position: absolute; left: -9999px; top: 8px; z-index: 100; padding: 8px 14px; border-radius: 8px; background: var(--color-surface); color: var(--color-text); }
+.hx-skip:focus { left: 8px; }
+i[aria-hidden='true'], i[role='img'] { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.hx-img-placeholder { display: inline-block; background: var(--color-surface-2); }
+.hx-card-photo .hx-img-placeholder, .hx-card-photo img { width: 100%; height: 100%; }
+.hx-page { padding-top: 4px; }
+
+/* ── The photo chooser (SnapButton) ────────────────────────────────────── */
+.st-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text); font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer; }
+.st-btn:disabled { opacity: 0.6; cursor: default; }
+.st-btn-primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+.st-btn-primary:hover:not(:disabled) { background: var(--color-accent-strong); }
+.st-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.st-spin { width: 14px; height: 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; display: inline-block; animation: st-rot 0.8s linear infinite; }
+@keyframes st-rot { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .st-spin { animation-duration: 2.4s; } }
+
+.sb-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: flex; align-items: center; justify-content: center; z-index: 1100; padding: 20px; }
+.sb-modal { position: relative; background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); border-radius: 16px; padding: 24px 26px; width: 100%; max-width: 460px; box-shadow: 0 24px 60px -18px rgba(15, 23, 42, 0.35); }
+.sb-modal h3 { margin: 0 0 6px; font-size: 1.15rem; display: flex; align-items: center; gap: 9px; padding-right: 44px; }
+.sb-modal h3 i { color: var(--color-accent); }
+.sb-hint { margin: 0 0 14px; font-size: 0.86rem; color: var(--color-text-muted); line-height: 1.5; }
+.sb-close { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.sb-close:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.sb-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+.sb-choice { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 14px; border-radius: 14px; border: 1px solid var(--color-border); background: var(--color-surface-2); cursor: pointer; color: inherit; font: inherit; }
+.sb-choice:hover, .sb-choice:focus-visible { border-color: var(--color-accent); }
+.sb-choice i { font-size: 1.7rem; color: var(--color-accent); }
+.sb-choice strong { font-size: 0.95rem; }
+.sb-choice span { font-size: 0.78rem; color: var(--color-text-muted); }
+.sb-cam { position: relative; background: #0b0d10; border-radius: 16px; padding: 14px; width: 100%; max-width: 640px; }
+.sb-cam-video { display: block; width: 100%; max-height: 68vh; object-fit: contain; background: #000; border-radius: 10px; }
+.sb-cam-bar { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 0 6px; }
+.sb-shutter { width: 66px; height: 66px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.85); background: var(--color-accent); color: #fff; font-size: 1.5rem; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.sb-cam-alt { background: none; border: none; color: rgba(255, 255, 255, 0.8); font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: 40px; }
+
+@media (max-width: 768px) {
+  html .tm-header { padding: 0 var(--ds-spacing-4); gap: var(--ds-spacing-3); }
+  .sb-choices { grid-template-columns: 1fr; }
+}
+.hx-thumb-lg { width: 72px; height: 72px; }

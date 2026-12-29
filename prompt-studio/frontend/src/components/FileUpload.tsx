@@ -2,6 +2,13 @@ import PhosphorIcon from './PhosphorIcon'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../services/api'
+import { responseField } from '../utils/errors'
+import { formatFileSize } from '../utils/format'
+import type { GooglePickerDoc } from '../types/googlePicker'
+import { tint } from '../utils/color'
+
+// Google Drive import needs this install's own OAuth client; without one it is hidden.
+const GOOGLE_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 
 interface FileAttachment {
   id: number
@@ -34,20 +41,6 @@ const FILE_ICONS: Record<string, string> = {
   'application/vnd.ms-powerpoint': 'bi-file-earmark-ppt',
 }
 
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
-}
-
-// Google Drive Picker API
-declare global {
-  interface Window {
-    gapi: any
-    google: any
-  }
-}
-
 const CONTEXT_EXAMPLES = [
   {
     icon: 'bi-file-earmark-spreadsheet',
@@ -67,7 +60,7 @@ const CONTEXT_EXAMPLES = [
   },
   {
     icon: 'bi-file-earmark-text',
-    color: '#126f78',
+    color: 'var(--color-accent-strong, #126f78)',
     title: 'Brand Guidelines',
     file: 'brand-voice.txt',
     download: '/examples/brand-voice.txt',
@@ -75,7 +68,7 @@ const CONTEXT_EXAMPLES = [
   },
   {
     icon: 'bi-file-earmark-code',
-    color: '#0f565e',
+    color: 'var(--color-accent-2, #0f565e)',
     title: 'API / Schema Docs',
     file: 'openapi.json',
     download: '/examples/openapi.json',
@@ -83,7 +76,7 @@ const CONTEXT_EXAMPLES = [
   },
   {
     icon: 'bi-file-earmark-text',
-    color: '#126f78',
+    color: 'var(--color-accent-strong, #126f78)',
     title: 'Contract Template',
     file: 'contract-template.txt',
     download: '/examples/contract-template.txt',
@@ -126,8 +119,9 @@ function FileUpload({ entityType, entityId, onFilesChange }: FileUploadProps) {
     fetchFiles()
   }, [fetchFiles])
 
-  // Load Google Drive Picker API
+  // Load Google Drive Picker API — only when this install has a Google OAuth client.
   useEffect(() => {
+    if (!GOOGLE_CLIENT_ID) return
     if (window.gapi) {
       setDriveLoaded(true)
       return
@@ -135,7 +129,7 @@ function FileUpload({ entityType, entityId, onFilesChange }: FileUploadProps) {
     const script = document.createElement('script')
     script.src = 'https://apis.google.com/js/api.js'
     script.onload = () => {
-      window.gapi.load('picker', () => setDriveLoaded(true))
+      window.gapi?.load('picker', () => setDriveLoaded(true))
     }
     document.body.appendChild(script)
 
@@ -166,8 +160,8 @@ function FileUpload({ entityType, entityId, onFilesChange }: FileUploadProps) {
         headers: { 'Content-Type': 'multipart/form-data' }
       })
       await fetchFiles()
-    } catch (err: any) {
-      const msg = err.response?.data?.error || 'Upload failed'
+    } catch (err) {
+      const msg = responseField(err, 'error') || 'Upload failed'
       setError(msg)
     } finally {
       setUploading(false)
@@ -185,22 +179,18 @@ function FileUpload({ entityType, entityId, onFilesChange }: FileUploadProps) {
   }
 
   const handleDownload = (fileId: number, fileName: string) => {
-    const token = localStorage.getItem('authToken')
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
-    const url = `${baseUrl}/files/${fileId}/download`
-
     const link = document.createElement('a')
-    link.href = url
     link.download = fileName
-    // Use fetch with auth header for authenticated download
-    fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then(res => res.blob())
+    // Authenticated download: fetch the blob through the API client
+    api.get<Blob>(`/files/${fileId}/download`, { responseType: 'blob' })
+      .then(res => res.data)
       .then(blob => {
         const blobUrl = URL.createObjectURL(blob)
         link.href = blobUrl
         link.click()
         URL.revokeObjectURL(blobUrl)
       })
+      .catch(() => setError('Failed to download file'))
   }
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -217,16 +207,15 @@ function FileUpload({ entityType, entityId, onFilesChange }: FileUploadProps) {
   }
 
   const handleGoogleDrivePick = () => {
-    if (!entityId) return
+    if (!entityId || !GOOGLE_CLIENT_ID) return
 
-    const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '')
     const SCOPES = 'https://www.googleapis.com/auth/drive.readonly'
 
     // Use Google Identity Services to get an access token
     const tokenClient = window.google?.accounts?.oauth2?.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
       scope: SCOPES,
-      callback: (tokenResponse: any) => {
+      callback: tokenResponse => {
         if (tokenResponse.access_token) {
           openDrivePicker(tokenResponse.access_token)
         }
@@ -241,12 +230,14 @@ function FileUpload({ entityType, entityId, onFilesChange }: FileUploadProps) {
   }
 
   const openDrivePicker = (accessToken: string) => {
-    const picker = new window.google.picker.PickerBuilder()
-      .addView(window.google.picker.ViewId.DOCS)
+    const google = window.google
+    if (!google) return
+    const picker = new google.picker.PickerBuilder()
+      .addView(google.picker.ViewId.DOCS)
       .setOAuthToken(accessToken)
-      .setCallback(async (data: any) => {
+      .setCallback(async data => {
         if (data.action === 'picked') {
-          const driveFiles = data.docs.map((doc: any) => ({
+          const driveFiles = data.docs.map((doc: GooglePickerDoc) => ({
             id: doc.id,
             name: doc.name,
             mimeType: doc.mimeType
@@ -261,8 +252,8 @@ function FileUpload({ entityType, entityId, onFilesChange }: FileUploadProps) {
               files: driveFiles
             })
             await fetchFiles()
-          } catch (err: any) {
-            setError(err.response?.data?.error || 'Failed to import from Google Drive')
+          } catch (err) {
+            setError(responseField(err, 'error') || 'Failed to import from Google Drive')
           } finally {
             setUploading(false)
           }
@@ -344,7 +335,7 @@ function FileUpload({ entityType, entityId, onFilesChange }: FileUploadProps) {
         <div className="file-examples-grid">
           {CONTEXT_EXAMPLES.map(ex => (
             <div key={ex.file} className="file-example-card">
-              <div className="file-example-icon" style={{ color: ex.color, background: ex.color + '18' }}>
+              <div className="file-example-icon" style={{ color: ex.color, background: tint(ex.color, 9) }}>
                 <PhosphorIcon className={`bi ${ex.icon}`}></PhosphorIcon>
               </div>
               <div className="file-example-body">
@@ -369,7 +360,7 @@ function FileUpload({ entityType, entityId, onFilesChange }: FileUploadProps) {
       )}
 
       {/* Google Drive button */}
-      {driveLoaded && (
+      {GOOGLE_CLIENT_ID && driveLoaded && (
         <button
           className="btn btn-secondary file-upload-drive-btn"
           onClick={handleGoogleDrivePick}

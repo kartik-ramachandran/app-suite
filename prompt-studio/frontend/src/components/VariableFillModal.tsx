@@ -19,12 +19,16 @@ function fillTemplate(text: string, values: Record<string, string>): string {
   return text.replace(/\{\{([^}]+)\}\}/g, (_, name) => values[name.trim()] || `{{${name}}}`)
 }
 
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+// Builds preview HTML: the template and every filled-in value are escaped
+// first, so the only markup is the <mark>/<span> added here.
 function highlightUnfilled(text: string, values: Record<string, string>): string {
-  return text
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return escapeHtml(text)
     .replace(/\{\{([^}]+)\}\}/g, (_, name) => {
-      const val = values[name.trim()]
-      if (val) return `<mark>${val}</mark>`
+      const val = values[name.replace(/&quot;/g, '"').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&').trim()]
+      if (val) return `<mark>${escapeHtml(val)}</mark>`
       return `<span style="color:#ef4444;font-weight:600">{{${name}}}</span>`
     })
 }
@@ -50,7 +54,7 @@ export default function VariableFillModal({ isOpen, content, onClose, onApply }:
     <div className="varfill-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="varfill-modal">
         <div className="varfill-header">
-          <h3><PhosphorIcon className="bi bi-input-cursor-text" style={{ marginRight: '0.5rem', color: '#126f78' }} />Fill in Variables</h3>
+          <h3><PhosphorIcon className="bi bi-input-cursor-text" style={{ marginRight: '0.5rem', color: 'var(--color-accent, #126f78)' }} />Fill in Variables</h3>
           <button type="button" className="feat-btn-close" onClick={onClose}><PhosphorIcon className="bi bi-x-lg" /></button>
         </div>
 

@@ -39,8 +39,7 @@ public class RoomController : ControllerBase
 Be concrete and realistic for the budget. If it's not a room/interior, return {{""error"":""not-room""}}.",
                 "Redesign this room.", 1500);
             var j = raw.Trim();
-            if (j.StartsWith("```")) j = string.Join("\n", j.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-            var s = j.IndexOf('{'); var e = j.LastIndexOf('}'); if (s >= 0 && e > s) j = j.Substring(s, e - s + 1);
+            j = LlmJson.ExtractJsonBlock(j);
             using var doc = JsonDocument.Parse(j);
             var r = doc.RootElement;
             if (r.TryGetProperty("error", out var er) && er.GetString() == "not-room")

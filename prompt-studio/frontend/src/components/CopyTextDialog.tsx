@@ -1,5 +1,5 @@
 import PhosphorIcon from './PhosphorIcon'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 interface CopyTextDialogProps {
   open: boolean
@@ -13,19 +13,18 @@ export default function CopyTextDialog({ open, title, description, value, onClos
   const inputRef = useRef<HTMLInputElement>(null)
   const [copied, setCopied] = useState(false)
 
+  // Reset the "copied" state as the dialog closes, so a reopen starts clean.
+  const close = useCallback(() => { setCopied(false); onClose() }, [onClose])
+
   useEffect(() => {
     if (!open) return
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') close()
     }
     window.addEventListener('keydown', onKeyDown)
     setTimeout(() => inputRef.current?.select(), 0)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
-
-  useEffect(() => {
-    if (!open) setCopied(false)
-  }, [open])
+  }, [open, close])
 
   if (!open) return null
 
@@ -40,7 +39,7 @@ export default function CopyTextDialog({ open, title, description, value, onClos
   }
 
   return (
-    <div className="modal-overlay pd-dialog-overlay" onClick={onClose}>
+    <div className="modal-overlay pd-dialog-overlay" onClick={close}>
       <div
         className="modal-content pd-copy-dialog"
         role="dialog"
@@ -50,7 +49,7 @@ export default function CopyTextDialog({ open, title, description, value, onClos
       >
         <div className="pd-copy-header">
           <div className="pd-copy-icon"><PhosphorIcon className="bi bi-link-45deg" /></div>
-          <button className="modal-close" onClick={onClose} aria-label="Close">
+          <button className="modal-close" onClick={close} aria-label="Close">
             <PhosphorIcon className="bi bi-x-lg" />
           </button>
         </div>

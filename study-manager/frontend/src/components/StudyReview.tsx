@@ -1,48 +1,11 @@
 import PhosphorIcon from './PhosphorIcon'
 import { useMemo, useState } from 'react'
-import { studyStyleById } from '../data/studyStyles'
 import type { StudyDoc } from './StudyRender'
+import { reviewableItems, type ReviewItemState, type ReviewState } from '../utils/studyReview'
 
 // Spaced-repetition review for flashcard and quiz docs — a lightweight SM-2:
 // grade a card Again/Hard/Good/Easy and it schedules the next look. State is
 // persisted per (user, doc) by the parent via onPersist.
-
-export interface ReviewItemState { e: number; i: number; r: number; due: string }
-export interface ReviewState { items: Record<string, ReviewItemState> }
-
-export interface ReviewItem { key: string; front: string; options?: string[]; back: string }
-
-const S = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : String(v))
-
-/** Extract the reviewable Q/A pairs from a doc (flashcards + all worksheet styles). */
-export const reviewableItems = (doc: StudyDoc): ReviewItem[] => {
-  const arch = studyStyleById(doc.styleId)?.archetype
-  const data = doc.data ?? {}
-  if (arch === 'cards') {
-    return (Array.isArray(data.cards) ? data.cards : [])
-      .map((c: any, i: number) => ({ key: String(i), front: S(c?.front), back: S(c?.back) }))
-      .filter((c: ReviewItem) => c.front && c.back)
-  }
-  if (arch === 'worksheet') {
-    return (Array.isArray(data.questions) ? data.questions : [])
-      .map((q: any, i: number) => ({
-        key: String(i),
-        front: S(q?.q),
-        options: Array.isArray(q?.options) ? q.options.map(S).filter(Boolean) : undefined,
-        back: S(q?.answer) + (q?.explain ? ` — ${S(q.explain)}` : ''),
-      }))
-      .filter((c: ReviewItem) => c.front && c.back)
-  }
-  return []
-}
-
-export const dueCount = (items: ReviewItem[], state: ReviewState | undefined): number => {
-  const now = Date.now()
-  return items.filter(it => {
-    const s = state?.items?.[it.key]
-    return !s || Date.parse(s.due) <= now
-  }).length
-}
 
 type Grade = 0 | 3 | 4 | 5
 
@@ -88,6 +51,8 @@ export default function StudyReview({ doc, initial, onPersist, onClose }: Props)
   })
   const [revealed, setRevealed] = useState(false)
   const [done, setDone] = useState(0)
+  // Render must stay pure, so "next review in N days" is measured from when the session opened.
+  const [openedAt] = useState(() => Date.now())
 
   const current = items.find(it => it.key === queue[0])
 
@@ -111,9 +76,9 @@ export default function StudyReview({ doc, initial, onPersist, onClose }: Props)
       .map(it => state.items[it.key]?.due)
       .filter(Boolean)
       .map(d => Date.parse(d as string))
-      .filter(t => t > Date.now())
+      .filter(t => t > openedAt)
     if (!dues.length) return null
-    const days = Math.max(1, Math.round((Math.min(...dues) - Date.now()) / 86_400_000))
+    const days = Math.max(1, Math.round((Math.min(...dues) - openedAt) / 86_400_000))
     return days === 1 ? 'tomorrow' : `in ${days} days`
   }
 

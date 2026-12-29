@@ -4,11 +4,8 @@ import type { FieldModel } from '../gamefield'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import ExportButtons from '../components/ExportButtons'
+import { apiFetch } from '../services/api'
 import './Prism.css'
-
-// Same origin: the app's own server forwards /api to its backend (Vite proxy in
-// development, the backend itself in a build), on this computer or a paired phone.
-const API = import.meta.env.VITE_API_URL ?? ''
 
 type ToolKey =
   | 'profile'
@@ -150,10 +147,6 @@ export default function Prism() {
   const busy = running[activeTool.key] !== undefined
   const has = (input: AuxInput) => activeTool.inputs.includes(input)
 
-  const authHeaders = (): Record<string, string> => {
-    const token = localStorage.getItem('authToken')
-    return token ? { Authorization: `Bearer ${token}` } : {}
-  }
 
   const readError = async (res: Response): Promise<string> => {
     try { const p = await res.json(); if (p?.error) return p.error } catch { /* ignore */ }
@@ -162,7 +155,7 @@ export default function Prism() {
 
   const fetchJobs = async () => {
     try {
-      const res = await fetch(`${API}/api/prism/jobs?take=30`, { headers: authHeaders() })
+      const res = await apiFetch(`/prism/jobs?take=30`)
       if (!res.ok) return
       const data = await res.json() as { items: JobListItem[] }
       setJobs(data.items ?? [])
@@ -192,7 +185,7 @@ export default function Prism() {
     setRunning(prev => ({ ...prev, [tool]: jobId }))
     const timer = setInterval(async () => {
       try {
-        const res = await fetch(`${API}/api/prism/job/${jobId}`, { headers: authHeaders() })
+        const res = await apiFetch(`/prism/job/${jobId}`)
         if (!res.ok) {
           if (res.status === 401 || res.status === 404) {
             stopPolling(jobId)
@@ -216,7 +209,7 @@ export default function Prism() {
     const timers = pollTimers.current
     ;(async () => {
       try {
-        const res = await fetch(`${API}/api/prism/jobs?take=30`, { headers: authHeaders() })
+        const res = await apiFetch(`/prism/jobs?take=30`)
         if (!res.ok) return
         const data = await res.json() as { items: JobListItem[] }
         setJobs(data.items ?? [])
@@ -263,9 +256,8 @@ export default function Prism() {
       if (has('format')) form.append('format', format)
       if (has('text') && rawText.trim()) form.append('text', rawText.trim())
 
-      const res = await fetch(`${API}/api/prism/${activeTool.key}`, {
+      const res = await apiFetch(`/prism/${activeTool.key}`, {
         method: 'POST',
-        headers: authHeaders(),
         body: form,
       })
       if (!res.ok) throw new Error(await readError(res))
@@ -280,7 +272,7 @@ export default function Prism() {
 
   const downloadResult = async (jobId: number) => {
     try {
-      const res = await fetch(`${API}/api/prism/job/${jobId}/download`, { headers: authHeaders() })
+      const res = await apiFetch(`/prism/job/${jobId}/download`)
       if (!res.ok) throw new Error(await readError(res))
       const disposition = res.headers.get('Content-Disposition') ?? ''
       const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)
@@ -304,7 +296,7 @@ export default function Prism() {
     if (item.status === 'running') { pollJob(tool, item.jobId); navigate(`/prism/${tool}`); return }
     if (item.status === 'failed') { setError(item.error || 'The job failed.'); navigate(`/prism/${tool}`); return }
     try {
-      const res = await fetch(`${API}/api/prism/job/${item.jobId}`, { headers: authHeaders() })
+      const res = await apiFetch(`/prism/job/${item.jobId}`)
       if (!res.ok) return
       const job = await res.json() as JobStatus
       if (job.report) {

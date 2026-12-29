@@ -17,6 +17,28 @@ public class User
     public string? ReferredBy { get; set; }
     public bool DigestEnabled { get; set; } = false;
 
+    // ── Session and identity hygiene ─────────────────────────────────────────
+
+    /// <summary>
+    /// Stamped into every JWT as the "tv" claim and checked on each request.
+    /// Bumping it (password change/reset, account disabled) revokes every
+    /// token issued before.
+    /// </summary>
+    public int TokenVersion { get; set; }
+
+    /// <summary>
+    /// Whether this address is known to belong to the account holder. SSO
+    /// logins only auto-link to an existing account when both sides are verified.
+    /// Existing accounts were grandfathered as verified by the migration.
+    /// </summary>
+    public bool EmailVerified { get; set; }
+
+    /// <summary>SHA-256 (hex) of the outstanding email-verification token.</summary>
+    public string? EmailVerificationTokenHash { get; set; }
+    public DateTime? EmailVerificationExpiresAt { get; set; }
+
+    /// <summary>Stable Microsoft identity: "{tid}:{oid}" from the id_token.</summary>
+    public string? MicrosoftSubject { get; set; }
 
 
     // ── Manual book-reader grant ──────────────────────────────────────────────

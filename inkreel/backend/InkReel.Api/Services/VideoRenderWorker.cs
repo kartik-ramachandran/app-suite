@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -204,7 +203,8 @@ public class VideoRenderWorker : BackgroundService
 
     private static string Friendly(Exception ex) => ex switch
     {
-        InvalidOperationException ioe => ioe.Message,
+        UserFacingException u => u.Message,
+        TimeoutException => "The video took too long to render and was stopped — try a shorter one.",
         System.ComponentModel.Win32Exception => "ffmpeg is not installed on the server (or Video:FfmpegPath is wrong).",
         _ => "The video could not be rendered — please try again.",
     };
@@ -340,27 +340,18 @@ public class VideoRenderWorker : BackgroundService
         return double.TryParse(output.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && d > 0 ? d : 5;
     }
 
+    /// <summary>One slide segment, or the final join, takes seconds; anything near this is stuck.</summary>
+    private static readonly TimeSpan StepTimeout = TimeSpan.FromMinutes(10);
+
     private static async Task<string> RunAsync(string exe, IEnumerable<string> args, CancellationToken ct, string? workingDir = null)
     {
-        var psi = new ProcessStartInfo(exe)
+        var result = await ProcessRunner.RunAsync(exe, args, StepTimeout, ct, workingDir);
+        if (result.TimedOut) throw new TimeoutException($"{Path.GetFileName(exe)} did not finish within {StepTimeout.TotalMinutes:0} minutes.");
+        if (!result.Succeeded)
         {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        if (workingDir != null) psi.WorkingDirectory = workingDir;
-        foreach (var a in args) psi.ArgumentList.Add(a);
-
-        using var proc = Process.Start(psi) ?? throw new InvalidOperationException($"Could not start {exe}.");
-        var stdout = proc.StandardOutput.ReadToEndAsync(ct);
-        var stderr = proc.StandardError.ReadToEndAsync(ct);
-        await proc.WaitForExitAsync(ct);
-        if (proc.ExitCode != 0)
-        {
-            var err = await stderr;
-            throw new Exception($"{Path.GetFileName(exe)} exited {proc.ExitCode}: {(err.Length > 400 ? err[..400] : err)}");
+            var err = result.StdErr;
+            throw new Exception($"{Path.GetFileName(exe)} exited {result.ExitCode}: {(err.Length > 400 ? err[..400] : err)}");
         }
-        return await stdout;
+        return result.StdOut;
     }
 }

@@ -206,7 +206,7 @@ public class MeetingSessionService
         {
             try
             {
-                analyses[tool] = await _interaction.AnalyseAsync(session.Transcript, tool);
+                analyses[tool] = await _interaction.AnalyseAsync(session.Transcript, tool); // saved with the meeting, so not cancelled
             }
             catch (Exception ex)
             {

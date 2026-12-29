@@ -2,37 +2,15 @@ import PhosphorIcon from '../components/PhosphorIcon'
 import { useState, useEffect, useLayoutEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../services/api'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import FileUpload from '../components/FileUpload'
 import PromptPicker from '../components/PromptPicker'
+import type { Persona as PersonaBase } from '../types/persona'
 import '../App.css'
+import './Personas.css'
 
-interface Persona {
-  id: number
-  name: string
-  systemPrompt: string
-  description?: string
-  tone?: string
-  expertise?: string
-  constraints?: string
-  icon?: string
-  category?: string
-  // Enhanced fields
-  exampleResponses?: string
-  personalityTraits?: string
-  communicationStyle?: string
-  industryFocus?: string
-  targetAudience?: string
-  isTemplate?: boolean
-  templateType?: string
-  version?: number
-  // Existing
-  isPublic: boolean
-  usageCount: number
-  likeCount: number
-  createdAt: string
-  updatedAt: string
-}
+/** The owner's personas (GET /api/personas) always carry these fields. */
+type Persona = PersonaBase & Required<Pick<PersonaBase, 'isPublic' | 'usageCount' | 'likeCount' | 'createdAt' | 'updatedAt'>>
 
 interface GeneratedPersona {
   name: string
@@ -83,7 +61,7 @@ function Personas() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Personas' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
   const [personas, setPersonas] = useState<Persona[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -295,7 +273,7 @@ function Personas() {
         {error && (
           <div className="error-message">
             {error}
-            <button onClick={() => setError(null)} style={{ marginLeft: '1rem' }}><PhosphorIcon className="bi bi-x"></PhosphorIcon></button>
+            <button onClick={() => setError(null)} className="personas-button"><PhosphorIcon className="bi bi-x"></PhosphorIcon></button>
           </div>
         )}
 
@@ -306,9 +284,8 @@ function Personas() {
             </div>
             <div className="prompts-toolbar-right">
               <button 
-                className={`btn btn-secondary ${showTemplates ? 'active' : ''}`} 
+                className={`btn btn-secondary ${showTemplates ? 'active' : ''} personas-button-2`} 
                 onClick={() => setShowTemplates(!showTemplates)}
-                style={{ marginRight: '0.5rem' }}
               >
                 <PhosphorIcon className="bi bi-collection"></PhosphorIcon> {showTemplates ? 'Hide' : 'Browse'} Templates ({templates.length})
               </button>
@@ -321,30 +298,30 @@ function Personas() {
           {/* Persona Templates */}
           {showTemplates && templates.length > 0 && (
             <div className="persona-template-panel">
-              <h3 style={{ marginBottom: '1rem', fontSize: '1.1rem' }}>
+              <h3 className="personas-heading">
                 <PhosphorIcon className="bi bi-stars"></PhosphorIcon> Pre-Built Persona Templates
               </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(280px, 100%), 1fr))', gap: '1rem' }}>
+              <div className="personas-grid">
                 {templates.map((template) => (
                   <div key={template.id} className="persona-template-card">
-                    <div style={{ display: 'flex', alignItems: 'start', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                    <div className="personas-row">
                       <div>
                         <span className="persona-template-icon"><PersonaIcon icon={template.icon} /></span>
                         <strong>{template.name}</strong>
                       </div>
                     </div>
-                    {template.category && <span className="prompt-category" style={{ fontSize: '0.75rem' }}>{template.category}</span>}
+                    {template.category && <span className="prompt-category personas-note">{template.category}</span>}
                     {template.description && (
-                      <p style={{ fontSize: '0.85rem', color: '#65676b', margin: '0.5rem 0', lineHeight: '1.4' }}>
+                      <p className="personas-text">
                         {template.description}
                       </p>
                     )}
                     {template.targetAudience && (
-                      <div style={{ fontSize: '0.75rem', color: '#888', marginBottom: '0.5rem' }}>
+                      <div className="personas-note-2">
                         <PhosphorIcon className="bi bi-people"></PhosphorIcon> {template.targetAudience}
                       </div>
                     )}
-                    <button className="btn btn-primary btn-sm" onClick={() => cloneTemplate(template)} style={{ width: '100%' }}>
+                    <button className="btn btn-primary btn-sm personas-button-3" onClick={() => cloneTemplate(template)}>
                       <PhosphorIcon className="bi bi-plus-circle"></PhosphorIcon> Use This Template
                     </button>
                   </div>
@@ -373,7 +350,7 @@ function Personas() {
                         <h3 className="prompt-title">{persona.name}</h3>
                         {persona.isPublic && <span className="public-badge">Public</span>}
                         {persona.usageCount > 0 && (
-                          <span style={{ fontSize: '0.75rem', background: '#e3f2fd', color: '#1976d2', padding: '0.2rem 0.5rem', borderRadius: '12px', marginLeft: '0.5rem' }}>
+                          <span className="personas-chip">
                             <PhosphorIcon className="bi bi-lightning-charge"></PhosphorIcon> {persona.usageCount} uses
                           </span>
                         )}
@@ -401,7 +378,7 @@ function Personas() {
                     </span>
                   )}
                   </div>
-                  {persona.description && <div className="prompt-content" style={{ marginTop: '0.5rem' }}>{persona.description}</div>}
+                  {persona.description && <div className="prompt-content personas-block">{persona.description}</div>}
                   <div className="persona-meta-row">
                     {persona.tone && <span><PhosphorIcon className="bi bi-chat-heart"></PhosphorIcon> {persona.tone}</span>}
                     {persona.communicationStyle && <span><PhosphorIcon className="bi bi-chat-square-text"></PhosphorIcon> {persona.communicationStyle}</span>}
@@ -423,7 +400,7 @@ function Personas() {
       {/* Create/Edit Modal */}
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal-content" style={{ maxWidth: '700px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content personas-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2><PhosphorIcon className="bi bi-person-badge"></PhosphorIcon> {editingPersona ? t('personas.title') : t('personas.createNew')}</h2>
               <button className="modal-close" onClick={() => setShowModal(false)}><PhosphorIcon className="bi bi-x"></PhosphorIcon></button>
@@ -431,11 +408,11 @@ function Personas() {
             <div className="modal-body">
               {/* AI Generation Section */}
               {!editingPersona && (
-                <div style={{ marginBottom: '1.5rem', padding: '1rem', background: 'linear-gradient(135deg, #fff5fb, #f0f0ff)', borderRadius: '12px' }}>
-                  <label style={{ fontWeight: 600, marginBottom: '0.5rem', display: 'block' }}>
-                    <PhosphorIcon className="bi bi-lightning-charge-fill" style={{ color: '#60a5fa' }}></PhosphorIcon> {t('personas.generateWithAI')}
+                <div className="personas-panel">
+                  <label className="personas-label">
+                    <PhosphorIcon className="bi bi-lightning-charge-fill personas-icon"></PhosphorIcon> {t('personas.generateWithAI')}
                   </label>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <div className="personas-row-2">
                     <input
                       type="text"
                       value={aiDescription}
@@ -452,7 +429,7 @@ function Personas() {
 
               <div className="form-group">
                 <label>{t('personas.icon')}</label>
-                <input type="text" value={formIcon} onChange={(e) => setFormIcon(e.target.value)} placeholder="e.g., 🧑‍💻" maxLength={4} style={{ width: '80px' }} />
+                <input type="text" value={formIcon} onChange={(e) => setFormIcon(e.target.value)} placeholder="e.g., 🧑‍💻" maxLength={4} className="personas-field" />
               </div>
               <div className="form-group">
                 <label>{t('personas.name')} *</label>
@@ -479,7 +456,7 @@ function Personas() {
                 <input type="text" value={formDescription} onChange={(e) => setFormDescription(e.target.value)} placeholder="Brief description of what this persona does" />
               </div>
               <div className="form-group">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                <div className="personas-row-3">
                   <label style={{ margin: 0 }}>{t('personas.systemPrompt')} *</label>
                   <PromptPicker onSelect={p => setFormSystemPrompt(p.content)} />
                 </div>
@@ -491,8 +468,8 @@ function Personas() {
               </div>
               
               {/* Enhanced Character Building Fields */}
-              <div style={{ background: '#f8f9fa', padding: '1rem', borderRadius: '8px', margin: '1rem 0' }}>
-                <h4 style={{ fontSize: '0.95rem', marginBottom: '1rem', color: '#495057' }}>
+              <div className="personas-panel-2">
+                <h4 className="personas-heading-2">
                   <PhosphorIcon className="bi bi-stars"></PhosphorIcon> Enhanced Character Profile
                 </h4>
                 <div className="form-row">

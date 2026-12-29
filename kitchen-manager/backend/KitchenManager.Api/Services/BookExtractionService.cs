@@ -240,7 +240,7 @@ public class BookExtractionService
 
         try
         {
-            var raw = await _vision.AnalyzeAsync(base64Image, system, "Read the recipe in this photo.", 2000);
+            var raw = await _vision.AnalyzeAsync(base64Image, system, "Read the recipe in this photo.", 2000, ct: ct);
             var recipes = ParseRecipes(raw);
             _logger.LogInformation("Read {Count} recipes from a photo", recipes.Count);
             return recipes;
@@ -260,7 +260,7 @@ public class BookExtractionService
         {
             PromptContent = instruction,
             UserInput = passage,
-        });
+        }, ct);
         return response.Result ?? "{}";
     }
 

@@ -65,7 +65,7 @@ public class OrchestrationService
                     "Respond with ONLY minified JSON, no code fences:\n" +
                     "{\"summary\":\"<one sentence describing the approach>\",\"tasks\":[{\"key\":\"<snake_case>\",\"title\":\"<short label>\",\"tool\":\"<tool id>\",\"arguments\":{...},\"dependsOn\":[\"<key>\"]}]}",
                 UserInput = $"Goal: {run.Goal}",
-            });
+            }, ct);
 
             var raw = (response.Result ?? "").Trim();
             var start = raw.IndexOf('{');

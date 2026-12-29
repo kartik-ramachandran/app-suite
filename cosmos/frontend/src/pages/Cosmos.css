@@ -102,13 +102,6 @@
 .cosmos-dot[data-kind='tag'] { background: #6370dc; box-shadow: 0 0 0 3px rgba(99, 112, 220, 0.13); }
 .cosmos-dot[data-kind='note'] { background: #ed6547; box-shadow: 0 0 0 3px rgba(237, 101, 71, 0.13); }
 
-.cosmos-glass {
-  background: var(--cosmos-surface);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--cosmos-border);
-}
-
 /* ── Top bar ── */
 .cosmos-topbar {
   position: absolute;

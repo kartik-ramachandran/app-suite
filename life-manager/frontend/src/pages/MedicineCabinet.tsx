@@ -1,14 +1,15 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import { compressImage } from '../utils/imageCompress'
+import { storedImageSrc } from '../utils/storedImage'
 import SnapButton from '../components/SnapButton'
 import ModuleVoiceChat from '../components/ModuleVoiceChat'
 import './snaptools.css'
 
-interface Med { id: number; name: string; form?: string | null; strength?: string | null; purpose?: string | null; expiryDate?: string | null; notes?: string | null; imageData?: string | null }
+interface Med { id: number; name: string; form?: string | null; strength?: string | null; purpose?: string | null; expiryDate?: string | null; notes?: string | null; imageData?: string | null; imageUrl?: string | null }
 
 function expiry(d: string | null | undefined, now: number): { label: string; cls: string } | null {
   if (!d) return null
@@ -32,7 +33,7 @@ function expiry(d: string | null | undefined, now: number): { label: string; cls
 export default function MedicineCabinet() {
   const { setBreadcrumbs } = useLayoutControls()
   const { stageProps } = useFieldView('medicine')
-  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Medicine Cabinet' }]); return () => setBreadcrumbs([]) }, [])
+  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Medicine Cabinet' }]); return () => setBreadcrumbs([]) }, [setBreadcrumbs])
 
   const [meds, setMeds] = useState<Med[]>([])
   const [loading, setLoading] = useState(true)
@@ -90,20 +91,20 @@ export default function MedicineCabinet() {
       <div className="st-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div><strong>{meds.length}</strong> item{meds.length === 1 ? '' : 's'}</div>
         <div style={{ display: 'flex', gap: 8 }}>
-          {meds.length >= 2 && <button className="st-btn" onClick={check} disabled={checking}>{checking ? <><span className="st-spin" style={{ borderTopColor: '#126f78' }} /> Checking…</> : <><PhosphorIcon className="bi bi-shield-check" /> Check interactions</>}</button>}
+          {meds.length >= 2 && <button className="st-btn" onClick={check} disabled={checking}>{checking ? <><span className="st-spin" style={{ borderTopColor: 'var(--color-accent, #126f78)' }} /> Checking…</> : <><PhosphorIcon className="bi bi-shield-check" /> Check interactions</>}</button>}
           <SnapButton onPick={onFile} busy={adding} label="Add medicine" />
         </div>
       </div>
 
       {advice && <div className="st-advice">{advice.split('\n').filter(Boolean).map((l, i) => <p key={i}>{l.replace(/^- /, '• ')}</p>)}</div>}
 
-      {loading ? <div className="st-empty"><span className="st-spin" style={{ borderTopColor: '#126f78' }} /> Loading…</div>
+      {loading ? <div className="st-empty"><span className="st-spin" style={{ borderTopColor: 'var(--color-accent, #126f78)' }} /> Loading…</div>
         : meds.length === 0 ? <div className="st-empty"><PhosphorIcon className="bi bi-capsule-pill" /><p>Nothing here yet — snap a medicine package and I'll log it with its expiry.</p></div>
         : (
           <div className="st-list">
             {meds.map(m => { const ex = expiry(m.expiryDate, now); return (
               <div key={m.id} className="st-row">
-                {m.imageData ? <img className="st-thumb" src={m.imageData} alt="" /> : <span className="st-thumb st-thumb-empty"><PhosphorIcon className="bi bi-capsule" /></span>}
+                {storedImageSrc(m) ? <img className="st-thumb" src={storedImageSrc(m)} alt="" /> : <span className="st-thumb st-thumb-empty"><PhosphorIcon className="bi bi-capsule" /></span>}
                 <div className="st-row-main">
                   <strong>{m.name}{m.strength ? ` · ${m.strength}` : ''}</strong>
                   <small>{[m.form, m.purpose].filter(Boolean).join(' · ')}</small>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import PhosphorIcon from '../components/PhosphorIcon'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import api from '../services/api'
 import { GameField } from '../gamefield'
 import type { FieldAgent, FieldModel } from '../gamefield'

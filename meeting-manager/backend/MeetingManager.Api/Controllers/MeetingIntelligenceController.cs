@@ -241,11 +241,11 @@ public class MeetingIntelligenceController : ControllerBase
     // ── Series ──────────────────────────────────────────────────────────────
 
     [HttpGet("series")]
-    public async Task<ActionResult> GetSeries()
+    public async Task<ActionResult> GetSeries([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetCurrentUserId();
 
-        var series = await _context.MeetingSeries
+        var series = await _context.MeetingSeries.AsNoTracking()
             .Where(s => s.UserId == userId)
             .OrderByDescending(s => s.LastMeetingAt)
             .Select(s => new
@@ -253,6 +253,7 @@ public class MeetingIntelligenceController : ControllerBase
                 s.Id, s.Title, s.SessionCount, s.FirstMeetingAt, s.LastMeetingAt,
                 openActionItems = _context.MeetingActionItems.Count(a => a.MeetingSeriesId == s.Id && a.Status == "open")
             })
+            .Page(skip, take)
             .ToListAsync();
 
         return Ok(series);

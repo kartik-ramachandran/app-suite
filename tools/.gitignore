@@ -1,0 +1,8 @@
+# Generator run artefacts (rewritten on every run)
+standalone/last-run.json
+standalone/build-matrix.json
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/

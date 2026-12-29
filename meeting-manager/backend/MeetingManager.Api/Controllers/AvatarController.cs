@@ -143,7 +143,7 @@ public class AvatarController : ControllerBase
             if (req.Mode == "calendar")
             {
                 var history = string.Join("\n", session.History.TakeLast(6).Select(m => $"{m.Role}: {m.Content}"));
-                reply = await _agentService.AskAsync(UserId, req.UserText, history);
+                reply = await _agentService.AskAsync(UserId, req.UserText, history, ct: ct);
             }
             else
             {
@@ -153,7 +153,7 @@ public class AvatarController : ControllerBase
                 {
                     PromptContent = systemPrompt,
                     UserInput = req.UserText,
-                });
+                }, ct);
                 reply = response.Result;
             }
 
@@ -175,7 +175,7 @@ public class AvatarController : ControllerBase
     [HttpGet("daily-briefing")]
     public async Task<IActionResult> GetDailyBriefing([FromQuery] string timezone = "UTC")
     {
-        var briefing = await _agentService.GetDailyBriefingAsync(UserId, timezone);
+        var briefing = await _agentService.GetDailyBriefingAsync(UserId, timezone, ct: HttpContext.RequestAborted);
         var spoken = BuildSpokenBriefing(briefing);
         return Ok(new { briefing, spoken });
     }

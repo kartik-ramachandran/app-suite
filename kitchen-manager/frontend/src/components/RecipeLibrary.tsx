@@ -2,6 +2,7 @@ import PhosphorIcon from './PhosphorIcon'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../services/api'
 import './RecipeLibrary.css'
+import { responseField } from '../utils/errors'
 
 /**
  * The recipe library: what the user can cook, from books they imported and
@@ -122,8 +123,8 @@ export default function RecipeLibrary() {
       const res = await api.post('/recipes/from-photo', { imageData: dataUrl })
       if (!res.data.found) setError(res.data.message || 'No recipe found in that photo.')
       else setDrafts(res.data.drafts ?? [])
-    } catch (e: any) {
-      setError(e?.response?.data?.error || 'Could not read that photo.')
+    } catch (e) {
+      setError(responseField(e, 'error') || 'Could not read that photo.')
     } finally {
       setReading(false)
       if (fileRef.current) fileRef.current.value = ''
@@ -136,8 +137,8 @@ export default function RecipeLibrary() {
       await api.post('/recipes', { ...draft, source: 'photo', sourceLabel: 'From a photo' })
       setDrafts(d => d.filter(x => x !== draft))
       await load(search)
-    } catch (e: any) {
-      setError(e?.response?.data?.error || 'Could not save that recipe.')
+    } catch (e) {
+      setError(responseField(e, 'error') || 'Could not save that recipe.')
     } finally {
       setSaving(false)
     }

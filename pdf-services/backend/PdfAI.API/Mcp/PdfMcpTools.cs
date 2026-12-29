@@ -66,7 +66,7 @@ public sealed class PdfMcpTools
             "docx" or "word" => (await _pdf.ConvertPdfToWord(bytes, cancellationToken), "docx"),
             "xlsx" or "excel" => (await _pdf.ConvertPdfToExcel(bytes, cancellationToken), "xlsx"),
             "pptx" or "powerpoint" => (await _pdf.ConvertPdfToPowerPoint(bytes, cancellationToken), "pptx"),
-            "txt" or "text" => (_pdf.ConvertPdfToText(bytes), "txt"),
+            "txt" or "text" => (await _pdf.ConvertPdfToText(bytes, cancellationToken), "txt"),
             "html" => (_pdf.ConvertPdfToHtml(bytes), "html"),
             "md" or "markdown" => (_pdf.ConvertPdfToMarkdown(bytes), "md"),
             "jpg" or "jpeg" => await RenderImages(bytes, "jpg", dpi, cancellationToken),
@@ -198,7 +198,7 @@ public sealed class PdfMcpTools
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not McpException)
         {
-            throw new McpException(ex.Message, ex);
+            throw new McpException(ClientErrors.Message(ex, "That didn't work. The file may be damaged, or not a kind this tool can read."), ex);
         }
     }
 }

@@ -17,13 +17,15 @@ namespace Research.Api.Controllers;
 [EnableRateLimiting("ai-generation")]
 public class ResearchController : ControllerBase
 {
+    private readonly IAIProviderFactory _providers;
     private readonly SwarmService _swarmService;
     private readonly PromptDbContext _db;
     private readonly ILogger<ResearchController> _logger;
     private readonly IAIService _aiService;
 
-    public ResearchController(SwarmService swarmService, PromptDbContext db, ILogger<ResearchController> logger, IAIService aiService)
+    public ResearchController(SwarmService swarmService, PromptDbContext db, ILogger<ResearchController> logger, IAIService aiService, IAIProviderFactory providers)
     {
+        _providers = providers;
         _swarmService = swarmService;
         _db = db;
         _logger = logger;
@@ -53,25 +55,11 @@ public class ResearchController : ControllerBase
             return;
         }
 
-        var userSettings = await _db.UserAiSettings.FirstOrDefaultAsync(s => s.UserId == UserId, ct);
-        var apiKey = !string.IsNullOrWhiteSpace(req.UserApiKey) ? req.UserApiKey
-            : !string.IsNullOrWhiteSpace(userSettings?.OpenAiKey) ? userSettings!.OpenAiKey
-            : null;
+        var userSettings = await _providers.GetSettingsAsync(UserId, ct);
         var model = req.ModelId ?? userSettings?.ModelId;
-
-        IAIService? serviceOverride = null;
-        if (!string.IsNullOrWhiteSpace(userSettings?.AzureOpenAiEndpoint) &&
-            !string.IsNullOrWhiteSpace(userSettings?.AzureOpenAiKey))
-        {
-            var cfg = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["AzureOpenAI:Endpoint"] = userSettings.AzureOpenAiEndpoint,
-                    ["AzureOpenAI:ApiKey"] = userSettings.AzureOpenAiKey,
-                    ["AzureOpenAI:DeploymentName"] = userSettings.AzureOpenAiDeployment ?? model ?? "gpt-4o",
-                }).Build();
-            serviceOverride = new AzureOpenAIService(cfg, NullLogger<AzureOpenAIService>.Instance);
-        }
+        // The user's own provider (saved key, or one sent by an older client), else the platform's.
+        string? apiKey = null;
+        IAIService? serviceOverride = _providers.ForUser(userSettings, req.UserApiKey, model);
 
         var horizons = (req.Horizons?.Count > 0) ? req.Horizons : ["3 months", "1 year", "3 years", "5 years"];
         var agentsPerHorizon = Math.Clamp(req.AgentsPerHorizon ?? 3, 1, 6);
@@ -104,7 +92,7 @@ public class ResearchController : ControllerBase
                     serviceOverride: serviceOverride,
                     customPerspectives: req.Perspectives,
                     fileContext: req.FileContext,
-                    outputMode: SwarmOutputMode.Analysis);
+                    outputMode: SwarmOutputMode.Analysis, ct: HttpContext.RequestAborted);
 
                 // Emit each agent's result
                 for (int i = 0; i < result.Agents.Count; i++)
@@ -143,7 +131,7 @@ public class ResearchController : ControllerBase
                 {
                     PromptContent = "You synthesise multi-horizon research findings into a concise overall summary. Write 5–7 bullet points covering the key themes across all horizons, overall trajectory, critical risks or inflection points, and the most actionable conclusions. Be direct and specific. Output ONLY the bullet list, no preamble.",
                     UserInput = $"Scenario: {req.Scenario}\n\nHorizon findings:\n{horizonText}"
-                });
+                }, HttpContext.RequestAborted);
                 await Send(new { type = "final_summary", content = summary.Result });
             }
 

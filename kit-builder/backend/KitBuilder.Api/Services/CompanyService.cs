@@ -11,14 +11,16 @@ public record AgentRunResult(string RoleTitle, string Output);
 
 public class CompanyService
 {
+    private readonly IAIProviderFactory _providers;
     private readonly IAIService _aiService;
     private readonly ILogger<CompanyService> _logger;
     private readonly IConfiguration _config;
 
     private static readonly JsonSerializerOptions _jsonOpts = new() { PropertyNameCaseInsensitive = true };
 
-    public CompanyService(IAIService aiService, ILogger<CompanyService> logger, IConfiguration config)
+    public CompanyService(IAIService aiService, ILogger<CompanyService> logger, IConfiguration config, IAIProviderFactory providers)
     {
+        _providers = providers;
         _aiService = aiService;
         _logger = logger;
         _config = config;
@@ -29,7 +31,7 @@ public class CompanyService
         List<CompanyRole> roles,
         string? userApiKey = null,
         string? userModel = null,
-        IAIService? serviceOverride = null)
+        IAIService? serviceOverride = null, CancellationToken ct = default)
     {
         var service = GetService(userApiKey, userModel, serviceOverride);
 
@@ -48,15 +50,9 @@ public class CompanyService
         {
             PromptContent = systemPrompt,
             UserInput = userMsg
-        });
+        }, ct);
 
-        var raw = response.Result.Trim();
-        // Strip markdown code fences if the model adds them
-        if (raw.StartsWith("```"))
-        {
-            var lines = raw.Split('\n');
-            raw = string.Join("\n", lines.Skip(1).TakeWhile(l => !l.StartsWith("```")));
-        }
+        var raw = LlmJson.ExtractJsonBlock(response.Result);
 
         try
         {
@@ -78,7 +74,7 @@ public class CompanyService
         string? skillContext = null,
         string? userApiKey = null,
         string? userModel = null,
-        IAIService? serviceOverride = null)
+        IAIService? serviceOverride = null, CancellationToken ct = default)
     {
         var service = GetService(userApiKey, userModel, serviceOverride);
 
@@ -101,7 +97,7 @@ public class CompanyService
         {
             PromptContent = systemPrompt,
             UserInput = userMsg
-        });
+        }, ct);
 
         return new AgentRunResult(role.Title, response.Result.Trim());
     }
@@ -111,7 +107,7 @@ public class CompanyService
         List<AgentOutput> outputs,
         string? userApiKey = null,
         string? userModel = null,
-        IAIService? serviceOverride = null)
+        IAIService? serviceOverride = null, CancellationToken ct = default)
     {
         var service = GetService(userApiKey, userModel, serviceOverride);
 
@@ -130,7 +126,7 @@ public class CompanyService
         {
             PromptContent = systemPrompt,
             UserInput = userMsg
-        });
+        }, ct);
 
         return response.Result.Trim();
     }
@@ -138,17 +134,8 @@ public class CompanyService
     private IAIService GetService(string? userApiKey, string? userModel, IAIService? serviceOverride)
     {
         if (serviceOverride != null) return serviceOverride;
-        if (!string.IsNullOrWhiteSpace(userApiKey))
-        {
-            var cfg = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["OpenAI:ApiKey"] = userApiKey,
-                    ["OpenAI:DefaultModel"] = userModel ?? "gpt-4o"
-                }).Build();
-            return new OpenAIService(cfg, NullLogger<OpenAIService>.Instance);
-        }
-        return _aiService;
+        // A key sent with the request: that user's own OpenAI account (see IAIProviderFactory).
+        return string.IsNullOrWhiteSpace(userApiKey) ? _aiService : _providers.ForUser(null, userApiKey, userModel);
     }
 }
 

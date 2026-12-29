@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Cosmos.Api.Data;
+using Cosmos.Api.Services;
 using Cosmos.Api.Models;
 using System.Security.Claims;
 using System.Text;
@@ -138,10 +139,10 @@ public class FilesController : ControllerBase
 
     /// <summary>List files for an entity</summary>
     [HttpGet]
-    public async Task<ActionResult> GetFiles([FromQuery] string entityType, [FromQuery] string entityId)
+    public async Task<ActionResult> GetFiles([FromQuery] string entityType, [FromQuery] string entityId, [FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetCurrentUserId();
-        var files = await _context.FileAttachments
+        var files = await _context.FileAttachments.AsNoTracking()
             .Where(f => f.EntityType == entityType && f.EntityId == entityId && f.UserId == userId)
             .OrderByDescending(f => f.CreatedAt)
             .Select(f => new
@@ -154,6 +155,7 @@ public class FilesController : ControllerBase
                 f.GoogleDriveFileId,
                 f.CreatedAt
             })
+            .Page(skip, take)
             .ToListAsync();
 
         return Ok(files);
@@ -261,7 +263,7 @@ public class FilesController : ControllerBase
             httpClient.DefaultRequestHeaders.Authorization =
                 new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", request.AccessToken);
 
-            var downloadUrl = $"https://www.googleapis.com/drive/v3/files/{driveFile.Id}?alt=media";
+            var downloadUrl = $"https://www.googleapis.com/drive/v3/files/{Uri.EscapeDataString(driveFile.Id ?? string.Empty)}?alt=media";
             var response = await httpClient.GetAsync(downloadUrl);
 
             if (!response.IsSuccessStatusCode)

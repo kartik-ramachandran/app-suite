@@ -31,7 +31,6 @@ public class RemindersController : ControllerBase
         var userId = UserId;
 
         var items = new List<ReminderSweepService.ReminderItem>();
-        await LifestyleTables.EnsureRemindableAsync(_db);
 
         items.AddRange(await ReminderSweepService.LoadBillsAsync(_db, today, userId));
         items.AddRange(await ReminderSweepService.LoadWarrantiesAsync(_db, today, userId));

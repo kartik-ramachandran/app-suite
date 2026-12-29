@@ -1,5 +1,6 @@
 import PhosphorIcon from './PhosphorIcon'
 import { useEffect, useState } from 'react'
+import { cssVar } from '../utils/color'
 
 // Mermaid is heavy (~0.5 MB gz) — load it only when a diagram is rendered.
 // CRITICAL: a failed import must NOT stay cached (a chunk 404 after a rolling
@@ -14,9 +15,10 @@ const loadMermaid = () => {
         theme: 'base',
         themeVariables: {
           primaryColor: '#fff5fb',
-          primaryBorderColor: '#126f78',
+          // Mermaid needs concrete colours, so resolve the theme tokens once at load.
+          primaryBorderColor: cssVar('--color-accent', '#126f78'),
           primaryTextColor: '#0f172a',
-          lineColor: '#0f565e',
+          lineColor: cssVar('--color-accent-2', '#0f565e'),
           fontFamily: 'Inter, -apple-system, sans-serif',
           fontSize: '14px',
         },

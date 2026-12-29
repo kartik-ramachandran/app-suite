@@ -30,12 +30,12 @@ export default function SharePromptModal({ isOpen, content, onClose }: Props) {
   const handleShareX = () => {
     const text = encodeURIComponent('Check out this AI prompt I created with GenPrompt ✦')
     const url = encodeURIComponent(shareUrl)
-    window.open(`https://x.com/intent/tweet?text=${text}&url=${url}`, '_blank')
+    window.open(`https://x.com/intent/tweet?text=${text}&url=${url}`, '_blank', 'noopener,noreferrer')
   }
 
   const handleShareLinkedIn = () => {
     const url = encodeURIComponent(shareUrl)
-    window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${url}`, '_blank')
+    window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${url}`, '_blank', 'noopener,noreferrer')
   }
 
   if (!isOpen) return null
@@ -44,7 +44,7 @@ export default function SharePromptModal({ isOpen, content, onClose }: Props) {
     <div className="share-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="share-modal">
         <div className="share-modal-header">
-          <h3><PhosphorIcon className="bi bi-share" style={{ marginRight: '0.5rem', color: '#126f78' }} />Share Prompt</h3>
+          <h3><PhosphorIcon className="bi bi-share" style={{ marginRight: '0.5rem', color: 'var(--color-accent, #126f78)' }} />Share Prompt</h3>
           <button type="button" className="feat-btn-close" onClick={onClose}><PhosphorIcon className="bi bi-x-lg" /></button>
         </div>
 

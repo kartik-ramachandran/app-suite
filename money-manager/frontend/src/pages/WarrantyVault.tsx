@@ -1,14 +1,15 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import { compressImage } from '../utils/imageCompress'
+import { storedImageSrc } from '../utils/storedImage'
 import SnapButton from '../components/SnapButton'
 import ModuleVoiceChat from '../components/ModuleVoiceChat'
 import './snaptools.css'
 
-interface Warranty { id: number; product: string; brand?: string | null; retailer?: string | null; purchaseDate?: string | null; warrantyMonths?: number | null; expiryDate?: string | null; notes?: string | null; imageData?: string | null }
+interface Warranty { id: number; product: string; brand?: string | null; retailer?: string | null; purchaseDate?: string | null; warrantyMonths?: number | null; expiryDate?: string | null; notes?: string | null; imageData?: string | null; imageUrl?: string | null }
 
 function status(d: string | null | undefined, now: number): { label: string; cls: string } | null {
   if (!d) return null
@@ -39,7 +40,7 @@ function elapsedPct(purchase: string | null | undefined, expiry: string | null |
 export default function WarrantyVault() {
   const { setBreadcrumbs } = useLayoutControls()
   const { stageProps } = useFieldView('warranty')
-  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Warranty Vault' }]); return () => setBreadcrumbs([]) }, [])
+  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Warranty Vault' }]); return () => setBreadcrumbs([]) }, [setBreadcrumbs])
 
   const [items, setItems] = useState<Warranty[]>([])
   const [loading, setLoading] = useState(true)
@@ -96,13 +97,13 @@ export default function WarrantyVault() {
         <SnapButton onPick={onFile} busy={adding} label="Add item" />
       </div>
 
-      {loading ? <div className="st-empty"><span className="st-spin" style={{ borderTopColor: '#126f78' }} /> Loading…</div>
+      {loading ? <div className="st-empty"><span className="st-spin" style={{ borderTopColor: 'var(--color-accent, #126f78)' }} /> Loading…</div>
         : items.length === 0 ? <div className="st-empty"><PhosphorIcon className="bi bi-box-seam" /><p>Nothing tracked yet — snap a product or receipt to start a warranty countdown.</p></div>
         : (
           <div className="st-list">
             {items.map(w => { const s = status(w.expiryDate, now); const pct = elapsedPct(w.purchaseDate, w.expiryDate, now); return (
               <div key={w.id} className="st-row">
-                {w.imageData ? <img className="st-thumb" src={w.imageData} alt="" /> : <span className="st-thumb st-thumb-empty"><PhosphorIcon className="bi bi-box" /></span>}
+                {storedImageSrc(w) ? <img className="st-thumb" src={storedImageSrc(w)} alt="" /> : <span className="st-thumb st-thumb-empty"><PhosphorIcon className="bi bi-box" /></span>}
                 <div className="st-row-main">
                   <strong>{w.product}{w.brand ? ` · ${w.brand}` : ''}</strong>
                   <small>{[w.purchaseDate && `bought ${w.purchaseDate}`, w.retailer, w.expiryDate && `expires ${w.expiryDate}`].filter(Boolean).join(' · ')}</small>

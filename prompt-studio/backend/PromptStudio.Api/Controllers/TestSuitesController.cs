@@ -28,11 +28,11 @@ public class TestSuitesController : ControllerBase
     private string GetCurrentUserId() => User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
 
     [HttpGet]
-    public async Task<ActionResult> GetSuites()
+    public async Task<ActionResult> GetSuites([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetCurrentUserId();
 
-        var suites = await _context.TestSuites
+        var suites = await _context.TestSuites.AsNoTracking()
             .Where(s => s.UserId == userId && s.IsActive)
             .OrderByDescending(s => s.UpdatedAt)
             .Select(s => new
@@ -52,6 +52,7 @@ public class TestSuitesController : ControllerBase
                 s.CreatedAt,
                 caseCount = _context.TestCases.Count(c => c.TestSuiteId == s.Id && c.IsActive)
             })
+            .Page(skip, take)
             .ToListAsync();
 
         return Ok(suites);
@@ -143,6 +144,11 @@ public class TestSuitesController : ControllerBase
         var suite = await _context.TestSuites.FirstOrDefaultAsync(s => s.Id == id && s.UserId == userId);
         if (suite == null) return NotFound();
 
+        // Same rule as CreateSuite: a suite may only point at the caller's own prompt.
+        if (!string.IsNullOrWhiteSpace(request.PromptId) && request.PromptId != suite.PromptId
+            && !await _context.Prompts.AnyAsync(p => p.Id == request.PromptId && p.UserId == userId))
+            return BadRequest(new { error = "That prompt does not exist." });
+
         suite.Name = request.Name ?? suite.Name;
         suite.Description = request.Description;
         suite.PromptId = request.PromptId;
@@ -233,7 +239,7 @@ public class TestSuitesController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Test suite {Id} failed to run", id);
-            return StatusCode(500, new { error = "The suite could not be run.", message = ex.Message });
+            return StatusCode(500, new { error = "The suite could not be run.", message = ClientErrors.Message(ex, "Please try again in a moment.") });
         }
     }
 

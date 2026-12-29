@@ -93,7 +93,7 @@ public class PrismService
     /// thread) — the input lives at <paramref name="inputPath"/> because the
     /// original IFormFile stream dies with the HTTP request.
     /// </summary>
-    public async Task<PrismResult> RunToolAsync(string tool, string? inputPath, string? originalFileName, Dictionary<string, string> args)
+    public async Task<PrismResult> RunToolAsync(string tool, string? inputPath, string? originalFileName, Dictionary<string, string> args, CancellationToken ct = default)
     {
         string Arg(string key) => args.TryGetValue(key, out var v) ? v : string.Empty;
 
@@ -108,7 +108,7 @@ public class PrismService
             }
             if (string.IsNullOrWhiteSpace(text))
                 throw new InvalidOperationException("No text was provided to extract from.");
-            return await ExtractAsync(text);
+            return await ExtractAsync(text, ct: ct);
         }
 
         if (inputPath == null)
@@ -117,71 +117,18 @@ public class PrismService
 
         return tool switch
         {
-            "profile" => await ProfileAsync(table),
-            "map" => await MapAsync(table, Arg("targetSchema"), Arg("notes")),
-            "clean" => await CleanAsync(table, Arg("notes")),
-            "dedupe" => await DedupeAsync(table, Arg("notes")),
-            "validate" => await ValidateAsync(table, Arg("rules")),
-            "transform" => await TransformAsync(table, Arg("instruction")),
+            "profile" => await ProfileAsync(table, ct: ct),
+            "map" => await MapAsync(table, Arg("targetSchema"), Arg("notes"), ct: ct),
+            "clean" => await CleanAsync(table, Arg("notes"), ct: ct),
+            "dedupe" => await DedupeAsync(table, Arg("notes"), ct: ct),
+            "validate" => await ValidateAsync(table, Arg("rules"), ct: ct),
+            "transform" => await TransformAsync(table, Arg("instruction"), ct: ct),
             "convert" => Convert(table, string.IsNullOrWhiteSpace(Arg("format")) ? "csv" : Arg("format")),
             _ => throw new InvalidOperationException($"Unknown tool '{tool}'."),
         };
     }
 
-    // ── Job result store ─────────────────────────────────────────────────────
-    // Async jobs persist their result to disk so the client can fetch the report
-    // and stream the output file after the job completes (results keep 24h).
-    // The output file is stored raw — never base64 inside the report JSON.
-
-    private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
-    private static readonly TimeSpan ResultTtl = TimeSpan.FromHours(24);
-    private static string ResultsRoot => Path.Combine(Path.GetTempPath(), "genprompt-prism-results");
-
-    public static async Task SaveJobResultAsync(int jobId, PrismResult result)
-    {
-        var dir = Path.Combine(ResultsRoot, jobId.ToString());
-        Directory.CreateDirectory(dir);
-        if (result.Download is { } dl && dl.Base64.Length > 0)
-        {
-            await File.WriteAllBytesAsync(Path.Combine(dir, "output.bin"), System.Convert.FromBase64String(dl.Base64));
-            dl.Base64 = string.Empty;   // streamed by the download endpoint instead
-        }
-        await File.WriteAllTextAsync(Path.Combine(dir, "report.json"), JsonSerializer.Serialize(result, JsonWeb));
-    }
-
-    public static PrismResult? LoadJobReport(int jobId)
-    {
-        var path = Path.Combine(ResultsRoot, jobId.ToString(), "report.json");
-        if (!File.Exists(path)) return null;
-        try { return JsonSerializer.Deserialize<PrismResult>(File.ReadAllText(path), JsonWeb); }
-        catch { return null; }
-    }
-
-    public static string? GetJobOutputPath(int jobId)
-    {
-        var path = Path.Combine(ResultsRoot, jobId.ToString(), "output.bin");
-        return File.Exists(path) ? path : null;
-    }
-
-    /// <summary>Best-effort removal of job results past their TTL. Called when new work is queued.</summary>
-    public static void CleanupExpiredResults()
-    {
-        try
-        {
-            if (!Directory.Exists(ResultsRoot)) return;
-            var cutoff = DateTime.UtcNow - ResultTtl;
-            foreach (var dir in Directory.EnumerateDirectories(ResultsRoot))
-            {
-                try
-                {
-                    if (Directory.GetLastWriteTimeUtc(dir) < cutoff)
-                        Directory.Delete(dir, true);
-                }
-                catch { /* another worker may be touching it */ }
-            }
-        }
-        catch { /* never let cleanup break job submission */ }
-    }
+    // Job results (report + output file) are stored by PrismResultStore, under the data directory.
 
     private static bool LooksLikeJson(string text)
     {
@@ -776,14 +723,14 @@ public class PrismService
         return sb.ToString();
     }
 
-    private async Task<JsonDocument> CompilePlanAsync(string systemPrompt, string payload)
+    private async Task<JsonDocument> CompilePlanAsync(string systemPrompt, string payload, CancellationToken ct = default)
     {
         var response = await _ai.TestPromptAsync(new PromptTestRequest
         {
             PromptContent = systemPrompt,
             UserInput = payload
-        });
-        var json = ExtractJson(response.Result);
+        }, ct);
+        var json = LlmJson.ExtractJsonBlock(response.Result);
         try
         {
             return JsonDocument.Parse(json);
@@ -793,22 +740,6 @@ public class PrismService
             _logger.LogWarning(ex, "Prism: model returned unparseable plan: {Raw}", Truncate(response.Result, 500));
             throw new InvalidOperationException("The AI could not produce a valid plan for this data. Please try again or rephrase your instructions.");
         }
-    }
-
-    private static string ExtractJson(string raw)
-    {
-        var text = raw.Trim();
-        if (text.StartsWith("```"))
-        {
-            var firstNewline = text.IndexOf('\n');
-            var lastFence = text.LastIndexOf("```", StringComparison.Ordinal);
-            if (firstNewline >= 0 && lastFence > firstNewline)
-                text = text[(firstNewline + 1)..lastFence].Trim();
-        }
-        var start = text.IndexOf('{');
-        var end = text.LastIndexOf('}');
-        if (start >= 0 && end > start) return text[start..(end + 1)];
-        return text;
     }
 
     private static string GetString(JsonElement el, string prop, string fallback = "")
@@ -945,7 +876,7 @@ public class PrismService
 
     // ── Tool 1: Profile ─────────────────────────────────────────────────────
 
-    public async Task<PrismResult> ProfileAsync(PrismTable table)
+    public async Task<PrismResult> ProfileAsync(PrismTable table, CancellationToken ct = default)
     {
         var profiles = ProfileColumns(table);
         var totalCells = table.Rows.Count * Math.Max(1, table.Headers.Count);
@@ -987,7 +918,7 @@ public class PrismService
                 "{\"heading\":\"Recommended fixes\",\"items\": [concrete, ordered cleanup recommendations]}, " +
                 "{\"heading\":\"What this data appears to be\",\"items\": [1-3 sentences inferring the domain and grain of the dataset]}" +
                 "]}. No commentary, no markdown fences.";
-            using var plan = await CompilePlanAsync(system, DescribeForLlm(table, profiles));
+            using var plan = await CompilePlanAsync(system, DescribeForLlm(table, profiles), ct: ct);
             var root = plan.RootElement;
 
             var aiHeadline = GetString(root, "headline");
@@ -1020,7 +951,7 @@ public class PrismService
 
     // ── Tool 2: AutoMap to target schema ────────────────────────────────────
 
-    public async Task<PrismResult> MapAsync(PrismTable table, string targetSchema, string? notes)
+    public async Task<PrismResult> MapAsync(PrismTable table, string targetSchema, string? notes, CancellationToken ct = default)
     {
         var profiles = ProfileColumns(table);
         var system =
@@ -1036,7 +967,7 @@ public class PrismService
             "\n\nTARGET SCHEMA (one column per line, may include descriptions):\n" + targetSchema +
             (string.IsNullOrWhiteSpace(notes) ? "" : "\n\nADDITIONAL INSTRUCTIONS:\n" + notes);
 
-        using var plan = await CompilePlanAsync(system, payload);
+        using var plan = await CompilePlanAsync(system, payload, ct: ct);
         var root = plan.RootElement;
         if (!root.TryGetProperty("mappings", out var mappings) || mappings.ValueKind != JsonValueKind.Array)
             throw new InvalidOperationException("The AI did not return a usable mapping plan.");
@@ -1111,7 +1042,7 @@ public class PrismService
 
     // ── Tool 3: AutoClean ───────────────────────────────────────────────────
 
-    public async Task<PrismResult> CleanAsync(PrismTable table, string? notes)
+    public async Task<PrismResult> CleanAsync(PrismTable table, string? notes, CancellationToken ct = default)
     {
         var profiles = ProfileColumns(table);
         var system =
@@ -1126,7 +1057,7 @@ public class PrismService
         var payload = DescribeForLlm(table, profiles) +
             (string.IsNullOrWhiteSpace(notes) ? "" : "\n\nADDITIONAL INSTRUCTIONS:\n" + notes);
 
-        using var plan = await CompilePlanAsync(system, payload);
+        using var plan = await CompilePlanAsync(system, payload, ct: ct);
         var root = plan.RootElement;
         if (!root.TryGetProperty("columns", out var columns) || columns.ValueKind != JsonValueKind.Array)
             throw new InvalidOperationException("The AI did not return a usable cleaning plan.");
@@ -1181,7 +1112,7 @@ public class PrismService
 
     // ── Tool 4: Dedupe ──────────────────────────────────────────────────────
 
-    public async Task<PrismResult> DedupeAsync(PrismTable table, string? notes)
+    public async Task<PrismResult> DedupeAsync(PrismTable table, string? notes, CancellationToken ct = default)
     {
         var profiles = ProfileColumns(table);
         var system =
@@ -1195,7 +1126,7 @@ public class PrismService
         var payload = DescribeForLlm(table, profiles) +
             (string.IsNullOrWhiteSpace(notes) ? "" : "\n\nADDITIONAL INSTRUCTIONS:\n" + notes);
 
-        using var plan = await CompilePlanAsync(system, payload);
+        using var plan = await CompilePlanAsync(system, payload, ct: ct);
         var root = plan.RootElement;
         var keyColumns = GetStringList(root, "keyColumns");
         var normalize = GetStringList(root, "normalize");
@@ -1270,7 +1201,7 @@ public class PrismService
         public string Severity = "error";
     }
 
-    public async Task<PrismResult> ValidateAsync(PrismTable table, string? rules)
+    public async Task<PrismResult> ValidateAsync(PrismTable table, string? rules, CancellationToken ct = default)
     {
         var profiles = ProfileColumns(table);
         var auto = string.IsNullOrWhiteSpace(rules);
@@ -1290,7 +1221,7 @@ public class PrismService
         var payload = DescribeForLlm(table, profiles) +
             (auto ? "" : "\n\nRULES TO ENFORCE:\n" + rules);
 
-        using var plan = await CompilePlanAsync(system, payload);
+        using var plan = await CompilePlanAsync(system, payload, ct: ct);
         var root = plan.RootElement;
         var checks = new List<CompiledCheck>();
         if (root.TryGetProperty("checks", out var arr) && arr.ValueKind == JsonValueKind.Array)
@@ -1406,7 +1337,7 @@ public class PrismService
 
     // ── Tool 6: Transform (natural language) ────────────────────────────────
 
-    public async Task<PrismResult> TransformAsync(PrismTable table, string instruction)
+    public async Task<PrismResult> TransformAsync(PrismTable table, string instruction, CancellationToken ct = default)
     {
         var profiles = ProfileColumns(table);
         var system =
@@ -1427,7 +1358,7 @@ public class PrismService
 
         var payload = DescribeForLlm(table, profiles) + "\n\nINSTRUCTION:\n" + instruction;
 
-        using var plan = await CompilePlanAsync(system, payload);
+        using var plan = await CompilePlanAsync(system, payload, ct: ct);
         var root = plan.RootElement;
         if (!root.TryGetProperty("steps", out var steps) || steps.ValueKind != JsonValueKind.Array)
             throw new InvalidOperationException("The AI did not return a usable transformation plan.");
@@ -1663,7 +1594,7 @@ public class PrismService
 
     // ── Tool 8: Extract table from unstructured text ────────────────────────
 
-    public async Task<PrismResult> ExtractAsync(string text)
+    public async Task<PrismResult> ExtractAsync(string text, CancellationToken ct = default)
     {
         const int maxChars = 24_000;
         if (text.Length > maxChars) text = text[..maxChars];
@@ -1676,7 +1607,7 @@ public class PrismService
             "Return ONLY minified JSON: {\"headers\": [string], \"rows\": [[string]], \"note\": string (one line on what was extracted)}. " +
             "No commentary, no markdown fences.";
 
-        using var plan = await CompilePlanAsync(system, text);
+        using var plan = await CompilePlanAsync(system, text, ct: ct);
         var root = plan.RootElement;
         var headers = GetStringList(root, "headers");
         if (headers.Count == 0)

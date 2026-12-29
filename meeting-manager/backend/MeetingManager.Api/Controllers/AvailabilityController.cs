@@ -39,7 +39,7 @@ public class AvailabilityController : ControllerBase
                 req.RequiresPrep,
                 req.MinimumBufferMinutes,
                 req.WorkStartHour,
-                req.WorkEndHour);
+                req.WorkEndHour, ct: HttpContext.RequestAborted);
 
             return Ok(new
             {

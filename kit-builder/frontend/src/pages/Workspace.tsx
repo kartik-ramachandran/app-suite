@@ -1,10 +1,13 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useState, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, toStatus, bubble } from '../gamefield'
 import type { FieldModel } from '../gamefield'
-import api from '../services/api'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import api, { apiFetch } from '../services/api'
 import '../App.css'
+import './Workspace.css'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -59,35 +62,17 @@ const ROLE_COLORS = [
   '#158a92', '#a855f7', '#f97316', '#158a92',
 ]
 
-// ── Markdown renderer (reused from Swarm) ─────────────────────────────────────
+// ── Markdown renderer ─────────────────────────────────────────────────────────
+// Model output goes through react-markdown (no raw HTML, unsafe URLs dropped),
+// never through innerHTML — the text is LLM-generated and can carry markup.
 
 function renderMd(text: string): ReactNode {
-  const nodes: ReactNode[] = []
-  let listItems: string[] = []
-  const inlineMd = (s: string) =>
-    s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-     .replace(/\*(.+?)\*/g, '<em>$1</em>')
-     .replace(/`(.+?)`/g, '<code style="background:rgba(0,0,0,0.06);padding:1px 4px;border-radius:3px;font-size:0.88em">$1</code>')
-
-  const flush = (key: string) => {
-    if (!listItems.length) return
-    nodes.push(<ul key={key} style={{ paddingLeft: 18, margin: '4px 0' }}>
-      {listItems.map((li, i) => <li key={i} style={{ fontSize: 13, lineHeight: 1.65, color: 'var(--text-primary)' }} dangerouslySetInnerHTML={{ __html: inlineMd(li) }} />)}
-    </ul>)
-    listItems = []
-  }
-
-  text.split('\n').forEach((line, i) => {
-    const k = String(i)
-    if (/^#{1,3} (.+)/.test(line)) { flush(k + 'l'); const lvl = line.match(/^(#{1,3})/)?.[1].length ?? 1; const sz = [16, 15, 14][lvl - 1]; nodes.push(<div key={k} style={{ fontSize: sz, fontWeight: 700, margin: '12px 0 4px', color: 'var(--text-primary)' }} dangerouslySetInnerHTML={{ __html: inlineMd(line.replace(/^#+\s/, '')) }} />) }
-    else if (/^[-*] (.+)/.test(line)) { listItems.push(line.replace(/^[-*] /, '')) }
-    else if (line.trim() === '') { flush(k + 'l'); nodes.push(<div key={k} style={{ height: 5 }} />) }
-    else { flush(k + 'l'); nodes.push(<p key={k} style={{ fontSize: 13, lineHeight: 1.7, margin: 0, color: 'var(--text-primary)' }} dangerouslySetInnerHTML={{ __html: inlineMd(line) }} />) }
-  })
-  flush('end')
-  return <>{nodes}</>
+  return (
+    <div className="markdown-body ws-fs13-lh1_7">
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+    </div>
+  )
 }
-
 // ── Main component ─────────────────────────────────────────────────────────────
 
 export default function Workspace() {
@@ -96,7 +81,7 @@ export default function Workspace() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Workspace' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   // Setup state
   const [selectedTemplate, setSelectedTemplate] = useState(0)
@@ -163,13 +148,10 @@ export default function Workspace() {
     const ctrl = new AbortController()
     abortRef.current = ctrl
 
-    const authToken = localStorage.getItem('authToken')
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
-
     try {
-      const resp = await fetch(`${baseUrl}/company/execute`, {
+      const resp = await apiFetch('/company/execute', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           goal,
           roles: roles.filter(r => r.title.trim()).map(r => ({ title: r.title, description: r.description, scope: r.scope })),
@@ -331,24 +313,24 @@ ${task.rationale}` : undefined),
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 1100, margin: '0 auto' }}>
+    <div className="ws-p-24px-flex-column">
 
       {/* Header */}
       <div>
         <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 4px' }}>
-          <PhosphorIcon className="bi bi-people" style={{ marginRight: 8, color: 'var(--primary)' }} />
+          <PhosphorIcon className="bi bi-people ws-mr8-c-primary" />
           Workspace
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0 }}>
+        <p className="ws-c-text-secondary-fs13" style={{ margin: 0 }}>
           Assemble a team of roles, define a goal, and let each member contribute their expertise — then synthesise a unified strategy.
         </p>
       </div>
 
       {error && (
-        <div style={{ padding: '10px 14px', background: '#ef444410', border: '1px solid #ef444430', borderRadius: 8, color: '#ef4444', fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="ws-p-10px-14px-bg-ef444410-bd-1px-sol">
           <PhosphorIcon className="bi bi-exclamation-circle" />
           {error}
-          <button onClick={() => setError('')} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', display: 'flex' }}>
+          <button className="ws-ml-auto-bg-none-cur-pointer" onClick={() => setError('')} style={{ border: 'none' }}>
             <PhosphorIcon className="bi bi-x" />
           </button>
         </div>
@@ -358,14 +340,14 @@ ${task.rationale}` : undefined),
       {(stage === 'setup' || stage === 'decomposing') && (
         <>
           {/* Template picker */}
-          <div className="card" style={{ padding: '18px 20px' }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1, display: 'block', marginBottom: 10 }}>ORG TEMPLATE</label>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="card ws-p-18px-20px">
+            <label className="ws-fs11-fw700-c-text-secondary">ORG TEMPLATE</label>
+            <div className="ws-flex-gap8-wrap">
               {ORG_TEMPLATES.map((t, idx) => (
                 <button
                   key={t.label}
-                  className={`btn ${selectedTemplate === idx ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ fontSize: 12, height: 32 }}
+                  className={`btn ${selectedTemplate === idx ? 'btn-primary' : 'btn-secondary'} ws-h32`}
+                  style={{ fontSize: 12 }}
                   onClick={() => applyTemplate(idx)}
                 >
                   <PhosphorIcon className={`bi ${t.icon}`} />
@@ -376,54 +358,46 @@ ${task.rationale}` : undefined),
           </div>
 
           {/* Roles */}
-          <div className="card" style={{ padding: '18px 20px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1 }}>TEAM ROLES</label>
-              <button className="btn btn-secondary" style={{ fontSize: 12, height: 30 }} onClick={addRole}>
+          <div className="card ws-p-18px-20px">
+            <div className="ws-flex-items-center-justify-between">
+              <label className="ws-fs11-fw700-c-text-secondary-2">TEAM ROLES</label>
+              <button className="btn btn-secondary ws-h30" style={{ fontSize: 12 }} onClick={addRole}>
                 <PhosphorIcon className="bi bi-plus" />Add Role
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
+            <div className="ws-grid-cols-repeat-auto-fi-gap12">
               {roles.map((role, idx) => (
-                <div key={role.id} style={{
-                  border: '1.5px solid var(--border)', borderRadius: 10, padding: '12px 14px',
-                  borderLeft: `3px solid ${ROLE_COLORS[idx % ROLE_COLORS.length]}`
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                    <div style={{
-                      width: 28, height: 28, borderRadius: 14, flexShrink: 0,
-                      background: ROLE_COLORS[idx % ROLE_COLORS.length] + '20',
-                      color: ROLE_COLORS[idx % ROLE_COLORS.length],
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700
-                    }}>
+                <div className="ws-bd-1_5px-solid-bo-r10-p-12px-14px" key={role.id} style={{ borderLeft: `3px solid ${ROLE_COLORS[idx % ROLE_COLORS.length]}` }}>
+                  <div className="ws-flex-items-center-gap8">
+                    <div className="ws-h28-r14-flexshrink0" style={{ width: 28, background: ROLE_COLORS[idx % ROLE_COLORS.length] + '20', color: ROLE_COLORS[idx % ROLE_COLORS.length] }}>
                       {role.title ? role.title[0].toUpperCase() : '?'}
                     </div>
                     <input
-                      className="form-input"
-                      style={{ flex: 1, fontSize: 13, fontWeight: 600, height: 30, padding: '4px 8px' }}
+                      className="form-input ws-flex1-h30-p-4px-8px"
+                      style={{ fontSize: 13, fontWeight: 600 }}
                       placeholder="Role title (e.g. CEO)"
                       value={role.title}
                       onChange={e => updateRole(role.id, 'title', e.target.value)}
                     />
-                    <button
+                    <button className="ws-bg-none-cur-pointer-c-text-muted"
                       onClick={() => removeRole(role.id)}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', padding: 2 }}
+                      style={{ border: 'none' }}
                       title="Remove role"
                     >
                       <PhosphorIcon className="bi bi-x-lg" style={{ fontSize: 13 }} />
                     </button>
                   </div>
                   <input
-                    className="form-input"
-                    style={{ fontSize: 12, height: 28, padding: '3px 8px', marginBottom: 6, width: '100%', boxSizing: 'border-box' }}
+                    className="form-input ws-h28-p-3px-8px-mb6"
+                    style={{ fontSize: 12, width: '100%' }}
                     placeholder="Description (who they are)"
                     value={role.description}
                     onChange={e => updateRole(role.id, 'description', e.target.value)}
                   />
                   <input
-                    className="form-input"
-                    style={{ fontSize: 12, height: 28, padding: '3px 8px', width: '100%', boxSizing: 'border-box' }}
+                    className="form-input ws-h28-p-3px-8px-boxsizing-border-box"
+                    style={{ fontSize: 12, width: '100%' }}
                     placeholder="Scope (what they own)"
                     value={role.scope}
                     onChange={e => updateRole(role.id, 'scope', e.target.value)}
@@ -434,20 +408,20 @@ ${task.rationale}` : undefined),
           </div>
 
           {/* Goal + Run */}
-          <div className="card" style={{ padding: '18px 20px' }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: 1, display: 'block', marginBottom: 8 }}>COMPANY GOAL</label>
+          <div className="card ws-p-18px-20px">
+            <label className="ws-fs11-fw700-c-text-secondary-3">COMPANY GOAL</label>
             <textarea
-              className="form-textarea"
-              style={{ minHeight: 90, fontSize: 15, lineHeight: 1.6, marginBottom: 12 }}
+              className="form-textarea ws-minheight90-lh1_6-mb12"
+              style={{ fontSize: 15 }}
               placeholder='e.g. "Launch a B2B SaaS product for construction project management and reach £50k MRR in 12 months"'
               value={goal}
               onChange={e => setGoal(e.target.value)}
               disabled={stage === 'decomposing'}
             />
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <div className="ws-flex-gap8-justify-end">
               <button
-                className="btn btn-primary"
-                style={{ height: 36, fontSize: 13 }}
+                className="btn btn-primary ws-h36"
+                style={{ fontSize: 13 }}
                 onClick={handleDecompose}
                 disabled={stage === 'decomposing' || !goal.trim() || validRoles.length === 0}
               >
@@ -463,16 +437,16 @@ ${task.rationale}` : undefined),
 
       {/* ── REVIEW TASKS ── */}
       {stage === 'review-tasks' && (
-        <div className="card" style={{ padding: '20px 24px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <div className="card ws-p-20px-24px">
+          <div className="ws-flex-items-center-justify-between-2">
             <div>
               <h3 style={{ fontSize: 15, fontWeight: 600, margin: '0 0 2px' }}>
-                <PhosphorIcon className="bi bi-clipboard-check" style={{ color: 'var(--primary)', marginRight: 6 }} />
+                <PhosphorIcon className="bi bi-clipboard-check ws-c-primary-mr6" />
                 Review Task Plan
               </h3>
-              <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>Each role has been assigned a specific task. Edit if needed, then execute.</p>
+              <p className="ws-fs12-c-text-secondary" style={{ margin: 0 }}>Each role has been assigned a specific task. Edit if needed, then execute.</p>
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="ws-flex-gap8">
               <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => setStage('setup')}>
                 <PhosphorIcon className="bi bi-arrow-left" />Back
               </button>
@@ -482,23 +456,23 @@ ${task.rationale}` : undefined),
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="ws-flex-column-gap10">
             {tasks.map((t, idx) => {
               const roleIdx = validRoles.findIndex(r => r.title === t.roleTitle)
               const color = ROLE_COLORS[(roleIdx >= 0 ? roleIdx : idx) % ROLE_COLORS.length]
               return (
-                <div key={t.roleTitle} style={{ display: 'flex', gap: 12, padding: '12px 14px', border: '1.5px solid var(--border)', borderLeft: `3px solid ${color}`, borderRadius: 8 }}>
-                  <div style={{ width: 70, flexShrink: 0 }}>
+                <div className="ws-flex-gap12-p-12px-14px" key={t.roleTitle} style={{ borderLeft: `3px solid ${color}` }}>
+                  <div className="ws-flexshrink0" style={{ width: 70 }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: 0.5 }}>{t.roleTitle}</span>
                   </div>
-                  <div style={{ flex: 1 }}>
+                  <div className="ws-flex1">
                     <textarea
-                      className="form-textarea"
-                      style={{ minHeight: 56, fontSize: 13, lineHeight: 1.55, padding: '6px 10px', marginBottom: 4 }}
+                      className="form-textarea ws-minheight56-lh1_55-p-6px-10px"
+                      style={{ fontSize: 13 }}
                       value={t.task}
                       onChange={e => setTasks(prev => prev.map(x => x.roleTitle === t.roleTitle ? { ...x, task: e.target.value } : x))}
                     />
-                    <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: 0, fontStyle: 'italic' }}>{t.rationale}</p>
+                    <p className="ws-fs11-c-text-muted-fontstyle-italic" style={{ margin: 0 }}>{t.rationale}</p>
                   </div>
                 </div>
               )
@@ -522,24 +496,24 @@ ${task.rationale}` : undefined),
 
       {/* ── EXECUTING ── */}
       {stage === 'executing' && (
-        <div className="card" style={{ padding: '20px 24px' }}>
+        <div className="card ws-p-20px-24px">
           <h3 style={{ fontSize: 15, fontWeight: 600, margin: '0 0 16px' }}>
-            <div className="spinner" style={{ display: 'inline-block', marginRight: 8, width: 14, height: 14, verticalAlign: 'middle' }} />
+            <div className="spinner ws-inline-block-verticalalign-middle" style={{ marginRight: 8, width: 14, height: 14 }} />
             Running {agentOutputs.length} agents…
           </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="ws-flex-column-gap10">
             {agentOutputs.map((o, idx) => {
               const color = ROLE_COLORS[idx % ROLE_COLORS.length]
               const statusIcon = o.status === 'done' ? 'bi-check-circle-fill' : o.status === 'running' ? 'bi-arrow-repeat' : o.status === 'error' ? 'bi-x-circle-fill' : 'bi-hourglass'
               const statusColor = o.status === 'done' ? '#22c55e' : o.status === 'running' ? 'var(--primary)' : o.status === 'error' ? '#ef4444' : 'var(--text-muted)'
               return (
-                <div key={o.roleTitle} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', border: `1.5px solid ${o.status === 'running' ? 'var(--primary)' : 'var(--border)'}`, borderLeft: `3px solid ${color}`, borderRadius: 8, transition: 'border-color 0.2s' }}>
+                <div className="ws-flex-items-center-gap12" key={o.roleTitle} style={{ border: `1.5px solid ${o.status === 'running' ? 'var(--primary)' : 'var(--border)'}`, borderLeft: `3px solid ${color}` }}>
                   <span style={{ width: 80, fontSize: 12, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: 0.4, flexShrink: 0 }}>{o.roleTitle}</span>
-                  <div style={{ flex: 1, height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden' }}>
-                    <div style={{ height: '100%', background: color, borderRadius: 2, width: o.status === 'done' ? '100%' : o.status === 'running' ? '60%' : '0%', transition: 'width 0.6s ease' }} />
+                  <div className="ws-flex1-h4-bg-border">
+                    <div className="ws-h-100-r2-transition-width-0_6s-eas" style={{ background: color, width: o.status === 'done' ? '100%' : o.status === 'running' ? '60%' : '0%' }} />
                   </div>
-                  <PhosphorIcon className={`bi ${statusIcon}`} style={{ color: statusColor, fontSize: 15, flexShrink: 0, animation: o.status === 'running' ? 'spin 1s linear infinite' : 'none' }} />
-                  <span style={{ fontSize: 11, color: statusColor, width: 54, flexShrink: 0, textAlign: 'right', fontWeight: 500 }}>
+                  <PhosphorIcon className={`bi ${statusIcon} ws-flexshrink0`} style={{ color: statusColor, fontSize: 15, animation: o.status === 'running' ? 'spin 1s linear infinite' : 'none' }} />
+                  <span className="ws-flexshrink0-text-right" style={{ fontSize: 11, color: statusColor, width: 54, fontWeight: 500 }}>
                     {o.status === 'done' ? 'Done' : o.status === 'running' ? 'Running' : o.status === 'error' ? 'Error' : 'Waiting'}
                   </span>
                 </div>
@@ -552,14 +526,14 @@ ${task.rationale}` : undefined),
       {/* ── REVIEW OUTPUTS ── */}
       {stage === 'review-outputs' && (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="ws-flex-items-center-justify-between-3">
             <div>
               <h3 style={{ fontSize: 15, fontWeight: 600, margin: '0 0 2px' }}>Agent Outputs</h3>
-              <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>
+              <p className="ws-fs12-c-text-secondary" style={{ margin: 0 }}>
                 {doneOutputs.length} of {agentOutputs.length} agents completed. Review, then synthesise into a strategy.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="ws-flex-gap8">
               <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => setStage('review-tasks')}>
                 <PhosphorIcon className="bi bi-arrow-left" />Back
               </button>
@@ -569,18 +543,18 @@ ${task.rationale}` : undefined),
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))', gap: 14 }}>
+          <div className="ws-grid-cols-repeat-auto-fi-gap14">
             {agentOutputs.map((o, idx) => {
               const color = ROLE_COLORS[idx % ROLE_COLORS.length]
               return (
-                <div key={o.roleTitle} className="card" style={{ padding: '16px 18px', borderLeft: `3px solid ${color}` }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                <div key={o.roleTitle} className="card ws-p-16px-18px" style={{ borderLeft: `3px solid ${color}` }}>
+                  <div className="ws-flex-items-center-justify-between-4">
                     <span style={{ fontSize: 12, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: 0.5 }}>{o.roleTitle}</span>
                     {o.status === 'error' && <span style={{ fontSize: 11, color: '#ef4444' }}>Failed</span>}
                   </div>
                   {o.status === 'done'
-                    ? <div style={{ fontSize: 13, lineHeight: 1.6, maxHeight: 200, overflow: 'auto' }}>{renderMd(o.output)}</div>
-                    : <p style={{ color: 'var(--text-muted)', fontSize: 13, fontStyle: 'italic' }}>No output</p>
+                    ? <div className="ws-fs13-lh1_6-maxheight200">{renderMd(o.output)}</div>
+                    : <p className="ws-c-text-muted-fs13-fontstyle-italic">No output</p>
                   }
                 </div>
               )
@@ -591,9 +565,9 @@ ${task.rationale}` : undefined),
 
       {/* ── SYNTHESIZING ── */}
       {stage === 'synthesizing' && (
-        <div className="card" style={{ padding: 32, textAlign: 'center' }}>
+        <div className="card ws-p32-text-center">
           <div className="spinner" style={{ width: 28, height: 28, margin: '0 auto 12px', borderWidth: 3 }} />
-          <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: 0 }}>Synthesising your team's work into a unified strategy…</p>
+          <p className="ws-fs14-c-text-secondary" style={{ margin: 0 }}>Synthesising your team's work into a unified strategy…</p>
         </div>
       )}
 
@@ -601,18 +575,18 @@ ${task.rationale}` : undefined),
       {stage === 'done' && (
         <>
           {/* Tab bar */}
-          <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
-            <button
+          <div className="ws-flex-gap4-borderbottom-1px-solid-b">
+            <button className="ws-p-8px-14px-bg-none-cur-pointer"
               onClick={() => setActiveTab('synthesis')}
-              style={{ padding: '8px 14px', fontSize: 13, fontWeight: activeTab === 'synthesis' ? 700 : 400, color: activeTab === 'synthesis' ? 'var(--primary)' : 'var(--text-secondary)', background: 'none', border: 'none', cursor: 'pointer', borderBottom: activeTab === 'synthesis' ? '2px solid var(--primary)' : '2px solid transparent', marginBottom: -1 }}
+              style={{ fontSize: 13, fontWeight: activeTab === 'synthesis' ? 700 : 400, color: activeTab === 'synthesis' ? 'var(--primary)' : 'var(--text-secondary)', border: 'none', borderBottom: activeTab === 'synthesis' ? '2px solid var(--primary)' : '2px solid transparent' }}
             >
-              <PhosphorIcon className="bi bi-stars" style={{ marginRight: 5 }} />Strategy
+              <PhosphorIcon className="bi bi-stars ws-mr5" />Strategy
             </button>
             {agentOutputs.filter(o => o.status === 'done').map((o, idx) => (
-              <button
+              <button className="ws-p-8px-14px-bg-none-cur-pointer"
                 key={o.roleTitle}
                 onClick={() => setActiveTab(o.roleTitle)}
-                style={{ padding: '8px 14px', fontSize: 13, fontWeight: activeTab === o.roleTitle ? 700 : 400, color: activeTab === o.roleTitle ? ROLE_COLORS[idx % ROLE_COLORS.length] : 'var(--text-secondary)', background: 'none', border: 'none', cursor: 'pointer', borderBottom: activeTab === o.roleTitle ? `2px solid ${ROLE_COLORS[idx % ROLE_COLORS.length]}` : '2px solid transparent', marginBottom: -1 }}
+                style={{ fontSize: 13, fontWeight: activeTab === o.roleTitle ? 700 : 400, color: activeTab === o.roleTitle ? ROLE_COLORS[idx % ROLE_COLORS.length] : 'var(--text-secondary)', border: 'none', borderBottom: activeTab === o.roleTitle ? `2px solid ${ROLE_COLORS[idx % ROLE_COLORS.length]}` : '2px solid transparent' }}
               >
                 {o.roleTitle}
               </button>
@@ -620,19 +594,19 @@ ${task.rationale}` : undefined),
           </div>
 
           {/* Tab content */}
-          <div className="card" style={{ padding: '20px 24px' }}>
+          <div className="card ws-p-20px-24px">
             {activeTab === 'synthesis' ? (
               <>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+                <div className="ws-flex-items-center-justify-between-5">
                   <div>
                     <h3 style={{ fontSize: 15, fontWeight: 600, margin: '0 0 2px' }}>
-                      <PhosphorIcon className="bi bi-stars" style={{ color: 'var(--primary)', marginRight: 6 }} />Unified Strategy
+                      <PhosphorIcon className="bi bi-stars ws-c-primary-mr6" />Unified Strategy
                     </h3>
-                    <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>
+                    <p className="ws-fs12-c-text-secondary" style={{ margin: 0 }}>
                       Synthesised from {doneOutputs.length} agent{doneOutputs.length !== 1 ? 's' : ''}
                     </p>
                   </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div className="ws-flex-gap8">
                     <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => copyText(synthesis)}>
                       <PhosphorIcon className={`bi ${copied ? 'bi-check2' : 'bi-clipboard'}`} />{copied ? 'Copied' : 'Copy'}
                     </button>
@@ -641,7 +615,7 @@ ${task.rationale}` : undefined),
                     </button>
                   </div>
                 </div>
-                <div style={{ background: 'var(--bg-secondary)', padding: '16px 20px', borderRadius: 8 }}>
+                <div className="ws-bg-bg-secondary-p-16px-20px-r8">
                   {renderMd(synthesis)}
                 </div>
               </>
@@ -653,13 +627,13 @@ ${task.rationale}` : undefined),
                 if (!o) return null
                 return (
                   <>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+                    <div className="ws-flex-items-center-justify-between-5">
                       <h3 style={{ fontSize: 15, fontWeight: 600, margin: 0, color }}>{o.roleTitle}</h3>
                       <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => copyText(o.output)}>
                         <PhosphorIcon className={`bi ${copied ? 'bi-check2' : 'bi-clipboard'}`} />{copied ? 'Copied' : 'Copy'}
                       </button>
                     </div>
-                    <div style={{ background: 'var(--bg-secondary)', padding: '16px 20px', borderRadius: 8 }}>
+                    <div className="ws-bg-bg-secondary-p-16px-20px-r8">
                       {renderMd(o.output)}
                     </div>
                   </>
@@ -669,8 +643,8 @@ ${task.rationale}` : undefined),
           </div>
 
           {/* Goal reminder */}
-          <div style={{ padding: '10px 14px', background: 'var(--bg-secondary)', borderRadius: 8, fontSize: 12, color: 'var(--text-muted)' }}>
-            <PhosphorIcon className="bi bi-bullseye" style={{ marginRight: 6 }} />
+          <div className="ws-p-10px-14px-bg-bg-secondary-r8">
+            <PhosphorIcon className="bi bi-bullseye ws-mr6" />
             <strong>Goal:</strong> {goal}
           </div>
         </>

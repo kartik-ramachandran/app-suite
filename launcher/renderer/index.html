@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#222c3c" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src http:" />
+  <meta name="theme-color" content="#07150f" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src http: https:" />
   <title>Atrium</title>
   <link rel="icon" type="image/png" href="assets/atrium-icon.png" />
   <!-- Phosphor icons, copied here by scripts/vendor-icons.js (npm install / npm start). -->
@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="tokens/spacing-radius.css" />
   <link rel="stylesheet" href="tokens/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="modern.css" />
+  <link rel="stylesheet" href="look.css" />
 </head>
 <body>
   <div class="shell">
@@ -64,6 +64,8 @@
     </aside>
 
     <div class="content">
+      <!-- The stage: deep green behind the top of each page (backdrop.js). -->
+      <div id="backdrop" class="backdrop" aria-hidden="true"></div>
       <header class="page-head">
         <div class="page-title">
           <h1 id="pageTitle">Apps</h1>
@@ -81,8 +83,8 @@
     <!-- Apps -->
     <section id="tab-apps" class="panel active">
       <div class="workspace-intro">
-        <div><span class="eyebrow">YOUR WORKSPACE, CONNECTED</span><h2>A little space. Endless possibilities.</h2><p>Everything you need, ready when you are.</p></div>
-        <div class="workspace-summary"><span class="summary-icon"><i class="ph ph-squares-four" aria-hidden="true"></i></span><div><strong id="workspaceTotal">—</strong><span>apps in your workspace</span></div></div>
+        <div><span class="eyebrow"><i class="ph-bold ph-squares-four" aria-hidden="true"></i><span>Your workspace · <b id="workspaceTotal">—</b> apps</span></span><h2><b>A little space.</b> <span>Endless possibilities.</span></h2><p>Everything you need, ready when you are.</p></div>
+        <div class="mascot" data-mascot aria-hidden="true"></div>
       </div>
       <div id="setup" class="setup"></div>
       <div id="warm" class="warm hidden" role="status" aria-live="polite"></div>
@@ -98,12 +100,18 @@
           <button class="chip" data-filter="pinned">Pinned <b id="countPinned"></b></button>
         </div>
       </div>
+      <div data-stage-end="110"></div>
       <div id="grid" class="grid"></div>
       <div id="gridEmpty" class="empty hidden"></div>
     </section>
 
     <!-- Settings -->
     <section id="tab-settings" class="panel">
+      <div class="hero">
+        <div><h2><b>Settings</b></h2>
+        <p>The AI service the apps use, your data, integrations, this computer and phone access.</p></div>
+        <div class="mascot" data-mascot aria-hidden="true"></div>
+      </div>
       <!-- One section at a time. -->
       <div class="filters settings-tabs" id="settingsTabs" role="tablist" aria-label="Settings sections">
         <button class="chip active" role="tab" data-section="aiCard"><i class="ph ph-sparkle" aria-hidden="true"></i>AI</button>
@@ -113,6 +121,7 @@
         <button class="chip" role="tab" data-section="desktopCard"><i class="ph ph-desktop" aria-hidden="true"></i>This computer</button>
         <button class="chip" role="tab" data-section="phoneCard"><i class="ph ph-device-mobile" aria-hidden="true"></i>Phone</button>
       </div>
+      <div data-stage-end="110"></div>
       <div class="cards tabbed">
         <div class="card" id="aiCard">
           <h2><span class="featured"><i class="ph ph-key" aria-hidden="true"></i></span>AI keys for the apps</h2>
@@ -128,7 +137,15 @@
           <fieldset data-provider="ClaudeLocal Claude"><legend><i class="ph ph-sparkle" aria-hidden="true"></i>Claude</legend>
             <div id="localClaude" class="local-claude"></div>
             <label class="field">API key <input id="anthropicKey" type="password" autocomplete="off" /></label>
-            <label class="field">Model <input id="anthropicModel" placeholder="claude-sonnet-5-5" /></label>
+            <label class="field">Model
+              <select id="anthropicModel">
+                <option value="">Let each app choose (Claude Sonnet 5.5)</option>
+                <option value="claude-opus-5-6">Claude Opus 5.6 — best for most work (recommended)</option>
+                <option value="claude-sonnet-5-6">Claude Sonnet 5.6 — quicker, half the cost</option>
+                <option value="claude-haiku-5-5">Claude Haiku 5.5 — fastest and cheapest</option>
+                <option value="claude-fable-5-2">Claude Fable 5.2 — most capable, costs the most</option>
+              </select>
+            </label>
           </fieldset>
           <fieldset data-provider="Azure"><legend><i class="ph ph-cloud" aria-hidden="true"></i>Azure OpenAI</legend>
             <label class="field">Endpoint <input id="azureEndpoint" placeholder="https://your-resource.openai.azure.com/" /></label>
@@ -215,6 +232,7 @@
   </dialog>
 
   <div id="toast" class="toast" role="status"></div>
+  <script src="backdrop.js"></script>
   <script src="setup-flow.js"></script>
   <script src="app.js"></script>
 </body>

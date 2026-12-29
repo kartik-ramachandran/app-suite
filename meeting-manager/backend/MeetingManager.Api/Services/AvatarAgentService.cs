@@ -24,7 +24,7 @@ public class AvatarAgentService
         _db = db;
     }
 
-    public async Task<DailyBriefing> GetDailyBriefingAsync(string userId, string timezone)
+    public async Task<DailyBriefing> GetDailyBriefingAsync(string userId, string timezone, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         var todayStart = now.Date.ToString("o");
@@ -75,7 +75,7 @@ Generate a daily briefing with: day summary, meetings needing preparation, pendi
 
         try
         {
-            var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user });
+            var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user }, ct);
             return ParseBriefing(resp.Result);
         }
         catch
@@ -87,7 +87,7 @@ Generate a daily briefing with: day summary, meetings needing preparation, pendi
         }
     }
 
-    public async Task<string> AskAsync(string userId, string question, string? conversationHistory = null)
+    public async Task<string> AskAsync(string userId, string question, string? conversationHistory = null, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         var todayStart = now.Date.ToString("o");
@@ -121,7 +121,7 @@ Pending follow-ups:
 {history}
 User asks: {question}";
 
-        var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user });
+        var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user }, ct);
         return resp.Result.Trim();
     }
 
@@ -130,7 +130,7 @@ User asks: {question}";
         try
         {
             var json = raw.Trim();
-            if (json.StartsWith("```")) json = string.Join("\n", json.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
+            json = LlmJson.ExtractJsonBlock(json);
             using var doc = System.Text.Json.JsonDocument.Parse(json);
             var r = doc.RootElement;
             return new DailyBriefing(

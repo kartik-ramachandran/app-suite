@@ -1,6 +1,6 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useLayoutEffect, useState } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, useSnapFieldModel } from '../gamefield'
 import api from '../services/api'
 import { compressImage } from '../utils/imageCompress'
@@ -13,7 +13,7 @@ interface Result { summary: string; tasks: string[]; events: Ev[] }
 export default function EmailTasks() {
   const { setBreadcrumbs } = useLayoutControls()
   const { stageProps } = useFieldView('email-tasks')
-  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Email to Tasks' }]); return () => setBreadcrumbs([]) }, [])
+  useLayoutEffect(() => { setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Email to Tasks' }]); return () => setBreadcrumbs([]) }, [setBreadcrumbs])
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

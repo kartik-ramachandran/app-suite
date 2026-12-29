@@ -156,3 +156,62 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ref-has { display: grid; grid-template-columns: 140px 1fr; gap: var(--ds-spacing-3); align-items: start; padding: var(--ds-spacing-3); border: 1px solid var(--ds-colors-border-brand); border-radius: var(--ds-radius-md); background: var(--ds-colors-background-brand-bg); }
 .ref-has img { width: 140px; max-height: 110px; object-fit: contain; border-radius: var(--ds-radius-sm); background: #fff; box-shadow: 0 0 0 1px var(--ds-colors-border-default); }
 .ref-has > div { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── dropdowns: one look for every select, in every app ───────────────── */
+/* The closed box: a soft field with a chevron. App rules still set size and spacing. */
+:where(html select:not([multiple]):not([size])) {
+  appearance: none; -webkit-appearance: none;
+  min-height: 40px; padding: 8px 40px 8px 12px;
+  border: 1px solid var(--ds-colors-border-input-default); border-radius: var(--ds-radius-md, 8px);
+  background-color: var(--ds-colors-background-default); color: var(--ds-colors-text-primary);
+  font: inherit; font-size: var(--ds-typography-size-body-sm, 14px); line-height: 1.3;
+}
+html select:not([multiple]):not([size]) {
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  padding-inline-end: 40px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23656d76' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right 12px center !important; background-size: 16px 16px !important;
+  transition: border-color .18s, box-shadow .18s, background-color .18s;
+}
+html select:not([multiple]):not([size]):hover:not(:disabled) { border-color: var(--ds-colors-action-primary-default); }
+html select:not([multiple]):not([size]):focus-visible { outline: none; border-color: var(--ds-colors-action-primary-default); box-shadow: 0 0 0 4px var(--ds-colors-primitive-primary-100); }
+html select:not([multiple]):not([size]):disabled { cursor: not-allowed; opacity: .6; }
+
+/* The open list. Where the browser allows it (Chromium 135+, so Atrium), it is a
+   rounded card with a soft hover and a tick on the chosen item. */
+@supports (appearance: base-select) {
+  html select:not([multiple]):not([size]), html select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
+  html select:not([multiple]):not([size]) { display: inline-flex; align-items: center; background-image: none !important; }
+  html select:not([multiple]):not([size])::picker-icon {
+    content: ''; position: absolute; right: 12px; top: 50%; width: 16px; height: 16px; margin-top: -8px;
+    background: var(--ds-colors-text-secondary);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat;
+    transition: rotate .2s;
+  }
+  html select:not([multiple]):not([size]) { position: relative; }
+  html select:not([multiple]):not([size]):open { border-color: var(--ds-colors-action-primary-default); box-shadow: 0 0 0 4px var(--ds-colors-primitive-primary-100); }
+  html select:not([multiple]):not([size]):open::picker-icon { rotate: 180deg; background: var(--ds-colors-action-primary-default); }
+
+  html select:not([multiple]):not([size])::picker(select) {
+    margin-block: 6px; padding: 6px; max-height: min(360px, 60vh); overflow-y: auto;
+    border: 1px solid var(--ds-colors-border-input-default); border-radius: 14px;
+    background: var(--ds-colors-background-default); color: var(--ds-colors-text-primary);
+    box-shadow: 0 1px 2px rgba(23, 23, 23, .06), 0 18px 44px -16px rgba(23, 23, 23, .32);
+    opacity: 1; translate: 0 0; transition: opacity .16s, translate .16s, display .16s allow-discrete, overlay .16s allow-discrete;
+  }
+  html select:not([multiple]):not([size]) option {
+    display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 7px 12px; border-radius: 9px;
+    font-size: var(--ds-typography-size-body-sm, 14px); color: var(--ds-colors-text-primary); cursor: pointer;
+  }
+  html select:not([multiple]):not([size]) option::checkmark { order: 1; margin-left: auto; content: '✓'; color: var(--ds-colors-action-primary-default); font-weight: 700; }
+  html select:not([multiple]):not([size]) option:hover, html select:not([multiple]):not([size]) option:focus-visible { background: var(--ds-colors-background-brand-bg); outline: none; }
+  html select:not([multiple]):not([size]) option:checked { color: var(--ds-colors-action-primary-default); font-weight: 600; background: transparent; }
+  html select:not([multiple]):not([size]) option:checked:hover, html select:not([multiple]):not([size]) option:checked:focus-visible { background: var(--ds-colors-background-brand-bg); }
+  html select:not([multiple]):not([size]) option:disabled { color: var(--ds-colors-text-disabled); cursor: default; background: none; }
+  html select:not([multiple]):not([size]) optgroup { padding: 4px 0; font-size: 12px; color: var(--ds-colors-text-tertiary); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html select, html select::picker(select), html select::picker-icon { transition: none !important; }
+}
+/* ── end dropdowns ── */

@@ -5,11 +5,24 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import ExportButtons from '../components/ExportButtons'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { apiFetch, isSignedIn } from '../services/api'
 import './InteractionIntelligence.css'
 
-// Same origin: the app's own server forwards /api to its backend (Vite proxy in
-// development, the backend itself in a build), on this computer or a paired phone.
-const API = import.meta.env.VITE_API_URL ?? ''
+/** Replace each run of ASCII control characters (U+0000–U+001F) with one space. */
+function collapseControlChars(s: string): string {
+  let out = ''
+  let inRun = false
+  for (const ch of s) {
+    if (ch.charCodeAt(0) < 0x20) {
+      if (!inRun) out += ' '
+      inRun = true
+    } else {
+      out += ch
+      inRun = false
+    }
+  }
+  return out
+}
 
 type ToolKey =
   | 'summaries'
@@ -136,10 +149,6 @@ export default function InteractionIntelligence() {
   const sessionIdRef = useRef<string | null>(null)
   const hasFreshTranscript = !!transcript && transcriptSourceRef.current === sourceKey
 
-  const authHeaders = (): Record<string, string> => {
-    const token = localStorage.getItem('authToken')
-    return token ? { Authorization: `Bearer ${token}` } : {}
-  }
 
   type SessionDto = { sessionId: string; sourceLabel: string; transcript: string; analysesJson: string; intent?: string | null }
 
@@ -172,7 +181,7 @@ export default function InteractionIntelligence() {
     const blob = h.slice(start)
     // Typographic quotes and literal newlines/control characters inside strings
     // are the two things strict JSON parsers reject that models love to emit.
-    const sanitized = blob.replace(/[\u201C\u201D]/g, '\"').replace(/[\u2018\u2019]/g, "'").replace(/[\u0000-\u001f]+/g, ' ')
+    const sanitized = collapseControlChars(blob.replace(/[\u201C\u201D]/g, '"').replace(/[\u2018\u2019]/g, "'"))
     const attempts: string[] = []
     for (const b of [blob, sanitized]) {
       const repaired = repairJson(b)
@@ -257,7 +266,7 @@ export default function InteractionIntelligence() {
 
   const fetchSessions = async () => {
     try {
-      const res = await fetch(`${API}/api/interaction/sessions?take=50`, { headers: authHeaders() })
+      const res = await apiFetch(`/interaction/sessions?take=50`)
       if (!res.ok) return
       const data = await res.json() as { items: SessionListItem[] }
       setSessions(data.items ?? [])
@@ -273,7 +282,7 @@ export default function InteractionIntelligence() {
   const [showTranscript, setShowTranscript] = useState(false)
 
   const deleteSession = async (id: string) => {
-    try { await fetch(`${API}/api/interaction/session/${id}`, { method: 'DELETE', headers: authHeaders() }) } catch { /* ignore */ }
+    try { await apiFetch(`/interaction/session/${id}`, { method: 'DELETE' }) } catch { /* ignore */ }
     setSessions(prev => prev.filter(s => s.sessionId !== id))
     if (currentSessionId === id) resetSource()
   }
@@ -286,7 +295,7 @@ export default function InteractionIntelligence() {
 
   const loadSession = async (id: string) => {
     try {
-      const res = await fetch(`${API}/api/interaction/session/${id}`, { headers: authHeaders() })
+      const res = await apiFetch(`/interaction/session/${id}`)
       if (!res.ok) return
       const data = await res.json() as { session: SessionDto }
       const keys = applySession(data.session)
@@ -305,13 +314,13 @@ export default function InteractionIntelligence() {
 
   // On mount: restore the most recent session and load the history list.
   useEffect(() => {
-    const token = localStorage.getItem('authToken')
-    if (!token) return
+    if (!isSignedIn()) return
+
     let cancelled = false
     ;(async () => {
       fetchSessions()
       try {
-        const res = await fetch(`${API}/api/interaction/session`, { headers: { Authorization: `Bearer ${token}` } })
+        const res = await apiFetch('/interaction/session')
         if (!res.ok) return
         const data = await res.json() as { session: SessionDto | null }
         if (cancelled || !data.session) return
@@ -348,7 +357,7 @@ export default function InteractionIntelligence() {
 
     // A pasted transcript or a text/caption/PDF/Word file skips speech-to-text
     // and goes to /transcript; audio/video (or a link) goes to /transcribe.
-    const endpoint = usingTranscriptInput ? '/api/interaction/transcript' : '/api/interaction/transcribe'
+    const endpoint = usingTranscriptInput ? '/interaction/transcript' : '/interaction/transcribe'
 
     const form = new FormData()
     if (file) form.append('file', file)
@@ -356,9 +365,8 @@ export default function InteractionIntelligence() {
     if (!file && pastedText.trim()) form.append('text', pastedText.trim())
     if (intent.trim()) form.append('intent', intent.trim())
 
-    const res = await fetch(`${API}${endpoint}`, {
+    const res = await apiFetch(endpoint, {
       method: 'POST',
-      headers: authHeaders(),
       body: form,
     })
     if (!res.ok) throw new Error(await readError(res))
@@ -378,9 +386,9 @@ export default function InteractionIntelligence() {
     try {
       const t = await ensureTranscript()
       setStatus('analysing')
-      const res = await fetch(`${API}/api/interaction/analyse`, {
+      const res = await apiFetch(`/interaction/analyse`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ transcript: t, tool: activeTool.key, sessionId: sessionIdRef.current, intent: intent.trim() || null }),
       })
       if (!res.ok) throw new Error(await readError(res))
@@ -404,9 +412,9 @@ export default function InteractionIntelligence() {
   const generateGoals = async (more: boolean) => {
     setLoadingGoals(true); setGoalError('')
     try {
-      const res = await fetch(`${API}/api/interaction/suggest-goals`, {
+      const res = await apiFetch(`/interaction/suggest-goals`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ transcript: transcript || null, seed: goalSeed.trim() || null, existing: more ? goalOptions : [] }),
       })
       if (!res.ok) throw new Error(await readError(res))

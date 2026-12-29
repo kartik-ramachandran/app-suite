@@ -1,10 +1,12 @@
+import { BRAND } from '../utils/color'
+
 // Miniature schematic previews for the Study Studio style gallery — one per
 // renderer archetype, so users see the *shape* of what they'll get before
 // generating. Pure inline SVG, no data needed.
 
 const INK = '#94a3b8'
-const ACCENT = '#126f78'
-const ACCENT2 = '#0f565e'
+const ACCENT = BRAND.accent
+const ACCENT2 = BRAND.accent2
 const SOFT = '#e2e8f0'
 
 export default function StyleThumb({ archetype }: { archetype: string }) {

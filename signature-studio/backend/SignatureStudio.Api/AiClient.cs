@@ -5,6 +5,9 @@ using System.Text.Json.Nodes;
 
 namespace SignatureStudio.Api;
 
+/// <summary>No AI service could answer. The message is written for the person and safe to show.</summary>
+public sealed class AiUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
 /// <summary>
 /// One text-in, text-out call to whichever AI service is set up, in the same
 /// configuration every app in the suite uses (Atrium hands these over as
@@ -44,7 +47,7 @@ public sealed class AiClient(IConfiguration config, ILogger<AiClient> log)
     {
         var providers = Providers().ToList();
         if (providers.Count == 0)
-            throw new InvalidOperationException("No AI service is set up. Choose one in Atrium → Settings.");
+            throw new AiUnavailableException("No AI service is set up. Choose one in Atrium → Settings.");
         Exception? last = null;
         foreach (var p in providers)
         {
@@ -55,7 +58,8 @@ public sealed class AiClient(IConfiguration config, ILogger<AiClient> log)
                 log.LogWarning(ex, "AI provider {Provider} failed; trying the next one", p.Name);
             }
         }
-        throw new InvalidOperationException($"The AI service didn't answer: {last?.Message}", last);
+        // The reason is in the log: a provider's own error text can carry keys, addresses and account details.
+        throw new AiUnavailableException("The AI service didn't answer. Check its key and model in Settings, then try again.", last);
     }
 
     private IEnumerable<Provider> Providers()

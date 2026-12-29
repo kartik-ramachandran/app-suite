@@ -24,10 +24,13 @@ public class FrontendGuardMiddleware
         _next = next;
         _logger = logger;
         _csrfSecret = (configuration["Jwt:Key"] ?? "") + "-csrf";
-        _allowedOrigins = configuration.GetSection("FrontendGuard:AllowedOrigins")
-            .Get<string[]>()
-            ?.Select(o => o.TrimEnd('/').ToLowerInvariant())
-            .ToHashSet() ?? new HashSet<string>();
+        // Same list CORS uses (Cors:AllowedOrigins + App:PublicUrl + Vite dev origin),
+        // plus any legacy FrontendGuard:AllowedOrigins entries.
+        _allowedOrigins = (configuration["Cors:EffectiveOrigins"] ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Concat(configuration.GetSection("FrontendGuard:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>())
+            .Select(o => o.TrimEnd('/').ToLowerInvariant())
+            .ToHashSet();
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -76,39 +79,19 @@ public class FrontendGuardMiddleware
             return;
         }
 
-        // Skip for the public API surface a business evaluates before it has
-        // any session: service health and self-serve trial keys. These are
-        // meant to be called from curl, a monitoring probe, or a developer's
-        // terminal — none of which can present a browser CSRF token.
-        //
-        // Each carries its own abuse controls (per-IP and per-email limits on
-        // trial issuance; status is read-only and exposes no internals), so the
-        // guard would add nothing here except a wall in front of the funnel.
-        if (context.Request.Path.StartsWithSegments("/api/trial")
-            || context.Request.Path.StartsWithSegments("/api/status"))
-        {
-            await _next(context);
-            return;
-        }
-
-        // Skip for the anonymous free PDF tools. These are deliberately usable
-        // without an account or a session — that is the whole point of the
-        // public tool pages — so there is no CSRF token to present.
-        //
-        // Safe because this route has no ambient authority to abuse: it reads
-        // no user data, writes nothing, and is protected by its own per-IP
-        // quota, size, page and concurrency limits (AnonymousPdfPolicy) rather
-        // than by session origin. CSRF protects against a third-party site
-        // acting AS a logged-in user; there is no user here to act as.
-        if (context.Request.Path.StartsWithSegments("/api/free-pdf"))
-        {
-            await _next(context);
-            return;
-        }
-
         // Skip for the EMMD public seal key — it is meant to be fetched by anyone
         // (like a JWKS endpoint) so third parties can verify a sealed document.
         if (context.Request.Path.StartsWithSegments("/api/emmd/public-key"))
+        {
+            await _next(context);
+            return;
+        }
+
+        // Skip for reads whose URL is itself the credential: an <img> tag can send
+        // neither a JWT nor a CSRF header, so the action checks an expiring HMAC
+        // in the URL instead (see SignedMediaUrls).
+        if (HttpMethods.IsGet(context.Request.Method)
+            && context.GetEndpoint()?.Metadata.GetMetadata<MeetingManager.Api.Services.Security.SignedUrlAccessAttribute>() != null)
         {
             await _next(context);
             return;
@@ -126,18 +109,33 @@ public class FrontendGuardMiddleware
             || !ValidateCsrfToken(csrfHeader.ToString()))
         {
             _logger.LogWarning(
-                "Blocked request to {Path} - missing or invalid CSRF token from {IP}",
-                context.Request.Path, context.Connection.RemoteIpAddress);
+                "Blocked request to {Path} - missing or invalid CSRF token",
+                context.Request.Path);
             context.Response.StatusCode = 403;
             await context.Response.WriteAsJsonAsync(new { error = "Forbidden" });
             return;
         }
 
-        // Validate Origin or Referer header (browser requests always send one)
+        // Validate Origin or Referer. A browser always sends one of them on a
+        // state-changing request; for unsafe methods a missing header is no
+        // longer waved through (a stripped Referer was the bypass).
         var origin = context.Request.Headers.Origin.FirstOrDefault()
                   ?? context.Request.Headers.Referer.FirstOrDefault();
+        var unsafeMethod = !(HttpMethods.IsGet(context.Request.Method)
+                             || HttpMethods.IsHead(context.Request.Method)
+                             || HttpMethods.IsOptions(context.Request.Method));
 
-        if (!string.IsNullOrEmpty(origin) && _allowedOrigins.Count > 0)
+        if (string.IsNullOrEmpty(origin))
+        {
+            if (unsafeMethod)
+            {
+                _logger.LogWarning("Blocked {Method} {Path} - no Origin or Referer", context.Request.Method, context.Request.Path);
+                context.Response.StatusCode = 403;
+                await context.Response.WriteAsJsonAsync(new { error = "Forbidden" });
+                return;
+            }
+        }
+        else if (_allowedOrigins.Count > 0)
         {
             // Normalize: extract origin from a full referer URL
             if (Uri.TryCreate(origin, UriKind.Absolute, out var uri))
@@ -149,8 +147,8 @@ public class FrontendGuardMiddleware
             if (!_allowedOrigins.Contains(origin.ToLowerInvariant()))
             {
                 _logger.LogWarning(
-                    "Blocked request to {Path} - disallowed origin {Origin} from {IP}",
-                    context.Request.Path, origin, context.Connection.RemoteIpAddress);
+                    "Blocked request to {Path} - disallowed origin {Origin}",
+                    context.Request.Path, origin);
                 context.Response.StatusCode = 403;
                 await context.Response.WriteAsJsonAsync(new { error = "Forbidden" });
                 return;
@@ -159,7 +157,6 @@ public class FrontendGuardMiddleware
 
         await _next(context);
     }
-
     private bool ValidateCsrfToken(string token)
     {
         try
@@ -178,7 +175,7 @@ public class FrontendGuardMiddleware
             using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(_csrfSecret));
             var expectedHash = Convert.ToBase64String(hmac.ComputeHash(Encoding.UTF8.GetBytes(payload)));
 
-            return string.Equals(parts[1], expectedHash, StringComparison.Ordinal);
+            return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(parts[1]), Encoding.UTF8.GetBytes(expectedHash));
         }
         catch
         {

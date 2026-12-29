@@ -1,0 +1,111 @@
+/* Personas.tsx */
+
+.personas-button {
+  margin-left: 1rem;
+}
+
+.personas-button-2 {
+  margin-right: 0.5rem;
+}
+
+.personas-heading {
+  margin-bottom: 1rem;
+  font-size: 1.1rem;
+}
+
+.personas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 1rem;
+}
+
+.personas-row {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.personas-note {
+  font-size: 0.75rem;
+}
+
+.personas-text {
+  font-size: 0.85rem;
+  color: #65676b;
+  margin: 0.5rem 0;
+  line-height: 1.4;
+}
+
+.personas-note-2 {
+  font-size: 0.75rem;
+  color: #888;
+  margin-bottom: 0.5rem;
+}
+
+.personas-button-3 {
+  width: 100%;
+}
+
+.personas-chip {
+  font-size: 0.75rem;
+  background: #e3f2fd;
+  color: #1976d2;
+  padding: 0.2rem 0.5rem;
+  border-radius: 12px;
+  margin-left: 0.5rem;
+}
+
+.personas-block {
+  margin-top: 0.5rem;
+}
+
+.personas-card {
+  max-width: 700px;
+}
+
+.personas-panel {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  background: linear-gradient(135deg, #fff5fb, #f0f0ff);
+  border-radius: 12px;
+}
+
+.personas-label {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  display: block;
+}
+
+.personas-icon {
+  color: #60a5fa;
+}
+
+.personas-row-2 {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.personas-field {
+  width: 80px;
+}
+
+.personas-row-3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.personas-panel-2 {
+  background: #f8f9fa;
+  padding: 1rem;
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.personas-heading-2 {
+  font-size: 0.95rem;
+  margin-bottom: 1rem;
+  color: #495057;
+}

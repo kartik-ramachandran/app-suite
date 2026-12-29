@@ -167,9 +167,9 @@ public class PdfToolkitService
         foreach (var (number, match) in matches)
         {
             if (match.Page.IsRotated)
-                throw new InvalidOperationException($"Page {number} is rotated, so it can't be redacted safely. Rotate it upright first.");
+                throw new UserFacingException($"Page {number} is rotated, so it can't be redacted safely. Rotate it upright first.");
             if (match.Words.Any(word => !word.IsPositioned))
-                throw new InvalidOperationException($"A term on page {number} is in rotated text, so it can't be redacted safely.");
+                throw new UserFacingException($"A term on page {number} is in rotated text, so it can't be redacted safely.");
         }
 
         var tempDirectory = Directory.CreateTempSubdirectory("pdfsuite-redact-");
@@ -242,7 +242,7 @@ public class PdfToolkitService
         var scale = RedactionDpi / 72f;
         var (width, height) = (page.DisplayWidth, page.DisplayHeight);
         if (Math.Abs(source.Width - width * scale) > RenderSizeTolerance || Math.Abs(source.Height - height * scale) > RenderSizeTolerance)
-            throw new InvalidOperationException($"Page {page.Number} has a crop that can't be redacted safely.");
+            throw new UserFacingException($"Page {page.Number} has a crop that can't be redacted safely.");
 
         using var surface = new SKCanvas(source);
         using var paint = new SKPaint { Color = SKColors.Black, Style = SKPaintStyle.Fill };
@@ -344,7 +344,7 @@ public class PdfToolkitService
         if (skipped > 0)
             _logger.LogInformation("Skipped {Count} images in a format that can't be exported", skipped);
         if (files.Count == 0)
-            throw new InvalidOperationException("This PDF has no pictures that can be extracted.");
+            throw new UserFacingException("This PDF has no pictures that can be extracted.");
 
         return ImageArchive.CreateNamed(files, compress: false);
     }
@@ -419,7 +419,7 @@ public class PdfToolkitService
         using var stream = new MemoryStream(pdfBytes);
         using var document = PdfReader.Open(stream, PdfDocumentOpenMode.Modify);
         if (!HasForm(document))
-            throw new InvalidOperationException("This PDF has no form fields.");
+            throw new UserFacingException("This PDF has no form fields.");
 
         var form = document.AcroForm;
 

@@ -32,7 +32,7 @@ public class PdfOperationsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error merging PDFs");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -49,7 +49,7 @@ public class PdfOperationsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error splitting PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -64,7 +64,7 @@ public class PdfOperationsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error inspecting PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -79,7 +79,7 @@ public class PdfOperationsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error compressing PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -94,7 +94,7 @@ public class PdfOperationsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error rotating PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -109,7 +109,7 @@ public class PdfOperationsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error adding watermark");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -124,7 +124,7 @@ public class PdfOperationsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error adding page numbers");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -139,7 +139,7 @@ public class PdfOperationsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error repairing PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -154,7 +154,7 @@ public class PdfOperationsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error unlocking PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -169,7 +169,7 @@ public class PdfOperationsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error protecting PDF");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 
@@ -188,7 +188,7 @@ public class PdfOperationsController : PdfBaseController
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error performing OCR");
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { error = ClientErrors.Message(ex) });
         }
     }
 }

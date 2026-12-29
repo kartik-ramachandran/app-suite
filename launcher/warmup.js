@@ -44,7 +44,7 @@ class WarmUp {
 
   /** Begin (or resume) warming. `order` is the priority list of slugs. */
   run(order) {
-    const apps = this.getApps().filter(a => a.backend && a.frontend)
+    const apps = this.getApps().filter(a => a.published || (a.backend && a.frontend))
     const known = new Set(apps.map(a => a.slug))
     const rest = apps.map(a => a.slug).filter(s => !order.includes(s))
     this.queue = [...order.filter(s => known.has(s)), ...rest]
@@ -114,7 +114,7 @@ class WarmUp {
   }
 
   status() {
-    const apps = this.getApps().filter(a => a.backend && a.frontend)
+    const apps = this.getApps().filter(a => a.published || (a.backend && a.frontend))
     const ready = apps.filter(a => this.stateOf(a.slug) === 'running').length
     return {
       active: this.active,

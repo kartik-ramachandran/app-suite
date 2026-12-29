@@ -1,5 +1,6 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import PackingList from '../components/PackingList'
+import DateRangePicker from '../components/DateRangePicker'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useLayoutControls } from '../components/Layout'
@@ -220,14 +221,10 @@ export default function Travel() {
             <input value={destination} onChange={e => setDestination(e.target.value)}
               placeholder="Tokyo, Lisbon…" onKeyDown={e => e.key === 'Enter' && generate()} />
           </label>
-          <label className="travel-field">
-            <span>From</span>
-            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
-          </label>
-          <label className="travel-field">
-            <span>To</span>
-            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
-          </label>
+          <div className="travel-field travel-col-2">
+            <span>Dates</span>
+            <DateRangePicker start={startDate} end={endDate} onChange={(s, e) => { setStartDate(s); setEndDate(e) }} />
+          </div>
           <label className="travel-field">
             <span>Trip type</span>
             <select value={tripType} onChange={e => setTripType(e.target.value)}>

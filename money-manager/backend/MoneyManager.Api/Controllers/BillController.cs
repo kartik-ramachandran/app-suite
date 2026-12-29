@@ -33,15 +33,13 @@ public class BillController : ControllerBase
     [HttpGet("categories")]
     public IActionResult Categories() => Ok(BillCategories);
 
-    private Task EnsureAsync() => LifestyleTables.EnsureBillsAsync(_db, _logger);
-
     [HttpGet]
-    public async Task<IActionResult> List()
+    public async Task<IActionResult> List([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
-        await EnsureAsync();
+        (skip, take) = Paging.Clamp(skip, take);
         var rows = await _db.Database.SqlQuery<BillRow>($@"
             SELECT ""Id"", ""Biller"", ""Category"", ""Amount"", ""Currency"", ""DueDate"", ""Recurring"", ""Notes"", ""CreatedAt""
-            FROM ""Bills"" WHERE ""UserId""={UserId} ORDER BY ""DueDate""").ToListAsync();
+            FROM ""Bills"" WHERE ""UserId""={UserId} ORDER BY ""DueDate"" LIMIT {take} OFFSET {skip}").ToListAsync();
         return Ok(rows);
     }
 
@@ -52,7 +50,6 @@ public class BillController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.ImageData)) return BadRequest(new { message = "Add a photo of the bill." });
         if (req.ImageData.Length > 3_000_000) return BadRequest(new { message = "That photo is too large — try again." });
         if (!_vision.IsAvailable) return StatusCode(503, new { message = "Image analysis is not available right now." });
-        await EnsureAsync();
 
         var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
         string biller = "Bill", category = "other", currency = "", due = "", recurring = "one-off", notes = "";
@@ -65,8 +62,7 @@ public class BillController : ControllerBase
 If not a bill, return {{""error"":""not-bill""}}.",
                 "Log this bill's key details.", 500);
             var j = raw.Trim();
-            if (j.StartsWith("```")) j = string.Join("\n", j.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
-            var s = j.IndexOf('{'); var e = j.LastIndexOf('}'); if (s >= 0 && e > s) j = j.Substring(s, e - s + 1);
+            j = LlmJson.ExtractJsonBlock(j);
             using var doc = JsonDocument.Parse(j);
             var r = doc.RootElement;
             if (r.TryGetProperty("error", out var er) && er.GetString() == "not-bill")
@@ -84,12 +80,10 @@ If not a bill, return {{""error"":""not-bill""}}.",
         catch (Exception ex) { _logger.LogError(ex, "Bill analysis failed"); return StatusCode(500, new { message = "Could not read that bill." }); }
 
         var now = DateTime.UtcNow.ToString("o");
-        await _db.Database.ExecuteSqlInterpolatedAsync($@"
-            INSERT INTO ""Bills"" (""UserId"", ""Biller"", ""Category"", ""Amount"", ""Currency"", ""DueDate"", ""Recurring"", ""Notes"", ""CreatedAt"")
-            VALUES ({UserId}, {biller}, {category}, {amount}, {currency}, {due}, {recurring}, {notes}, {now})");
         var row = (await _db.Database.SqlQuery<BillRow>($@"
-            SELECT ""Id"", ""Biller"", ""Category"", ""Amount"", ""Currency"", ""DueDate"", ""Recurring"", ""Notes"", ""CreatedAt""
-            FROM ""Bills"" WHERE ""UserId""={UserId} ORDER BY ""Id"" DESC LIMIT 1").ToListAsync()).FirstOrDefault();
+            INSERT INTO ""Bills"" (""UserId"", ""Biller"", ""Category"", ""Amount"", ""Currency"", ""DueDate"", ""Recurring"", ""Notes"", ""CreatedAt"")
+            VALUES ({UserId}, {biller}, {category}, {amount}, {currency}, {due}, {recurring}, {notes}, {now})
+            RETURNING ""Id"", ""Biller"", ""Category"", ""Amount"", ""Currency"", ""DueDate"", ""Recurring"", ""Notes"", ""CreatedAt""").ToListAsync()).FirstOrDefault();
         return Ok(row);
     }
 
@@ -106,7 +100,6 @@ If not a bill, return {{""error"":""not-bill""}}.",
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] BillUpdateRequest req)
     {
-        await EnsureAsync();
 
         // Reject an unknown category outright rather than silently filing it as
         // "other" — a user picking from the list should never be second-guessed,
@@ -151,7 +144,6 @@ If not a bill, return {{""error"":""not-bill""}}.",
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        await EnsureAsync();
         await _db.Database.ExecuteSqlInterpolatedAsync($@"DELETE FROM ""Bills"" WHERE ""Id""={id} AND ""UserId""={UserId}");
         return Ok(new { message = "Removed." });
     }

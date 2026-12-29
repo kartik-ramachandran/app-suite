@@ -88,7 +88,7 @@ public class VideoController : ControllerBase
                 preview = doc.Text.Length > 600 ? doc.Text[..600] + "…" : doc.Text,
             });
         }
-        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+        catch (UserFacingException ex) { return BadRequest(new { error = ex.Message }); }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Document inspect failed for {File}", file.FileName);
@@ -163,7 +163,7 @@ public class VideoController : ControllerBase
                 derivedTitle = Clip(prompt, 60)!;
             }
         }
-        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+        catch (UserFacingException ex) { return BadRequest(new { error = ex.Message }); }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Video source extraction failed");

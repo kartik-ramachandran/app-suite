@@ -18,6 +18,8 @@ public class PromptDbContext : DbContext
     public DbSet<ModuleJob> ModuleJobs { get; set; }
     public DbSet<KnowledgeNode> KnowledgeNodes { get; set; }
     public DbSet<KnowledgeLink> KnowledgeLinks { get; set; }
+    public DbSet<PromptTrace> PromptTraces { get; set; }
+    public DbSet<TraceAlertRule> TraceAlertRules { get; set; }
     public DbSet<Team> Teams { get; set; }
     public DbSet<TeamMember> TeamMembers { get; set; }
     public DbSet<PromptApproval> PromptApprovals { get; set; }
@@ -25,6 +27,23 @@ public class PromptDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<PromptTrace>(e =>
+        {
+            e.HasKey(x => x.Id);
+            // The three shapes the trace view actually queries in.
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            e.HasIndex(x => new { x.PromptId, x.CreatedAt });
+            e.HasIndex(x => new { x.UserId, x.Status, x.CreatedAt });
+            e.Property(x => x.CostUsd).HasPrecision(18, 6);
+            e.HasOne(x => x.Prompt).WithMany().HasForeignKey(x => x.PromptId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<TraceAlertRule>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.UserId, x.IsActive });
+        });
 
         modelBuilder.Entity<Team>(e =>
         {
@@ -108,6 +127,10 @@ public class PromptDbContext : DbContext
             entity.Property(e => e.GoogleId).HasMaxLength(255);
             entity.HasIndex(e => e.Email).IsUnique();
             entity.HasIndex(e => e.GoogleId).IsUnique();
+            entity.Property(e => e.MicrosoftSubject).HasMaxLength(255);
+            entity.HasIndex(e => e.MicrosoftSubject).IsUnique();
+            entity.Property(e => e.EmailVerificationTokenHash).HasMaxLength(128);
+            entity.HasIndex(e => e.EmailVerificationTokenHash);
             entity.HasIndex(e => e.ReferralCode).IsUnique();
         });
     }

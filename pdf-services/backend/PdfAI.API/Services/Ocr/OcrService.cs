@@ -216,7 +216,7 @@ public sealed class OcrService
         (string, IReadOnlyList<OcrWord>, IReadOnlyList<OcrTable>)? Unavailable(OcrEngineUnavailableException ex)
         {
             if (requireOcr)
-                throw new InvalidOperationException($"Page {pageNumber} is scanned and needs OCR, but OCR can't run. {ex.Message}", ex);
+                throw new UserFacingException($"Page {pageNumber} is scanned and needs OCR, but OCR can't run. {ex.Message}", ex);
             _logger.LogWarning(ex, "OCR is unavailable, so page {Page} keeps its image without editable text", pageNumber);
             return null;
         }

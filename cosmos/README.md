@@ -3,7 +3,8 @@
 Your knowledge cosmos: everything you capture, linked into one graph.
 
 Standalone full stack extracted from GenPrompt by `tools/standalone/extract.py`.
-All code is copied from the parent app — nothing is stubbed. Regenerate with:
+The code is copied from the parent app; the only stubs are listed under
+"Differences from the parent app". Regenerate with:
 
 ```bash
 python tools/standalone/extract.py cosmos
@@ -11,8 +12,8 @@ python tools/standalone/extract.py cosmos
 
 | Piece | Path | Port |
 |---|---|---|
-| Frontend | `frontend/` (React 19 + Vite 7) | **5294** (strictPort) |
-| Backend | `backend/Cosmos.Api.sln` (.NET 8) | **5344** |
+| Frontend | `frontend/` (React 19 + Vite) | **5294** (strictPort) |
+| Backend | `backend/Cosmos.Api.sln` (.NET 10) | **5344** |
 
 ## Pages
 
@@ -23,24 +24,68 @@ python tools/standalone/extract.py cosmos
 ## Backend
 
 - Controllers: FilesController, KnowledgeController, ModuleVoiceController
-- EF entities (20): ChainEdge, ChainNode, EmmdDocument, FileAttachment, KnowledgeLink, KnowledgeNode, LifeCheckIn, LifeCloudLink, LifeDecision, LifeEvidence, LifeGoal, LifeRelationship, MeetingSession, Persona, Prompt, PromptApproval, PromptChain, Team, TeamMember, User
-- Raw-SQL tables bootstrapped at startup: EmmdDocuments, LifeDecisions, LifeEvidence, LifeGoals, MeetingSessions, TravelGuides, UserTravelPrefs
+- EF entities (22): ChainEdge, ChainNode, EmmdDocument, FileAttachment, KnowledgeLink, KnowledgeNode, LifeCheckIn, LifeCloudLink, LifeDecision, LifeEvidence, LifeGoal, LifeRelationship, MeetingSession, Persona, Prompt, PromptApproval, PromptChain, PromptTrace, Team, TeamMember, TraceAlertRule, User
+- Raw-SQL tables bootstrapped at startup: Bills, InklingDocs, KitchenPrefs, MealLog, Medicines, PantryItems, Plants, Receipts, ShoppingList, StudyDocs, TravelGuides, UserTravelPrefs, WardrobeItems, WardrobeOutfits, WardrobeProfiles, Warranties, WhiteboardSessions
 - Background services: none
-- 32 source files copied from the parent
+- Seed data: PersonaTemplateSeeder
+- Database: SQLite only. New tables and
+  columns are added to an existing database at startup (`Data/SchemaReconciler.cs`).
+- 53 source files copied from the parent
 
 ## Running it
+
+Needs the .NET 10 SDK and Node.js 20+.
+
+**One command** (backend + frontend; Ctrl+C stops both; creates
+`appsettings.json` from the example on first run):
+
+```powershell
+./start.ps1            # Windows PowerShell / pwsh
+./start.ps1 -Local     # local mode: no sign-in, this computer only
+```
+
+```bash
+bash start.sh          # macOS / Linux
+bash start.sh --local
+```
+
+**By hand** — backend (the launch profile runs it in Development on
+http://localhost:5344):
+
+```powershell
+cd backend/Cosmos.Api
+Copy-Item appsettings.example.json appsettings.json   # then fill in keys
+dotnet run
+```
 
 ```bash
 cd backend/Cosmos.Api
 cp appsettings.example.json appsettings.json   # then fill in keys
-ASPNETCORE_URLS=http://localhost:5344 dotnet run --no-launch-profile
+dotnet run
 ```
+
+Frontend, in a second terminal:
 
 ```bash
 cd frontend
 npm install
 npm run dev     # http://localhost:5294
 ```
+
+**Production** (one process serving the built frontend): build the frontend,
+copy `frontend/dist` into `backend/Cosmos.Api/wwwroot`, and run the backend with a
+real signing key — outside Development it refuses to start without one:
+
+```powershell
+$env:Jwt__Key = "<a random secret of 32+ characters>"
+dotnet run -c Release --no-launch-profile --urls http://localhost:5344
+```
+
+```bash
+Jwt__Key="<a random secret of 32+ characters>" dotnet run -c Release --no-launch-profile --urls http://localhost:5344
+```
+
+The App Launcher (`launcher/`) does all of this for you, including the key.
 
 Fresh SQLite database (`cosmos.db`) on first run — register an account through the UI.
 
@@ -49,7 +94,9 @@ Fresh SQLite database (`cosmos.db`) on first run — register an account through
 - KnowledgeWeaverService (the cross-module knowledge graph) is kept — this app is the knowledge graph.
 - Auth is email/password only (no Google/Microsoft OAuth, referrals, or password-reset email).
 - Links to modules that live in other apps redirect to this app's home page.
-- Every API prefix the frontend calls is served by this backend.
+- Stubbed: the Agent Stage office animation (`gamefield/AgentStage.tsx`) renders nothing, and the 3D office floor is not shipped.
+- Features written for this app only are kept in `tools/standalone/overlays/cosmos` and re-applied on every regeneration.
+- Every API route the frontend calls has a matching backend route.
 
 ## AI providers
 
@@ -79,22 +126,43 @@ simpler answers. Voice transcription (Whisper) still needs an OpenAI key.
 
 ## Local mode (no sign-in)
 
-For running this app on your own machine with your own AI keys:
+For running this app on your own machine with your own AI keys.
+Quickest: `./start.ps1 -Local` (PowerShell) or `bash start.sh --local`
+starts backend and frontend together. By hand:
+From `backend/Cosmos.Api` (the launch profile listens on http://localhost:5344):
+
+```powershell
+# Windows PowerShell
+$env:LocalMode__Enabled = "true"; dotnet run
+```
 
 ```bash
-LocalMode__Enabled=true ASPNETCORE_URLS=http://localhost:5344 dotnet run --no-launch-profile
+# macOS / Linux
+LocalMode__Enabled=true dotnet run
 ```
 
 The app opens straight in — no account, no password. One owner account is
 created on first use (`LocalMode:OwnerName` sets its display name).
 
-Local mode only works on this machine, and that is enforced in code
-(`Middleware/LocalMode.cs`), not by a setting you could forget:
+What `Middleware/LocalMode.cs` enforces, in code, when local mode is on:
 
-- the app **refuses to start** if it is listening on anything except
+- the app **refuses to start** if it listens on anything except
   localhost / 127.0.0.1 / ::1;
-- any request that doesn't come from this machine gets **403**, so a proxy,
-  tunnel or port-forward still can't put a no-sign-in app on the internet.
+- every request gets **403** unless it comes from this machine (loopback),
+  its `Host` header is `localhost` / `127.0.0.1` / `[::1]` with one of this
+  app's own ports (this stops DNS-rebinding pages), it carries no proxy
+  header (`X-Forwarded-*`, `Forwarded`, `X-Real-IP`, `Via`, …), and any
+  `Origin` it sends is this app's own localhost origin (its backend port or
+  Vite dev port);
+- the owner session (`POST /api/auth/local-session`) also needs the header
+  `X-Local-Session: 1`, which a cross-site form or script can't send.
+
+So a website you visit can't reach the app or take its session, and ordinary
+reverse proxies and tunnels (ngrok, cloudflared, nginx…) are refused because
+they add forwarding headers. Not covered: other programs running as you on
+this computer, or a tunnel that strips every forwarding header and rewrites
+`Host` — don't put one in front of an app in local mode. The launcher's phone
+access is a paired, HTTPS-only proxy built for this (see launcher/README.md).
 
 Turn it off (the default) and sign-in works as normal. The owner account has
 no password, so it can't be signed in to once local mode is off.
@@ -106,4 +174,5 @@ cd backend/Cosmos.Api && dotnet build
 cd frontend && npx tsc -b && npm run build
 ```
 
-No unit tests, same as the parent repo.
+This app has no unit tests of its own; the generator's tests are in
+`tools/standalone/tests`.

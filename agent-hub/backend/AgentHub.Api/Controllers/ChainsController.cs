@@ -52,10 +52,10 @@ public class ChainsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<object>>> GetChains()
+    public async Task<ActionResult<IEnumerable<object>>> GetChains([FromQuery] int skip = 0, [FromQuery] int take = Paging.DefaultTake)
     {
         var userId = GetCurrentUserId();
-        var chains = await _context.PromptChains
+        var chains = await _context.PromptChains.AsNoTracking()
             .Include(c => c.Nodes)
             .Where(c => c.UserId == userId)
             .OrderByDescending(c => c.UpdatedAt)
@@ -71,6 +71,7 @@ public class ChainsController : ControllerBase
                 c.UpdatedAt,
                 NodeCount = c.Nodes.Count
             })
+            .Page(skip, take)
             .ToListAsync();
         return Ok(chains);
     }
@@ -354,13 +355,13 @@ public class ChainsController : ControllerBase
         try
         {
             var userId = GetCurrentUserId();
-            var result = await _chainService.ExecuteChainAsync(id, request.Input, userId, request.PermissionMode ?? "auto");
+            var result = await _chainService.ExecuteChainAsync(id, request.Input, userId, request.PermissionMode ?? "auto", ct: HttpContext.RequestAborted);
             return Ok(result);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error executing chain {ChainId}", id);
-            return StatusCode(500, new { error = "Failed to execute chain", message = ex.Message });
+            return StatusCode(500, new { error = "Failed to execute chain", message = ClientErrors.Message(ex, "Please try again in a moment.") });
         }
     }
 
@@ -471,7 +472,7 @@ If only one new node is needed, return one node and an empty edges array.
                 responseBuilder.Append(token);
             }
 
-            var json = ExtractJsonPayload(responseBuilder.ToString());
+            var json = LlmJson.ExtractJsonBlock(responseBuilder.ToString());
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
             var parsed = JsonSerializer.Deserialize<WorkflowAssistantResponse>(json, options);
 
@@ -491,7 +492,7 @@ If only one new node is needed, return one node and an empty edges array.
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error generating AI workflow suggestion");
-            return StatusCode(500, new { error = "ai_command_failed", message = ex.Message });
+            return StatusCode(500, new { error = "ai_command_failed", message = ClientErrors.Message(ex, "Please try again in a moment.") });
         }
     }
 
@@ -525,29 +526,6 @@ Existing nodes:
 Existing edges:
 {edgeSummary}
 """;
-    }
-
-    private static string ExtractJsonPayload(string raw)
-    {
-        var trimmed = raw.Trim();
-        if (trimmed.StartsWith("```") )
-        {
-            var firstBrace = trimmed.IndexOf('{');
-            var lastBrace = trimmed.LastIndexOf('}');
-            if (firstBrace >= 0 && lastBrace > firstBrace)
-            {
-                return trimmed[firstBrace..(lastBrace + 1)];
-            }
-        }
-
-        var start = trimmed.IndexOf('{');
-        var end = trimmed.LastIndexOf('}');
-        if (start >= 0 && end > start)
-        {
-            return trimmed[start..(end + 1)];
-        }
-
-        return trimmed;
     }
 
     // POST /chains/ai-connect — AI suggests edges between existing nodes
@@ -585,7 +563,7 @@ Rules:
             new List<ConversationMessage> { new("user", userMsg) }, null, HttpContext.RequestAborted))
             sb.Append(token);
 
-        var json = ExtractJsonPayload(sb.ToString());
+        var json = LlmJson.ExtractJsonBlock(sb.ToString());
         var opts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         var parsed = JsonSerializer.Deserialize<AiConnectResponse>(json, opts);
         return Ok(parsed ?? new AiConnectResponse("Could not parse AI response.", new List<AiEdgeSuggestion>()));
@@ -629,7 +607,7 @@ Rules:
             new List<ConversationMessage> { new("user", userMsg) }, null, HttpContext.RequestAborted))
             sb.Append(token);
 
-        var json = ExtractJsonPayload(sb.ToString());
+        var json = LlmJson.ExtractJsonBlock(sb.ToString());
         var opts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         var parsed = JsonSerializer.Deserialize<AiLayoutResponse>(json, opts);
         return Ok(parsed ?? new AiLayoutResponse("Could not parse AI response.", new List<AiPositionSuggestion>()));

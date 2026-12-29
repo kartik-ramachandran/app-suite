@@ -1,18 +1,31 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.IdentityModel.Tokens;
-using System.Text;
-using System.Threading.RateLimiting;
 using PriceChecker.Api.Data;
 using PriceChecker.Api.Middleware;
 using PriceChecker.Api.Services;
+using PriceChecker.Api.Startup;
+
+// Log background-thread and unobserved-task exceptions, and stop unobserved
+// task faults from tearing down the process.
+AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+    Console.Error.WriteLine($"[FATAL] Unhandled exception (terminating={e.IsTerminating}): {e.ExceptionObject}");
+TaskScheduler.UnobservedTaskException += (_, e) =>
+{
+    Console.Error.WriteLine($"[WARN] Unobserved task exception (neutralized): {e.Exception}");
+    e.SetObserved();
+};
 
 var builder = WebApplication.CreateBuilder(args);
 
-// A failing background service must not take the whole API down.
-builder.Services.Configure<HostOptions>(o =>
-    o.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
+// Development: fail at startup (not on the first request that needs it) when a
+// service is missing a dependency or a singleton captures a scoped service.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Host.UseDefaultServiceProvider(o =>
+    {
+        o.ValidateOnBuild = true;
+        o.ValidateScopes = true;
+    });
+}
 
 // Uploads (photos, documents) up to 100 MB — same limit as the parent app.
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 104_857_600);
@@ -24,149 +37,46 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o =>
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(c => c.CustomSchemaIds(t => (t.FullName ?? t.Name).Replace('+', '.')));
 builder.Services.AddMemoryCache();
 
-// SQLite for development, PostgreSQL for production — same switch as the parent app.
+// SQLite (this app's code has no PostgreSQL-specific parts, so it ships SQLite only).
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-var usePostgreSql = builder.Configuration.GetValue<bool>("UsePostgreSQL");
-if (usePostgreSql && !string.IsNullOrEmpty(connectionString))
-{
-    builder.Services.AddDbContext<PromptDbContext>(options => options.UseNpgsql(connectionString));
-    Console.WriteLine("📊 Using PostgreSQL database");
-}
-else
-{
-    builder.Services.AddDbContext<PromptDbContext>(options =>
-        options.UseSqlite(connectionString ?? "Data Source=pricechecker.db"));
-    Console.WriteLine("📊 Using SQLite database");
-}
+builder.Services.AddDbContext<PromptDbContext>(options =>
+    options.UseSqlite(connectionString ?? "Data Source=pricechecker.db"));
 
-builder.Services.AddHttpClient();
-builder.Services.AddScoped<IAuthService, AuthService>();
-
-// ── Services this app's code depends on (copied registrations from the parent) ──
-builder.Services.AddScoped<WebSearchService>();
-builder.Services.AddScoped<AzureVisionService>();
-builder.Services.AddScoped<PdfAI.API.Services.DocumentExtractionService>();
-builder.Services.AddScoped<PdfAI.API.Services.DocumentConversionService>();
-builder.Services.AddScoped<PdfAI.API.Services.PdfProcessingService>();
-builder.Services.AddScoped<PdfAI.API.Services.PdfOverlayService>();
-builder.Services.AddScoped<PdfAI.API.Services.PdfCompareService>();
-builder.Services.AddScoped<PdfAI.API.Services.PdfFormService>();
-builder.Services.AddScoped<PdfAI.API.Services.PdfRedactionService>();
-builder.Services.AddScoped<PdfAI.API.Services.PdfArchiveService>();
-builder.Services.AddScoped<PdfAI.API.Services.ValidationAgentService>();
-
-// JWT key: production refuses to start without one (a baked-in fallback would let
-// anyone mint tokens); development generates a random per-run key.
-var jwtKey = builder.Configuration["Jwt:Key"];
-if (string.IsNullOrWhiteSpace(jwtKey))
-{
-    if (builder.Environment.IsProduction())
-        throw new InvalidOperationException(
-            "Jwt:Key is not configured. Set the Jwt__Key environment variable to a random secret "
-            + "of at least 32 characters. See appsettings.example.json.");
-
-    jwtKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
-    builder.Configuration["Jwt:Key"] = jwtKey;
-    Console.WriteLine("⚠️  Jwt:Key not set - generated a random development key. "
-                    + "Tokens will not survive a restart. Set Jwt__Key to fix.");
-}
-var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "PriceChecker";
-var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "PriceChecker";
-
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtIssuer,
-            ValidAudience = jwtAudience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
-        };
-        // Browser EventSource (SSE) can't send an Authorization header.
-        options.Events = new JwtBearerEvents
-        {
-            OnMessageReceived = ctx =>
-            {
-                var accessToken = ctx.Request.Query["access_token"].ToString();
-                if (!string.IsNullOrEmpty(accessToken) && ctx.HttpContext.Request.Path.StartsWithSegments("/api/notifications/stream"))
-                    ctx.Token = accessToken;
-                return Task.CompletedTask;
-            }
-        };
-    });
-
-builder.Services.AddAuthorization();
-
-// Rate limiting: the same three named policies the parent's controllers use.
-builder.Services.AddRateLimiter(options =>
-{
-    options.AddTokenBucketLimiter("media", opt =>
-    {
-        opt.TokenLimit = 100; opt.TokensPerPeriod = 100; opt.ReplenishmentPeriod = TimeSpan.FromHours(1);
-        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst; opt.QueueLimit = 2;
-    });
-    options.AddTokenBucketLimiter("ai-generation", opt =>
-    {
-        opt.TokenLimit = 1000; opt.TokensPerPeriod = 1000; opt.ReplenishmentPeriod = TimeSpan.FromHours(1);
-        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst; opt.QueueLimit = 10;
-    });
-    options.AddFixedWindowLimiter("general", opt =>
-    {
-        opt.PermitLimit = 100; opt.Window = TimeSpan.FromMinutes(1);
-        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst; opt.QueueLimit = 10;
-    });
-    options.OnRejected = async (context, cancellationToken) =>
-    {
-        context.HttpContext.Response.StatusCode = 429;
-        await context.HttpContext.Response.WriteAsJsonAsync(new
-        {
-            error = "rate_limit_exceeded",
-            message = "Too many requests. Please try again later.",
-        }, cancellationToken: cancellationToken);
-    };
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-    {
-        var userId = context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        var partitionKey = userId ?? context.Connection.RemoteIpAddress?.ToString() ?? "anonymous";
-        return RateLimitPartition.GetTokenBucketLimiter(partitionKey, _ => new TokenBucketRateLimiterOptions
-        {
-            TokenLimit = 200, TokensPerPeriod = 200, ReplenishmentPeriod = TimeSpan.FromMinutes(1),
-            QueueProcessingOrder = QueueProcessingOrder.OldestFirst, QueueLimit = 5
-        });
-    });
-});
-
-var allowedOrigins = builder.Configuration.GetSection("FrontendGuard:AllowedOrigins")
-    .Get<string[]>() ?? new[] { "http://localhost:3000", "http://localhost:5283" };
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowReactApp", policy =>
-        policy.SetIsOriginAllowed(origin => allowedOrigins.Contains(origin))
-              .AllowAnyHeader().AllowAnyMethod().AllowCredentials());
-});
+// Startup/*.cs: the parent app's registrations, filtered to what this app has.
+builder.Services
+    .AddAppAuthentication(builder.Configuration, builder.Environment)
+    .AddAppRateLimiting()
+    .AddAppCors(builder.Configuration)
+    .AddAiProviders(builder.Configuration)
+    .AddFeatureServices()
+    .AddBackgroundWork();
 
 var app = builder.Build();
 
 // Local mode (no sign-in) is loopback-only; this guard enforces it. No-op when off.
 app.UseLocalModeGuard();
 
-// Schema: EF entities via EnsureCreated (fresh database, no migrations), then the
-// raw-SQL tables this app references (none).
+
+// Schema: EF entities via EnsureCreated on a new database; SchemaReconciler then adds
+// any table or column the model gained since the database was created (EnsureCreated
+// never alters an existing database). Then the raw-SQL tables this app uses
+// (none). A failing step stops startup.
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<PromptDbContext>();
     var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("SchemaBootstrap");
     await context.Database.EnsureCreatedAsync();
+    await SchemaReconciler.ReconcileAsync(context, logger);
     await SchemaBootstrap.ApplyAsync(context, logger);
 }
 
+app.UseRawConnectionCapture();
+app.UseForwardedHeaders(SecurityServiceCollectionExtensions.BuildForwardedHeadersOptions(app.Configuration));
+app.UseJsonExceptionHandler();
+app.UseBaselineSecurityHeaders(app.Environment);
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -177,14 +87,12 @@ else
     app.UseDefaultFiles();
     app.UseStaticFiles();
 }
-
-app.UseCors("AllowReactApp");
+app.UseCors(SecurityServiceCollectionExtensions.CorsPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
-app.UseMiddleware<FrontendGuardMiddleware>();
+app.UseMiddleware<PriceChecker.Api.Middleware.FrontendGuardMiddleware>();
 app.MapControllers();
-
 if (!app.Environment.IsDevelopment())
     app.MapFallbackToFile("index.html");
 

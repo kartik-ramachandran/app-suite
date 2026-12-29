@@ -1,12 +1,13 @@
 import PhosphorIcon from '../components/PhosphorIcon'
 import { useState, useLayoutEffect, useEffect, useMemo } from 'react'
-import { useLayoutControls } from '../components/AuthenticatedLayout'
+import { useLayoutControls } from '../components/layoutContext'
 import { AgentStage, useFieldView, bubble } from '../gamefield'
 import type { FieldModel } from '../gamefield'
 import PromptPicker from '../components/PromptPicker'
 import ConfirmDialog from '../components/ConfirmDialog'
 import api from '../services/api'
 import '../App.css'
+import './Jobs.css'
 
 interface Job {
   id: number; name: string; agentType: string; chainId?: string; schedule: string
@@ -28,7 +29,7 @@ export default function Jobs() {
   useLayoutEffect(() => {
     setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Jobs' }])
     return () => setBreadcrumbs([])
-  }, [])
+  }, [setBreadcrumbs])
 
   const [tab, setTab] = useState<'scheduled' | 'activity'>('scheduled')
   const [activity, setActivity] = useState<ModuleJobLog[]>([])
@@ -196,7 +197,7 @@ export default function Jobs() {
   }, [jobs, activity, triggeringId])
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div className="jobs-block">
       <ConfirmDialog
         open={!!deleteTarget}
         title="Delete job?"
@@ -205,13 +206,13 @@ export default function Jobs() {
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
       />
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+      <div className="jobs-row">
         <div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0 }}>
-            <PhosphorIcon className="bi bi-calendar-check" style={{ marginRight: 10, color: 'var(--primary)' }} />
+          <h1 className="jobs-heading">
+            <PhosphorIcon className="bi bi-calendar-check jobs-icon" />
             Jobs
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 14, marginTop: 4 }}>
+          <p className="jobs-text">
             {tab === 'scheduled'
               ? 'Automate prompt runs and get results delivered by email'
               : 'Every job executed across modules — with status, duration and errors'}
@@ -219,13 +220,13 @@ export default function Jobs() {
         </div>
         {tab === 'scheduled' && (
           <button className="btn btn-primary" onClick={openCreate}>
-            <PhosphorIcon className="bi bi-plus-lg" style={{ marginRight: 6 }} />New Job
+            <PhosphorIcon className="bi bi-plus-lg jobs-icon-2" />New Job
           </button>
         )}
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid var(--border)' }}>
+      <div className="jobs-row-2">
         {([['scheduled', 'Scheduled Jobs', 'bi-calendar-check'], ['activity', 'Activity Log', 'bi-list-check']] as const).map(([key, label, icon]) => (
           <button
             key={key}
@@ -238,18 +239,18 @@ export default function Jobs() {
               marginBottom: -1
             }}
           >
-            <PhosphorIcon className={`bi ${icon}`} style={{ marginRight: 6 }} />{label}
+            <PhosphorIcon className={`bi ${icon} jobs-icon-2`} />{label}
           </button>
         ))}
         {tab === 'activity' && (
-          <button className="btn btn-secondary" style={{ marginLeft: 'auto', fontSize: 13 }} onClick={fetchActivity}>
-            <PhosphorIcon className="bi bi-arrow-clockwise" style={{ marginRight: 4 }} />Refresh
+          <button className="btn btn-secondary jobs-button" onClick={fetchActivity}>
+            <PhosphorIcon className="bi bi-arrow-clockwise jobs-icon-3" />Refresh
           </button>
         )}
       </div>
 
       {toast && (
-        <div className="card" style={{ padding: '10px 16px', marginBottom: 16, background: 'var(--primary)', color: '#fff', fontSize: 14 }}>
+        <div className="card jobs-card">
           {toast}
         </div>
       )}
@@ -257,25 +258,25 @@ export default function Jobs() {
       {tab === 'scheduled' && <AgentStage {...stageProps} model={field} />}
 
       {tab === 'scheduled' && (loading ? (
-        <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--text-secondary)' }}>
-          <PhosphorIcon className="bi bi-hourglass-split" style={{ fontSize: 24 }} />
+        <div className="card jobs-card-2">
+          <PhosphorIcon className="bi bi-hourglass-split jobs-icon-4" />
           <p>Loading jobs…</p>
         </div>
       ) : jobs.length === 0 ? (
-        <div className="card" style={{ padding: 40, textAlign: 'center' }}>
-          <PhosphorIcon className="bi bi-calendar-x" style={{ fontSize: 48, color: 'var(--text-secondary)' }} />
-          <h3 style={{ marginTop: 12 }}>No scheduled jobs yet</h3>
-          <p style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>Schedule prompts or chains to run automatically</p>
+        <div className="card jobs-card-3">
+          <PhosphorIcon className="bi bi-calendar-x jobs-icon-5" />
+          <h3 className="jobs-heading-2">No scheduled jobs yet</h3>
+          <p className="jobs-text-2">Schedule prompts or chains to run automatically</p>
           <button className="btn btn-primary" onClick={openCreate}>Create your first job</button>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="jobs-stack">
           {jobs.map(job => (
-            <div key={job.id} className="card" style={{ padding: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ flex: 1, minWidth: 200 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                    <span style={{ fontSize: 16, fontWeight: 600 }}>{job.name}</span>
+            <div key={job.id} className="card jobs-card-4">
+              <div className="jobs-row-3">
+                <div className="jobs-block-2">
+                  <div className="jobs-row-4">
+                    <span className="jobs-note">{job.name}</span>
                     <span style={{
                       fontSize: 11, padding: '2px 8px', borderRadius: 12, fontWeight: 600,
                       background: job.isActive ? '#22c55e22' : '#6b728022',
@@ -289,26 +290,26 @@ export default function Jobs() {
                       }}>{job.lastRunStatus}</span>
                     )}
                   </div>
-                  <div style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
-                    <span><PhosphorIcon className="bi bi-clock" style={{ marginRight: 4 }} />{scheduleLabel(job)}</span>
-                    <span><PhosphorIcon className="bi bi-arrow-clockwise" style={{ marginRight: 4 }} />Next: {fmtDate(job.nextRunAt)}</span>
-                    <span><PhosphorIcon className="bi bi-check2-circle" style={{ marginRight: 4 }} />Last: {fmtDate(job.lastRunAt)}</span>
-                    {job.deliverToEmail && <span><PhosphorIcon className="bi bi-envelope" style={{ marginRight: 4 }} />{job.deliverToEmail}</span>}
+                  <div className="jobs-row-5">
+                    <span><PhosphorIcon className="bi bi-clock jobs-icon-3" />{scheduleLabel(job)}</span>
+                    <span><PhosphorIcon className="bi bi-arrow-clockwise jobs-icon-3" />Next: {fmtDate(job.nextRunAt)}</span>
+                    <span><PhosphorIcon className="bi bi-check2-circle jobs-icon-3" />Last: {fmtDate(job.lastRunAt)}</span>
+                    {job.deliverToEmail && <span><PhosphorIcon className="bi bi-envelope jobs-icon-3" />{job.deliverToEmail}</span>}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn btn-secondary" style={{ fontSize: 13 }}
+                <div className="jobs-row-6">
+                  <button className="btn btn-secondary jobs-button-2"
                     onClick={() => viewRuns(job.id)}>
-                    <PhosphorIcon className="bi bi-list-ul" style={{ marginRight: 4 }} />Runs
+                    <PhosphorIcon className="bi bi-list-ul jobs-icon-3" />Runs
                   </button>
-                  <button className="btn btn-secondary" style={{ fontSize: 13 }}
+                  <button className="btn btn-secondary jobs-button-2"
                     onClick={() => handleTrigger(job.id)}
                     disabled={triggeringId === job.id}>
                     {triggeringId === job.id
-                      ? <><PhosphorIcon className="bi bi-hourglass-split" style={{ marginRight: 4 }} />Running…</>
-                      : <><PhosphorIcon className="bi bi-play-fill" style={{ marginRight: 4 }} />Run Now</>}
+                      ? <><PhosphorIcon className="bi bi-hourglass-split jobs-icon-3" />Running…</>
+                      : <><PhosphorIcon className="bi bi-play-fill jobs-icon-3" />Run Now</>}
                   </button>
-                  <button className="btn btn-secondary" style={{ fontSize: 13 }} onClick={() => openEdit(job)}>
+                  <button className="btn btn-secondary jobs-button-2" onClick={() => openEdit(job)}>
                     <PhosphorIcon className="bi bi-pencil" />
                   </button>
                   <button className="btn btn-secondary" style={{ fontSize: 13, color: '#ef4444' }}
@@ -324,33 +325,33 @@ export default function Jobs() {
 
       {/* Activity Log tab — module job executions */}
       {tab === 'activity' && (activityLoading ? (
-        <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--text-secondary)' }}>
-          <PhosphorIcon className="bi bi-hourglass-split" style={{ fontSize: 24 }} />
+        <div className="card jobs-card-2">
+          <PhosphorIcon className="bi bi-hourglass-split jobs-icon-4" />
           <p>Loading activity…</p>
         </div>
       ) : activity.length === 0 ? (
-        <div className="card" style={{ padding: 40, textAlign: 'center' }}>
-          <PhosphorIcon className="bi bi-list-check" style={{ fontSize: 48, color: 'var(--text-secondary)' }} />
-          <h3 style={{ marginTop: 12 }}>No activity yet</h3>
-          <p style={{ color: 'var(--text-secondary)' }}>Jobs run by modules (e.g. Signal, Prism) will appear here.</p>
+        <div className="card jobs-card-3">
+          <PhosphorIcon className="bi bi-list-check jobs-icon-5" />
+          <h3 className="jobs-heading-2">No activity yet</h3>
+          <p className="jobs-text-3">Jobs run by modules (e.g. Signal, Prism) will appear here.</p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="jobs-stack-2">
           {activity.map(a => (
-            <div key={a.id} className="card" style={{ padding: 14, display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+            <div key={a.id} className="card jobs-card-5">
               <PhosphorIcon className={`bi ${a.status === 'completed' ? 'bi-check-circle-fill' : a.status === 'failed' ? 'bi-x-circle-fill' : 'bi-arrow-repeat'}`}
                 style={{ fontSize: 18, color: statusColor(a.status), marginTop: 2 }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>{a.title}</div>
-                <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 13, color: 'var(--text-secondary)' }}>
-                  <span style={{ color: 'var(--primary)', fontWeight: 600 }}>{a.module}</span>
-                  <span><PhosphorIcon className="bi bi-tag" style={{ marginRight: 4 }} />{a.jobType}</span>
+              <div className="jobs-block-3">
+                <div className="jobs-note-2">{a.title}</div>
+                <div className="jobs-row-7">
+                  <span className="jobs-note-3">{a.module}</span>
+                  <span><PhosphorIcon className="bi bi-tag jobs-icon-3" />{a.jobType}</span>
                   <span style={{ color: statusColor(a.status), fontWeight: 600, textTransform: 'capitalize' }}>{a.status}</span>
-                  <span><PhosphorIcon className="bi bi-stopwatch" style={{ marginRight: 4 }} />{fmtDuration(a.durationMs)}</span>
-                  <span><PhosphorIcon className="bi bi-clock" style={{ marginRight: 4 }} />{fmtDate(a.completedAt || a.createdAt)}</span>
+                  <span><PhosphorIcon className="bi bi-stopwatch jobs-icon-3" />{fmtDuration(a.durationMs)}</span>
+                  <span><PhosphorIcon className="bi bi-clock jobs-icon-3" />{fmtDate(a.completedAt || a.createdAt)}</span>
                 </div>
                 {a.errorMessage && (
-                  <p style={{ fontSize: 12, color: '#ef4444', margin: '6px 0 0' }}>{a.errorMessage}</p>
+                  <p className="jobs-text-4">{a.errorMessage}</p>
                 )}
               </div>
             </div>
@@ -360,10 +361,10 @@ export default function Jobs() {
 
       {/* Create/Edit form modal */}
       {showForm && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
-          <div className="card" style={{ width: '100%', maxWidth: 500, padding: 24, maxHeight: '90vh', overflowY: 'auto' }}>
-            <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 20 }}>{editJob ? 'Edit Job' : 'New Scheduled Job'}</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="jobs-overlay">
+          <div className="card jobs-card-6">
+            <h2 className="jobs-heading-3">{editJob ? 'Edit Job' : 'New Scheduled Job'}</h2>
+            <div className="jobs-stack-3">
               <div>
                 <label className="form-label">Job Name</label>
                 <input className="form-input" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Daily market summary" />
@@ -394,8 +395,8 @@ export default function Jobs() {
                     </select>
                   </div>
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                      <label className="form-label" style={{ margin: 0 }}>Task Input</label>
+                    <div className="jobs-row-8">
+                      <label className="form-label jobs-label">Task Input</label>
                       <PromptPicker onSelect={p => setForm(f => ({ ...f, input: p.content }))} />
                     </div>
                     <textarea className="form-textarea" rows={3} value={form.input} onChange={e => setForm(f => ({ ...f, input: e.target.value }))} placeholder="Enter the task or question for the agent" />
@@ -403,8 +404,8 @@ export default function Jobs() {
                 </>
               ) : (
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <label className="form-label" style={{ margin: 0 }}>Prompt / Input</label>
+                  <div className="jobs-row-8">
+                    <label className="form-label jobs-label">Prompt / Input</label>
                     <PromptPicker onSelect={p => setForm(f => ({ ...f, input: p.content }))} />
                   </div>
                   <textarea className="form-textarea" rows={3} value={form.input} onChange={e => setForm(f => ({ ...f, input: e.target.value }))} placeholder="Enter the prompt or task description" />
@@ -418,7 +419,7 @@ export default function Jobs() {
                   <option value="monthly">Monthly</option>
                 </select>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="jobs-grid">
                 <div>
                   <label className="form-label">Hour (0-23 UTC)</label>
                   <input className="form-input" type="number" min={0} max={23} value={form.hour} onChange={e => setForm(f => ({ ...f, hour: e.target.value }))} />
@@ -435,11 +436,11 @@ export default function Jobs() {
                 <input className="form-input" type="email" value={form.deliverToEmail} onChange={e => setForm(f => ({ ...f, deliverToEmail: e.target.value }))} placeholder="you@example.com" />
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>
-              <button className="btn btn-primary" onClick={handleSave} style={{ flex: 1, minHeight: 44 }}>
+            <div className="jobs-row-9">
+              <button className="btn btn-primary jobs-button-3" onClick={handleSave}>
                 {editJob ? 'Update Job' : 'Create Job'}
               </button>
-              <button className="btn btn-secondary" onClick={() => setShowForm(false)} style={{ minHeight: 44, padding: '0 24px' }}>Cancel</button>
+              <button className="btn btn-secondary jobs-button-4" onClick={() => setShowForm(false)}>Cancel</button>
             </div>
           </div>
         </div>
@@ -447,33 +448,33 @@ export default function Jobs() {
 
       {/* Runs modal */}
       {runsJobId !== null && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}>
-          <div className="card" style={{ width: '100%', maxWidth: 600, padding: 24, maxHeight: '80vh', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-              <h2 style={{ fontSize: 18, fontWeight: 600 }}>Run History</h2>
+        <div className="jobs-overlay">
+          <div className="card jobs-card-7">
+            <div className="jobs-row-10">
+              <h2 className="jobs-heading-4">Run History</h2>
               <button className="btn btn-secondary" onClick={() => setRunsJobId(null)}>Close</button>
             </div>
             {runs.length === 0 ? (
-              <p style={{ color: 'var(--text-secondary)', textAlign: 'center', padding: 20 }}>No runs yet</p>
+              <p className="jobs-text-5">No runs yet</p>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="jobs-stack-2">
                 {runs.map(run => (
-                  <div key={run.id} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 12 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <div key={run.id} className="jobs-panel">
+                    <div className="jobs-row-11">
                       <span style={{
                         fontSize: 12, padding: '2px 8px', borderRadius: 12, fontWeight: 600,
                         background: run.status === 'success' ? '#22c55e22' : run.status === 'failed' ? '#ef444422' : '#6b728022',
                         color: run.status === 'success' ? '#22c55e' : run.status === 'failed' ? '#ef4444' : '#6b7280'
                       }}>{run.status}</span>
-                      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{fmtDate(run.createdAt)}</span>
+                      <span className="jobs-note-4">{fmtDate(run.createdAt)}</span>
                     </div>
                     {run.resultText && (
-                      <pre style={{ fontSize: 12, background: 'var(--bg-secondary)', padding: 8, borderRadius: 4, whiteSpace: 'pre-wrap', maxHeight: 120, overflow: 'auto', margin: 0 }}>
+                      <pre className="jobs-code">
                         {run.resultText.slice(0, 400)}{run.resultText.length > 400 ? '…' : ''}
                       </pre>
                     )}
                     {run.errorMessage && (
-                      <p style={{ fontSize: 12, color: '#ef4444', margin: 0 }}>{run.errorMessage}</p>
+                      <p className="jobs-text-6">{run.errorMessage}</p>
                     )}
                   </div>
                 ))}

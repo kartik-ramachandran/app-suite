@@ -1,4 +1,4 @@
-﻿.life-page {
+.life-page {
   position: relative;
   max-width: 1500px;
   margin: 0 auto;
@@ -13,9 +13,9 @@
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(circle at 16% 4%, rgba(116, 203, 205, 0.36), transparent 28%),
-    radial-gradient(circle at 80% 2%, rgba(18, 111, 120, 0.3), transparent 30%),
-    radial-gradient(circle at 50% 94%, rgba(18, 111, 120, 0.22), transparent 40%),
+    radial-gradient(circle at 16% 4%, rgba(118, 212, 217, 0.36), transparent 28%),
+    radial-gradient(circle at 80% 2%, rgba(26, 120, 132, 0.3), transparent 30%),
+    radial-gradient(circle at 50% 94%, rgba(26, 120, 132, 0.22), transparent 40%),
     linear-gradient(135deg, #fbfaf5 0%, #ecf8f8 38%, #f4f1ea 70%, #fbfaf5 100%);
 }
 
@@ -52,12 +52,12 @@
   border: 1px solid rgba(212, 208, 197, 0.22);
   border-radius: 6px;
   background:
-    linear-gradient(90deg, rgba(18, 111, 120, 0.11), transparent 1px) 0 0 / 42px 42px,
-    linear-gradient(rgba(18, 111, 120, 0.08), transparent 1px) 0 0 / 42px 42px,
-    linear-gradient(135deg, rgba(251, 250, 245, 0.96), rgba(222, 214, 200, 0.8), rgba(18, 111, 120, 0.58));
+    linear-gradient(90deg, rgba(26, 120, 132, 0.11), transparent 1px) 0 0 / 42px 42px,
+    linear-gradient(rgba(26, 120, 132, 0.08), transparent 1px) 0 0 / 42px 42px,
+    linear-gradient(135deg, rgba(251, 250, 245, 0.96), rgba(222, 214, 200, 0.8), rgba(26, 120, 132, 0.58));
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.04),
-    inset 0 0 70px rgba(116, 203, 205, 0.08),
+    inset 0 0 70px rgba(118, 212, 217, 0.08),
     0 28px 70px rgba(0, 0, 0, 0.42);
 }
 
@@ -65,7 +65,7 @@
   content: "";
   position: absolute;
   inset: 14px;
-  border: 1px solid rgba(116, 203, 205, 0.16);
+  border: 1px solid rgba(118, 212, 217, 0.16);
   pointer-events: none;
 }
 
@@ -137,7 +137,7 @@
 .life-primary {
   background: linear-gradient(135deg, #158a92, #0f565e 48%, #158a92);
   color: #fff;
-  box-shadow: 0 0 22px rgba(116, 203, 205, 0.28), 0 18px 34px rgba(18, 111, 120, 0.2);
+  box-shadow: 0 0 22px rgba(118, 212, 217, 0.28), 0 18px 34px rgba(26, 120, 132, 0.2);
 }
 
 .life-constellation {
@@ -179,7 +179,7 @@
 
 .life-metric,
 .life-panel {
-  border: 1px solid rgba(18, 111, 120, 0.28);
+  border: 1px solid rgba(26, 120, 132, 0.28);
   background:
     radial-gradient(circle at 0% 0%, rgba(255, 255, 255, 0.9), transparent 38%),
     linear-gradient(135deg, rgba(248, 245, 238, 0.96), rgba(233, 229, 220, 0.86), rgba(212, 208, 197, 0.58)),
@@ -278,7 +278,7 @@
   cursor: pointer;
 }
 .life-tab i { font-size: 15px; color: #777269; }
-.life-tab:hover { background: rgba(18, 111, 120, 0.08); }
+.life-tab:hover { background: rgba(26, 120, 132, 0.08); }
 .life-tab.is-active { background: #126f78; color: #fff; }
 .life-tab.is-active i { color: #fff; }
 
@@ -467,12 +467,6 @@
   text-align: right;
 }
 
-.life-goals {
-  display: grid;
-  gap: 10px;
-  margin-top: 14px;
-}
-
 .life-goal {
   display: grid;
   grid-template-columns: minmax(180px, 1fr) minmax(140px, 0.8fr) auto;
@@ -482,27 +476,6 @@
   border: 1px solid rgba(212, 208, 197, 0.13);
   border-radius: 4px;
   background: rgba(31, 30, 27, 0.16);
-}
-
-.life-goal-title {
-  color: #1f1e1b;
-  font-size: 14px;
-  font-weight: 850;
-}
-
-.life-progress {
-  height: 9px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(212, 208, 197, 0.12);
-}
-
-.life-progress span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #158a92, #0f565e, #158a92);
-  box-shadow: 0 0 16px rgba(212, 208, 197, 0.35);
 }
 
 .life-goal-actions {
@@ -526,44 +499,16 @@
   font-size: 12px;
 }
 
-.life-area-list,
 .life-mini-list,
 .life-stack-form {
   display: grid;
   gap: 10px;
 }
 
-.life-area {
-  display: grid;
-  grid-template-columns: 105px minmax(0, 1fr) 44px;
-  gap: 10px;
-  align-items: center;
-}
-
-.life-area span,
 .life-mini-list strong {
   color: #1f1e1b;
   font-size: 13px;
   font-weight: 850;
-}
-
-.life-area div {
-  height: 9px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(212, 208, 197, 0.12);
-}
-
-.life-area i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-}
-
-.life-area strong {
-  color: #45423c;
-  font-size: 12px;
-  text-align: right;
 }
 
 .life-two {
@@ -844,7 +789,7 @@
   height: 28px;
   border: 0;
   border-radius: 4px;
-  background: rgba(18, 111, 120, 0.1);
+  background: rgba(26, 120, 132, 0.1);
   color: #45423c;
   cursor: pointer;
 }
@@ -900,7 +845,7 @@
   max-height: min(760px, calc(100vh - 40px));
   overflow: auto;
   padding: 20px;
-  border: 1px solid rgba(18, 111, 120, 0.28);
+  border: 1px solid rgba(26, 120, 132, 0.28);
   border-radius: 6px;
   background: #fbfaf5;
   box-shadow: 0 30px 90px rgba(20, 18, 16, 0.34);
@@ -917,7 +862,7 @@
 .life-evidence-meta span {
   padding: 5px 8px;
   border-radius: 4px;
-  background: rgba(18, 111, 120, 0.1);
+  background: rgba(26, 120, 132, 0.1);
   color: #45423c;
   font-size: 11px;
   font-weight: 800;
@@ -932,7 +877,7 @@
   max-height: 420px;
   overflow: auto;
   padding: 12px;
-  border: 1px solid rgba(18, 111, 120, 0.16);
+  border: 1px solid rgba(26, 120, 132, 0.16);
   border-radius: 4px;
   background: rgba(251, 250, 245, 0.84);
   color: #1f1e1b;
@@ -971,7 +916,7 @@
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .life-page {
     padding: 16px 12px 30px;
   }
@@ -1054,7 +999,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.55);
-  border: 1px solid rgba(18, 111, 120, 0.18);
+  border: 1px solid rgba(26, 120, 132, 0.18);
   font-size: 13px;
   font-weight: 600;
   color: #332e27;
@@ -1075,7 +1020,7 @@
   padding: 14px;
   border-radius: 12px;
   background: linear-gradient(135deg, rgba(222, 214, 200, 0.25), rgba(212, 208, 197, 0.18));
-  border: 1px solid rgba(15, 86, 94, 0.28);
+  border: 1px solid rgba(12, 90, 99, 0.28);
 }
 
 .life-weekly-head {
@@ -1149,7 +1094,7 @@
 /* ── Decision review reminders ────────────────────────────────────────── */
 .life-reviews {
   background: rgba(241, 239, 232, 0.45);
-  border-color: rgba(15, 86, 94, 0.3);
+  border-color: rgba(12, 90, 99, 0.3);
 }
 
 .life-reviews-head {
@@ -1183,7 +1128,7 @@
 }
 
 .life-review-badge.due {
-  background: rgba(15, 86, 94, 0.16);
+  background: rgba(12, 90, 99, 0.16);
   color: #7c2a1e;
 }
 
@@ -1214,9 +1159,9 @@
 
 .life-page::before {
   background:
-    radial-gradient(circle at 12% 4%, rgba(116, 203, 205, 0.38), transparent 28%),
+    radial-gradient(circle at 12% 4%, rgba(118, 212, 217, 0.38), transparent 28%),
     radial-gradient(circle at 38% 0%, rgba(241, 120, 85, 0.28), transparent 30%),
-    radial-gradient(circle at 78% 4%, rgba(15, 86, 94, 0.34), transparent 32%),
+    radial-gradient(circle at 78% 4%, rgba(12, 90, 99, 0.34), transparent 32%),
     radial-gradient(circle at 50% 96%, rgba(169, 55, 39, 0.2), transparent 42%),
     linear-gradient(135deg, #fff4d6 0%, #ecf8f8 36%, #f4ece3 68%, #fdfbf7 100%);
 }
@@ -1224,14 +1169,14 @@
 .life-hero-copy,
 .life-metric,
 .life-panel {
-  border-color: rgba(15, 86, 94, 0.26);
+  border-color: rgba(12, 90, 99, 0.26);
   background:
     radial-gradient(circle at 0% 0%, rgba(255, 255, 255, 0.9), transparent 36%),
-    linear-gradient(135deg, rgba(255, 244, 214, 0.95), rgba(248, 227, 220, 0.84), rgba(15, 86, 94, 0.34)),
-    linear-gradient(90deg, rgba(18, 111, 120, 0.06), transparent 1px) 0 0 / 34px 34px;
+    linear-gradient(135deg, rgba(255, 244, 214, 0.95), rgba(248, 227, 220, 0.84), rgba(12, 90, 99, 0.34)),
+    linear-gradient(90deg, rgba(26, 120, 132, 0.06), transparent 1px) 0 0 / 34px 34px;
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.28),
-    0 20px 48px rgba(15, 86, 94, 0.16);
+    0 20px 48px rgba(12, 90, 99, 0.16);
 }
 
 .life-hero-copy::before,
@@ -1244,8 +1189,6 @@
 .life-hero h1,
 .life-panel h2,
 .life-metric strong,
-.life-goal-title,
-.life-area span,
 .life-mini-list strong,
 .life-cloud-heading strong,
 .life-weekly-summary p,
@@ -1261,7 +1204,6 @@
 .life-field span,
 .life-muted,
 .life-trend-label,
-.life-area strong,
 .life-mini-list span,
 .life-empty,
 .life-cloud-heading span,
@@ -1288,7 +1230,7 @@
 .life-cloud-connect input,
 .life-cloud-connect textarea,
 .life-cloud-tabs button {
-  border-color: rgba(15, 86, 94, 0.2);
+  border-color: rgba(12, 90, 99, 0.2);
   background: rgba(255, 248, 251, 0.78);
   color: #2a1d18;
 }
@@ -1300,13 +1242,13 @@
 .life-cloud-tabs button.active {
   background: linear-gradient(135deg, #74cbcd 0%, #158a92 25%, #126f78 58%, #0f565e 100%);
   color: #fff;
-  box-shadow: 0 16px 34px rgba(15, 86, 94, 0.24), 0 0 24px rgba(116, 203, 205, 0.18);
+  box-shadow: 0 16px 34px rgba(12, 90, 99, 0.24), 0 0 24px rgba(118, 212, 217, 0.18);
 }
 
 .life-constellation {
-  border-color: rgba(18, 111, 120, 0.24);
+  border-color: rgba(26, 120, 132, 0.24);
   background:
-    radial-gradient(circle at 50% 4%, rgba(18, 111, 120, 0.16), transparent 58%),
+    radial-gradient(circle at 50% 4%, rgba(26, 120, 132, 0.16), transparent 58%),
     radial-gradient(circle at 84% 80%, rgba(169, 55, 39, 0.14), transparent 54%),
     linear-gradient(150deg, #1d1512 0%, #241a15 54%, #171310 100%);
   box-shadow:
@@ -1319,35 +1261,25 @@
 .life-chat-thread,
 .life-cloud-connect,
 .life-evidence-drop {
-  border-color: rgba(15, 86, 94, 0.16);
+  border-color: rgba(12, 90, 99, 0.16);
   background: rgba(255, 248, 251, 0.68);
-}
-
-.life-progress,
-.life-area div {
-  background: rgba(15, 86, 94, 0.12);
-}
-
-.life-progress span {
-  background: linear-gradient(90deg, #74cbcd, #158a92, #126f78, #0f565e);
-  box-shadow: 0 0 16px rgba(18, 111, 120, 0.28);
 }
 
 .life-coach-panel {
   background:
     radial-gradient(circle at 10% 0%, rgba(255, 255, 255, 0.92), transparent 34%),
-    linear-gradient(135deg, rgba(255, 244, 214, 0.94), rgba(248, 227, 220, 0.78), rgba(15, 86, 94, 0.3));
+    linear-gradient(135deg, rgba(255, 244, 214, 0.94), rgba(248, 227, 220, 0.78), rgba(12, 90, 99, 0.3));
 }
 
 .life-thinking {
   background: #74cbcd;
-  box-shadow: 0 0 18px rgba(18, 111, 120, 0.58);
+  box-shadow: 0 0 18px rgba(26, 120, 132, 0.58);
 }
 
 .life-weekly-summary,
 .life-reviews {
-  background: linear-gradient(135deg, rgba(116, 203, 205, 0.32), rgba(15, 86, 94, 0.12));
-  border-color: rgba(15, 86, 94, 0.24);
+  background: linear-gradient(135deg, rgba(118, 212, 217, 0.32), rgba(12, 90, 99, 0.12));
+  border-color: rgba(12, 90, 99, 0.24);
 }
 
 .life-weekly-head,
@@ -1356,7 +1288,7 @@
 }
 
 .life-nudges {
-  background: rgba(116, 203, 205, 0.26);
+  background: rgba(118, 212, 217, 0.26);
   border-color: rgba(241, 120, 85, 0.32);
 }
 
@@ -1366,7 +1298,7 @@
 }
 
 .life-review-badge.due {
-  background: rgba(15, 86, 94, 0.14);
+  background: rgba(12, 90, 99, 0.14);
   color: #0f565e;
 }
 
@@ -1432,3 +1364,145 @@
 @media (prefers-reduced-motion: reduce) {
   .lbw-svg * { transition: none !important; }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

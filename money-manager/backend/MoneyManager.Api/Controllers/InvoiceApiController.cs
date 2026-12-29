@@ -1,9 +1,6 @@
 using System.Text.Json;
-using Azure;
-using Azure.AI.OpenAI;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using OpenAI.Chat;
 using MoneyManager.Api.Services;
 
 namespace MoneyManager.Api.Controllers;
@@ -35,9 +32,11 @@ public class InvoiceApiController : ControllerBase
 {
     private readonly IConfiguration _configuration;
     private readonly ILogger<InvoiceApiController> _logger;
+    private readonly IAIService _ai;
 
-    public InvoiceApiController(IConfiguration configuration, ILogger<InvoiceApiController> logger)
+    public InvoiceApiController(IConfiguration configuration, ILogger<InvoiceApiController> logger, IAIService ai)
     {
+        _ai = ai;
         _configuration = configuration;
         _logger = logger;
     }
@@ -78,9 +77,8 @@ public class InvoiceApiController : ControllerBase
         if (imageData.Length > MaxImageChars)
             return BadRequest(new { error = "That image is too large. Send at most ~2 MB of image data." });
 
-        var endpoint = _configuration["AzureOpenAI:Endpoint"];
-        var apiKey = _configuration["AzureOpenAI:ApiKey"];
-        if (!AiChatClients.IsConfigured(_configuration))
+        // Any configured provider that can read images (Azure OpenAI, OpenAI, Bedrock, Ollama vision).
+        if (!_ai.SupportsVision)
         {
             // 503 rather than 500: the metering middleware refunds the credit on
             // any 4xx/5xx, so a customer is not charged for our outage.
@@ -117,12 +115,9 @@ public class InvoiceApiController : ControllerBase
         string raw;
         try
         {
-            var deployment = _configuration["AzureOpenAI:DeploymentName"] ?? "gpt-4o";
-            var client = AiChatClients.Create(_configuration, deployment);
-
-            var messages = new List<ChatMessage>
+            var messages = new List<AiMessage>
             {
-                new SystemChatMessage($@"You extract structured data from a photograph or scan of a single
+                AiMessage.System($@"You extract structured data from a photograph or scan of a single
 invoice or receipt. Return ONLY JSON, no markdown fences:
 {{
   ""merchant"": ""vendor or supplier name"",
@@ -142,16 +137,20 @@ duplicates. Never return card numbers, bank account numbers or any full payment
 credential — omit them entirely. If a field is not visible, use """" or 0 rather
 than guessing. If the image is not an invoice or receipt, return
 {{""error"": ""not-an-invoice""}}."),
-                new UserChatMessage(new[]
+                AiMessage.User(new[]
                 {
-                    ChatMessageContentPart.CreateTextPart("Extract this document."),
-                    ChatMessageContentPart.CreateImagePart(BinaryData.FromBytes(bytes), mime),
+                    AiPart.FromText("Extract this document."),
+                    AiPart.Image(bytes, mime),
                 }),
             };
 
-            var result = await client.CompleteChatAsync(
-                messages, AzureChatOptions.For(deployment, maxOutputTokens: 2000));
-            raw = result.Value.Content[0].Text ?? "";
+            var result = await _ai.CompleteChatAsync(messages, new AiChatOptions(MaxOutputTokens: 2000), HttpContext.RequestAborted);
+            raw = result.Text;
+        }
+        catch (AIProviderUnavailableException ex)
+        {
+            _logger.LogWarning(ex, "Invoice extraction: AI unavailable");
+            return StatusCode(503, new { error = "Extraction is unavailable right now. Please retry." });
         }
         catch (Exception ex)
         {
@@ -160,7 +159,7 @@ than guessing. If the image is not an invoice or receipt, return
         }
 
         // ── Shape ────────────────────────────────────────────────────────────
-        var json = StripFences(raw);
+        var json = LlmJson.StripFence(raw);
         JsonElement parsed;
         try
         {
@@ -201,15 +200,4 @@ than guessing. If the image is not an invoice or receipt, return
         },
     });
 
-    /// <summary>Models still fence JSON occasionally despite being told not to.</summary>
-    private static string StripFences(string s)
-    {
-        var t = s.Trim();
-        if (!t.StartsWith("```")) return t;
-        var firstNewline = t.IndexOf('\n');
-        if (firstNewline < 0) return t;
-        t = t[(firstNewline + 1)..];
-        var fence = t.LastIndexOf("```", StringComparison.Ordinal);
-        return (fence >= 0 ? t[..fence] : t).Trim();
-    }
 }

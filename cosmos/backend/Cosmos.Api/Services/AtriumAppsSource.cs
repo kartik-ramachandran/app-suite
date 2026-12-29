@@ -29,11 +29,12 @@ public class AtriumAppsSource
         "Notifications", "ApiKeys", "PdfApiKeys", "RefreshTokens", "Organizations", "OrganizationMembers",
         "Invitations", "OrgInvitations", "Referrals", "UsageRecords", "ApiUsage", "AuditLogs", "AuditLog",
         "WebhookSubscriptions", "Webhooks", "WebhookDeliveries", "McpConnections", "McpServers", "UserSecrets",
+        "UserAiSettings", "PasswordResetTokens", "CalendarConnections", "MeetingBotConfigs", "PromptTraces", "AppUsages",
         "FileAttachments", "PromptTests", "Memberships", "Subscriptions", "Payments", "LoginAttempts",
     };
     private static readonly Regex CacheTable = new("catalog|cache|snapshot|lookup|registry|seed", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex SecretName = new(
-        "pass(word)?|token|secret|api_?key|apikey|privatekey|private_key|hash|salt|credential|otp|pin$|signature|cookie|session(id|key)",
+        "key$|pass(word)?|token|secret|api_?key|apikey|privatekey|private_key|hash|salt|credential|otp|pin$|signature|cookie|session(id|key)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex SkipColumn = new(
         "^(id|userid|teamid|organizationid|orgid|ownerid|createdat|updatedat|deletedat|isdeleted|isactive|version|rowversion|sortorder|position)$|(path|filename|url|uri|mime|contenttype|bytes|size|width|height|duration|hash)$",

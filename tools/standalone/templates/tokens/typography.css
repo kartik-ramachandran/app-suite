@@ -1,0 +1,37 @@
+/**
+ * App Suite design tokens — type scale.
+ * The suite's own design system: neutral greys, a teal brand and a navy
+ * frame. Shared by Atrium and every app; change values here, then copy this
+ * folder to the apps (tools/standalone/templates/tokens is the source).
+ */
+
+:root {
+  --ds-typography-size-display-2xl: 4.5rem;
+  --ds-typography-size-display-xl: 3.75rem;
+  --ds-typography-size-display-lg: 3rem;
+  --ds-typography-size-display-md: 2.25rem;
+  --ds-typography-size-display-sm: 1.875rem;
+  --ds-typography-size-display-xs: 1.5rem;
+  --ds-typography-size-body-xl: 1.25rem;
+  --ds-typography-size-body-lg: 1.125rem;
+  --ds-typography-size-body-md: 1rem;
+  --ds-typography-size-body-sm: 0.875rem;
+  --ds-typography-size-body-xs: 0.75rem;
+  --ds-typography-line-height-display-2xl: 5.625rem;
+  --ds-typography-line-height-display-xl: 4.5rem;
+  --ds-typography-line-height-display-lg: 3.75rem;
+  --ds-typography-line-height-display-md: 2.75rem;
+  --ds-typography-line-height-display-sm: 2.375rem;
+  --ds-typography-line-height-display-xs: 2rem;
+  --ds-typography-line-height-body-xl: 1.875rem;
+  --ds-typography-line-height-body-lg: 1.75rem;
+  --ds-typography-line-height-body-md: 1.5rem;
+  --ds-typography-line-height-body-sm: 1.25rem;
+  --ds-typography-line-height-body-xs: 1.125rem;
+  --ds-typography-font-weight-bold: 700;
+  --ds-typography-font-weight-semibold: 600;
+  --ds-typography-font-weight-medium: 500;
+  --ds-typography-font-weight-regular: 400;
+  --ds-typography-font-family-primary: Quicksand;
+  --ds-typography-font-family-secondary: Open Sans;
+}

@@ -1,0 +1,73 @@
+/* ==========================================================================
+   Design tokens — the one place brand and semantic colours are defined.
+   Loaded first (main.tsx), so every stylesheet and inline style can use them.
+
+   Themes
+     Classic ............ :root                       (pink/purple gradient)
+     Paper (default) .... html.theme-editorial        (EditorialTheme.css palette)
+     Dark mode .......... body.dark-mode, combined with either theme
+
+   Breakpoints (CSS custom properties can't be used inside @media, so this is
+   the documented set — use these values, max-width unless noted):
+     480px   small phones
+     640px   large phones / small tablets
+     768px   tablets — the main mobile breakpoint
+     1024px  small laptops / sidebar collapse
+   Wider layout-specific values (900, 1100, 1200, 1280…) exist where a grid
+   needs them; don't add new near-duplicates of the four above.
+   ========================================================================== */
+
+/* ── Brand palette ────────────────────────────────────────────────────────── */
+
+:root {
+  --ig-yellow:        #74cbcd;
+  --ig-orange:        #158a92;
+  --ig-pink:          #126f78;
+  --ig-magenta:       #126f78;
+  --ig-purple:        #0f565e;
+  --ig-ink:           #111827;
+  --ig-gradient:      linear-gradient(135deg, #74cbcd 0%, #158a92 24%, #126f78 52%, #126f78 72%, #0f565e 100%);
+  --ig-gradient-soft: linear-gradient(135deg, rgba(254, 218, 117, 0.18), rgba(26, 120, 132, 0.14) 52%, rgba(12, 90, 99, 0.16));
+  --ig-focus:         rgba(26, 120, 132, 0.14);
+  /* the rest of the original gradient stops */
+  --ig-coral:         #fd5949;
+  --ig-violet:        #0f565e;
+  --ig-blue:          #0c434a;
+
+  /* RGB triplets for translucent tints: rgba(var(--ig-pink-rgb), 0.12) */
+  --ig-yellow-rgb:    254, 218, 117;
+  --ig-orange-rgb:    250, 126, 30;
+  --ig-pink-rgb:      214, 41, 118;
+  --ig-magenta-rgb:   193, 53, 132;
+  --ig-purple-rgb:    131, 58, 180;
+  --ig-coral-rgb:     253, 89, 73;
+  --ig-violet-rgb:    150, 47, 191;
+  --ig-blue-rgb:      79, 91, 213;
+}
+
+/* Paper's main brand palette (--ig-yellow … --ig-gradient) is defined in
+   EditorialTheme.css under html.theme-editorial (vermilion replaces the
+   pink→purple gradient). The extra stops and triplets follow it here. */
+html.theme-editorial {
+  --ig-coral:         #158a92;
+  --ig-violet:        #0c434a;
+  --ig-blue:          #3b6ea5;
+
+  --ig-yellow-rgb:    232, 185, 98;
+  --ig-orange-rgb:    232, 107, 67;
+  --ig-pink-rgb:      228, 87, 61;
+  --ig-magenta-rgb:   204, 73, 52;
+  --ig-purple-rgb:    125, 77, 67;
+  --ig-coral-rgb:     232, 107, 67;
+  --ig-violet-rgb:    125, 77, 67;
+  --ig-blue-rgb:      59, 110, 165;
+}
+
+html.theme-editorial body {
+  --color-accent-soft:   var(--editorial-red-soft, #ecf8f8);
+  --color-success:       #3f7d58;
+  --color-warning:       #b7791f;
+  --color-danger:        #0f565e;
+  --color-info:          #3b6ea5;
+}
+

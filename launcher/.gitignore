@@ -2,3 +2,9 @@ node_modules/
 dist/
 out/
 renderer/vendor/
+# Release builds of the apps (scripts/build-apps.mjs)
+apps-dist/
+# Screenshots from scripts/inspect-ui.cjs and other local artefacts
+output/
+runtime/
+apps-pack/

@@ -24,11 +24,16 @@ public class PromptDbContext : DbContext
     public DbSet<PromptEvaluation> PromptEvaluations { get; set; }
     public DbSet<Skill> Skills { get; set; }
     public DbSet<UserMemory> UserMemories { get; set; }
+    public DbSet<UserAiSettings> UserAiSettings { get; set; }
     public DbSet<Agent> Agents { get; set; }
     public DbSet<PromptVersion> PromptVersions { get; set; }
     public DbSet<PromptAuditEvent> PromptAuditEvents { get; set; }
     public DbSet<PromptCollection> PromptCollections { get; set; }
     public DbSet<CollectionItem> CollectionItems { get; set; }
+    public DbSet<Organization> Organizations { get; set; }
+    public DbSet<OrganizationMember> OrganizationMembers { get; set; }
+    public DbSet<OrganizationInvitation> OrganizationInvitations { get; set; }
+    public DbSet<AppUsage> AppUsages { get; set; }
     public DbSet<KnowledgeNode> KnowledgeNodes { get; set; }
     public DbSet<TestSuite> TestSuites { get; set; }
     public DbSet<TestCase> TestCases { get; set; }
@@ -163,6 +168,10 @@ public class PromptDbContext : DbContext
             entity.Property(e => e.GoogleId).HasMaxLength(255);
             entity.HasIndex(e => e.Email).IsUnique();
             entity.HasIndex(e => e.GoogleId).IsUnique();
+            entity.Property(e => e.MicrosoftSubject).HasMaxLength(255);
+            entity.HasIndex(e => e.MicrosoftSubject).IsUnique();
+            entity.Property(e => e.EmailVerificationTokenHash).HasMaxLength(128);
+            entity.HasIndex(e => e.EmailVerificationTokenHash);
             entity.HasIndex(e => e.ReferralCode).IsUnique();
         });
 
@@ -303,6 +312,15 @@ public class PromptDbContext : DbContext
             entity.Property(e => e.Value).IsRequired();
             entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(e => new { e.UserId, e.Key }).IsUnique();
+        });
+
+        modelBuilder.Entity<UserAiSettings>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Provider).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.ModelId).HasMaxLength(100);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.UserId).IsUnique();
         });
 
         modelBuilder.Entity<Agent>(entity =>

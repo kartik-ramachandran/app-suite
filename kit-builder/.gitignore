@@ -1,14 +1,38 @@
+# Build output
 bin/
 obj/
-*.user
+dist/
+*.tsbuildinfo
+node_modules/
+# The SPA build the launcher's production mode copies into the backend
+backend/*/wwwroot/index.html
+backend/*/wwwroot/assets/
+
+# Local configuration and secrets (appsettings.example.json is the template)
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# User data
 *.db
 *.db-shm
 *.db-wal
-appsettings.json
-appsettings.Development.json
-appsettings.Production.json
-node_modules/
-dist/
-*.tsbuildinfo
-.env
-.env.local
+*.db-journal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+backend/*/uploads/
+backend/*/App_Data/
+backend/*/prism-results/
+backend/*/[Dd]ata/recordings/
+backend/*/[Dd]ata/knowledge-folders*.json
+
+# Editors
+*.user
+.vs/
+.idea/

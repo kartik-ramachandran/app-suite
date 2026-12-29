@@ -28,10 +28,8 @@ public class LifeTrackerController : ControllerBase
     };
     private const long MaxEvidenceSize = 10 * 1024 * 1024;
     private const int MaxCloudContextChars = 80_000;
-    private static readonly HttpClient CloudHttp = new()
-    {
-        Timeout = TimeSpan.FromSeconds(20)
-    };
+    // User-supplied cloud links: the guarded client refuses private/loopback/metadata targets.
+    private static HttpClient CloudHttp => LifeManager.Api.Services.Security.OutboundHttp.Shared;
 
 
     public LifeTrackerController(PromptDbContext context, IAIService aiService, IWebHostEnvironment env, ILogger<LifeTrackerController> logger)
@@ -175,7 +173,7 @@ public class LifeTrackerController : ControllerBase
         {
             PromptContent = systemPrompt,
             UserInput = data.ToString(),
-        });
+        }, HttpContext.RequestAborted);
 
         return Ok(new LifeWeeklySummaryResponse(answer.Result, answer.Model, answer.TokensUsed));
     }
@@ -537,7 +535,7 @@ public class LifeTrackerController : ControllerBase
         {
             PromptContent = systemPrompt,
             UserInput = $"Life tracker context:\n{context}\n\nUser question:\n{request.Question.Trim()}"
-        });
+        }, HttpContext.RequestAborted);
 
         return Ok(new LifeCoachResponse(answer.Result, answer.Model, answer.TokensUsed));
     }

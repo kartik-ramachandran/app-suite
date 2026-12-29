@@ -116,17 +116,15 @@ public class ColonyController : ControllerBase
     {
         // 1. Loopback only. This is the gate that matters: it does not care how
         //    the caller authenticated, only that they are on this machine.
-        var remote = HttpContext.Connection.RemoteIpAddress;
+        //    The SOCKET peer address is used (captured before forwarded-header
+        //    processing), so a client-sent X-Forwarded-For cannot claim to be
+        //    127.0.0.1. The Host header must also name this machine, which stops
+        //    a DNS-rebinding web page from reaching it through the browser.
+        var remote = Colony.Api.Middleware.RawConnection.RemoteIp(HttpContext);
         if (remote is null)
             return "Could not determine the caller's address, so the colony stayed shut.";
 
-        var local = HttpContext.Connection.LocalIpAddress;
-        var isLoopback = System.Net.IPAddress.IsLoopback(remote)
-                         // A request to the same host over its own LAN address
-                         // is still this machine talking to itself.
-                         || (local is not null && remote.Equals(local));
-
-        if (!isLoopback)
+        if (!Colony.Api.Middleware.RawConnection.IsLocalRequest(HttpContext))
         {
             _logger.LogWarning(
                 "Colony refused a non-local request from {Remote}. This endpoint reads the "
@@ -198,7 +196,7 @@ public class ColonyController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Colony scan failed");
-            return Ok(new ColonyResponse(false, "Could not read the session files: " + ex.Message,
+            return Ok(new ColonyResponse(false, "Could not read the session files. Check the API log for details.",
                 0, 0, new List<ColonyThread>()));
         }
     }

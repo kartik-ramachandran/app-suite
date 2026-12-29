@@ -1,0 +1,121 @@
+/* App shell and shared tokens. Colours come only from the suite tokens
+   (styles/tokens), so dark mode is one block of overrides at the bottom. */
+:root {
+  line-height: 1.5;
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* The feature pages' tokens, on the suite's. */
+  --color-text: var(--ds-colors-text-primary);
+  --color-text-muted: var(--ds-colors-text-secondary);
+  --color-border: var(--ds-colors-border-default);
+  --color-surface: var(--ds-colors-background-card-bg);
+  --color-surface-2: var(--ds-colors-background-page);
+  --color-accent: var(--ds-colors-action-primary-default);
+  --color-accent-strong: var(--ds-colors-action-primary-hover);
+  --color-accent-soft: var(--ds-colors-background-brand-bg);
+  --color-on-accent: var(--ds-colors-action-primary-on);
+  --color-danger: var(--ds-colors-action-destructive-default);
+  --color-warning: var(--ds-colors-icon-warning);
+  --color-success: var(--ds-colors-icon-success);
+  --color-info: var(--ds-colors-icon-info);
+}
+
+* { box-sizing: border-box; }
+a { font-weight: 500; color: var(--ds-colors-text-link); text-decoration: inherit; }
+a:hover { text-decoration: underline; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button { font-family: inherit; cursor: pointer; }
+input, select, textarea { font-family: inherit; }
+
+/* ── App shell ─────────────────────────────────────────────────────────── */
+.tm-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.tm-skip { position: absolute; left: -9999px; top: 8px; z-index: 50; padding: 8px 14px; border-radius: 8px; background: var(--ds-colors-background-default); color: var(--ds-colors-text-primary); }
+.tm-skip:focus { left: 8px; }
+.tm-header { display: flex; align-items: center; gap: 28px; position: sticky; top: 0; z-index: 20; }
+.tm-brand { display: flex; align-items: center; gap: 10px; }
+.tm-nav { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+.tm-nav-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; transition: background 0.15s, color 0.15s; }
+.tm-nav-link:hover { text-decoration: none; }
+.tm-user { display: flex; align-items: center; gap: 10px; }
+.tm-user-name { font-weight: 600; color: var(--text-secondary); font-size: 14px; }
+.tm-signout { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; min-width: 40px; justify-content: center; border: 1px solid; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+.tm-crumbs { display: flex; align-items: center; gap: 6px; padding: 12px 28px 0; }
+.tm-crumb { display: inline-flex; align-items: center; gap: 6px; }
+.tm-main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 20px 28px 64px; }
+
+/* ── Sign-in ───────────────────────────────────────────────────────────── */
+.si-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.si-card { width: 100%; max-width: 420px; background: var(--ds-colors-background-card-bg); border: 1px solid var(--ds-colors-border-default); border-radius: var(--ds-radius-lg); box-shadow: var(--shadow); padding: 36px 34px; }
+.si-brand { display: flex; align-items: center; gap: 12px; }
+.si-brand i { font-size: 30px; color: var(--ds-colors-icon-brand); }
+.si-brand h1 { margin: 0; font-size: 26px; font-weight: 700; }
+.si-tag { color: var(--ds-colors-text-secondary); margin: 10px 0 22px; }
+.si-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--ds-colors-background-neutral-default); border-radius: 12px; padding: 5px; margin-bottom: 20px; }
+.si-tabs button { border: none; background: transparent; padding: 9px 0; border-radius: 9px; font-weight: 700; color: var(--ds-colors-text-secondary); min-height: 40px; }
+.si-tab-active { background: var(--ds-colors-background-default) !important; color: var(--ds-colors-text-primary) !important; box-shadow: var(--shadow-sm); }
+.si-field { display: block; margin-bottom: 14px; }
+.si-field span { display: block; font-size: 13px; font-weight: 600; color: var(--ds-colors-text-secondary); margin-bottom: 6px; }
+.si-field input { width: 100%; min-height: 44px; padding: 11px 13px; border: 1px solid var(--ds-colors-border-input-default); border-radius: 10px; font-size: 15px; background: var(--ds-colors-background-input-default); color: var(--ds-colors-text-primary); }
+.si-error { display: flex; align-items: center; gap: 8px; color: var(--ds-colors-background-danger-on-danger); background: var(--ds-colors-background-danger-default); border: 1px solid var(--ds-colors-border-destructive-border); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.si-go { width: 100%; margin-top: 8px; min-height: 46px; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; color: var(--ds-colors-action-primary-on); background: var(--ds-colors-action-primary-default); }
+.si-go:hover:not(:disabled) { background: var(--ds-colors-action-primary-hover); }
+.si-go:disabled { opacity: 0.6; cursor: default; }
+
+@media (max-width: 768px) {
+  .tm-header { flex-wrap: wrap; gap: 10px; padding: 10px 14px !important; }
+  .tm-nav { order: 3; flex: 1 1 100%; overflow-x: auto; flex-wrap: nowrap; }
+  .tm-user { margin-left: auto; }
+  .tm-nav-link { white-space: nowrap; }
+  .tm-crumbs { padding: 10px 14px 0; }
+  .tm-main { padding: 14px 12px 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ── Dark mode: the suite tokens, inverted (html.dark-mode, set from the header toggle or the system) ── */
+html.dark-mode {
+  --ds-colors-background-page: #0f1115;
+  --ds-colors-background-default: #161a20;
+  --ds-colors-background-card-bg: #161a20;
+  --ds-colors-background-neutral-default: #1e232b;
+  --ds-colors-background-neutral-on: #d4d4d4;
+  --ds-colors-background-brand-bg: #0d3438;
+  --ds-colors-background-danger-default: #3a1414;
+  --ds-colors-background-danger-on-danger: #fca5a5;
+  --ds-colors-background-success-default: #0f2a19;
+  --ds-colors-background-success-on: #86efac;
+  --ds-colors-background-warning-default: #33280a;
+  --ds-colors-background-warning-on: #fde047;
+  --ds-colors-background-info-default: #0f1f3a;
+  --ds-colors-background-info-on: #93c5fd;
+  --ds-colors-background-input-default: #12161b;
+  --ds-colors-background-input-disable: #1a1e24;
+  --ds-colors-action-primary-default: #1f9aa0;
+  --ds-colors-action-primary-hover: #43b3b7;
+  --ds-colors-action-primary-on: #04181a;
+  --ds-colors-action-secondary-default: #161a20;
+  --ds-colors-action-secondary-on: #74cbcd;
+  --ds-colors-action-neutral-default: #1e232b;
+  --ds-colors-action-neutral-on: #e5e5e5;
+  --ds-colors-action-neutral-hover: #262c35;
+  --ds-colors-action-neutral-border: #3a414c;
+  --ds-colors-action-destructive-default: #f87171;
+  --ds-colors-text-primary: #f2f2f2;
+  --ds-colors-text-secondary: #b8bcc4;
+  --ds-colors-text-tertiary: #8a909a;
+  --ds-colors-text-link: #74cbcd;
+  --ds-colors-border-default: #2c323b;
+  --ds-colors-border-input-default: #3a414c;
+  --ds-colors-border-divider: #2c323b;
+  --ds-colors-icon-default: #f2f2f2;
+  --ds-colors-icon-subtle: #a3a3a3;
+  --ds-colors-icon-brand: #43b3b7;
+  --ds-colors-primitive-primary-100: #0d3438;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px -12px rgba(0, 0, 0, .6);
+}

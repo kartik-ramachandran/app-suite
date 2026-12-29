@@ -112,8 +112,8 @@ function paletteOf(px: Uint8ClampedArray): string[] {
 }
 
 async function copySignature(html: string): Promise<void> {
-  const div = document.createElement('div'); div.innerHTML = html
-  const plain = div.innerText
+  // DOMParser makes an inert document: unlike innerHTML on this page, nothing in it loads or runs.
+  const plain = new DOMParser().parseFromString(html, 'text/html').body.innerText
   if ('ClipboardItem' in window) {
     await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })])
   } else {

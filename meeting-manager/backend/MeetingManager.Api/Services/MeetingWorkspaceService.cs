@@ -46,7 +46,7 @@ public class MeetingWorkspaceService
 
     public async Task<PrepPack> GeneratePrepPackAsync(
         string title, string? description, List<AttendeeDto> attendees,
-        string? previousNotes, List<string>? openTasks)
+        string? previousNotes, List<string>? openTasks, CancellationToken ct = default)
     {
         var attendeeList = string.Join(", ", attendees.Select(a => string.IsNullOrEmpty(a.Name) ? a.Email : $"{a.Name} ({a.Email})"));
         var tasksText = openTasks?.Count > 0 ? string.Join("\n", openTasks.Select(t => $"- {t}")) : "None";
@@ -76,13 +76,13 @@ Open tasks: {tasksText}
 
 Generate a complete preparation pack with objective, agenda, talking points, questions to ask, risks to raise, decisions needed, follow-up items to watch for, and suggested opening/closing statements.";
 
-        var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user });
+        var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user }, ct);
         return ParsePrepPack(resp.Result);
     }
 
     // ── Follow-up Generation ──────────────────────────────────────────────────
 
-    public async Task<FollowUpPack> GenerateFollowUpAsync(string title, string roughNotes, List<AttendeeDto> attendees)
+    public async Task<FollowUpPack> GenerateFollowUpAsync(string title, string roughNotes, List<AttendeeDto> attendees, CancellationToken ct = default)
     {
         var attendeeList = string.Join(", ", attendees.Select(a => string.IsNullOrEmpty(a.Name) ? a.Email : a.Name));
 
@@ -106,13 +106,13 @@ Rough meeting notes:
 
 Generate the complete follow-up pack including a professional follow-up email draft.";
 
-        var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user });
+        var resp = await _ai.TestPromptAsync(new PromptTestRequest { PromptContent = system, UserInput = user }, ct);
         return ParseFollowUpPack(resp.Result);
     }
 
     // ── Task Extraction ───────────────────────────────────────────────────────
 
-    public async Task<List<ActionItem>> ExtractTasksAsync(string notes)
+    public async Task<List<ActionItem>> ExtractTasksAsync(string notes, CancellationToken ct = default)
     {
         var system = @"You are a task extraction assistant. Extract all action items and tasks from meeting notes.
 Return a JSON array (no markdown fences):
@@ -122,7 +122,7 @@ Return a JSON array (no markdown fences):
         {
             PromptContent = system,
             UserInput = $"Extract all tasks from these meeting notes:\n\n{notes}"
-        });
+        }, ct);
 
         return ParseActionItems(resp.Result);
     }
@@ -253,7 +253,7 @@ Return a JSON array (no markdown fences):
         try
         {
             var json = raw.Trim();
-            if (json.StartsWith("```")) json = string.Join("\n", json.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
+            json = LlmJson.ExtractJsonBlock(json);
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
             return new PrepPack(
@@ -276,7 +276,7 @@ Return a JSON array (no markdown fences):
         try
         {
             var json = raw.Trim();
-            if (json.StartsWith("```")) json = string.Join("\n", json.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
+            json = LlmJson.ExtractJsonBlock(json);
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
             return new FollowUpPack(
@@ -297,7 +297,7 @@ Return a JSON array (no markdown fences):
         try
         {
             var json = raw.Trim();
-            if (json.StartsWith("```")) json = string.Join("\n", json.Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```")));
+            json = LlmJson.ExtractJsonBlock(json);
             using var doc = JsonDocument.Parse(json);
             var arr = doc.RootElement.ValueKind == JsonValueKind.Array ? doc.RootElement
                       : doc.RootElement.TryGetProperty("actions", out var a) ? a : default;
