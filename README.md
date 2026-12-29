@@ -13,7 +13,7 @@ Everything runs on your computer. The apps only answer on this machine, and
 your documents and data stay here; the only thing sent anywhere is what you
 ask the AI service you picked (nothing at all with Ollama).
 
-![Atrium home screen in the new look](docs/screenshots/atrium.png)
+![Atrium home screen in the new look](docs/screenshots/atrium-home.png)
 
 ## Download
 
@@ -98,12 +98,11 @@ it's unavailable. Keys are kept on your computer only.
 | **Fitness Log** | Workouts, estimated maxes, pace and records, body weight, and your Kitchen Manager meals beside your training. |
 | **Contract Explainer** | Contracts in plain language, with verified quotes, computed notice deadlines and reminders. Not legal advice. |
 
-Also included:
+## The new look
 
-| PDF Services | Signature Studio |
+| Every app in one place | Choose your AI |
 |---|---|
-| ![PDF Services](docs/screenshots/pdf-services.png) | ![Signature Studio](docs/screenshots/signature-studio.png) |
-| Convert, merge, split, shrink, protect and redact PDFs, fill forms, and read scans with OCR ([Tesseract](https://github.com/UB-Mannheim/tesseract/wiki)). | Ten AI-designed email signatures from your details and logo or photo; shortlist the best and copy them into Gmail or Outlook. |
+| ![The app grid in Atrium](docs/screenshots/atrium-apps.png) | ![Choosing an AI provider in Atrium](docs/screenshots/atrium-choose-ai.png) |
 
 ## Run from source
 
