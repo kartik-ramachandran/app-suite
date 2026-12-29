@@ -13,7 +13,7 @@ Everything runs on your computer. The apps only answer on this machine, and
 your documents and data stay here; the only thing sent anywhere is what you
 ask the AI service you picked (nothing at all with Ollama).
 
-![Atrium, with every app ready](docs/screenshots/atrium.png)
+![Atrium home screen in the new look](docs/screenshots/atrium.png)
 
 ## Download
 
